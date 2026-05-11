@@ -1,0 +1,13 @@
+{
+  "name": "henrique-plugins",
+  "owner": {
+    "name": "Henrique Souza"
+  },
+  "plugins": [
+    {
+      "name": "productivity",
+      "source": "./plugins/productivity",
+      "description": "General workflow tools, not code-specific"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "productivity",
+  "version": "0.1.0",
+  "description": "General workflow tools, not code-specific",
+  "author": {
+    "name": "Henrique Souza"
+  }
+}
