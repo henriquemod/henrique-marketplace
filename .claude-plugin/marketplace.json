@@ -8,6 +8,11 @@
       "name": "productivity",
       "source": "./plugins/productivity",
       "description": "General workflow tools, not code-specific"
+    },
+    {
+      "name": "engineering",
+      "source": "./plugins/engineering",
+      "description": "Engineering-focused workflow tools for code-heavy projects"
     }
   ]
 }
