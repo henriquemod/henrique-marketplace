@@ -63,6 +63,8 @@ Optional child: `<notes>`.
 
 `<files_to_touch>` and `<verification_criteria>` carry a markdown bullet list as text content (one `- item` per line). `<depends_on>` is a CSV of task ids (`T-01, T-02`) or empty (`<depends_on></depends_on>`) — never omitted.
 
+**Prose-bearing children (`<description>`, `<notes>`, and any `<verification_criteria>` bullet that embeds a code snippet) SHOULD wrap their content in a `<![CDATA[ ... ]]>` section** to avoid having to escape `&`, `<`, and `>`. `xml.etree.ElementTree` reads CDATA transparently via `.text`, so the parser contract in `extract-plan.sh` is unchanged. Never inject a raw `<` or `&` outside a CDATA wrapper — the parser will reject the file. (Meta-rule: do not place the literal CDATA terminator inside a CDATA body.)
+
 ## Hard rules (audited by `plan-feasibility-judge`)
 
 These are **syntactic gates**. Violation → verdict `REVISE` (or `BLOCK` if it makes the file unparseable).
@@ -119,7 +121,7 @@ Each phase has its own `plan.md` following the frontmatter + `<task>` schema abo
 - **Anti-pattern: empty `depends_on` on every task** when real dependencies exist — defeats wave-based parallelization.
 - **Anti-pattern: bundling "implement and test" in one task** — split, or make verification criteria explicit per concern.
 - **Anti-pattern: summary that paraphrases TASK.md** instead of stating *this plan's* approach.
-- **Anti-pattern: `<task>` children with embedded XML/markup** that breaks `xml.etree.ElementTree`. Keep child content as plain text + bullet lines.
+- **Anti-pattern: `<task>` children with embedded XML/markup that breaks `xml.etree.ElementTree`.** Prose fields (`<description>`, `<notes>`, and any `<verification_criteria>` bullet containing a code snippet) MUST be wrapped in a `<![CDATA[ ... ]]>` section. Never inject a raw `<` or `&` outside CDATA — the parser will reject the file. Keep non-prose children as plain text + bullet lines.
 
 ## Complete copyable example
 
@@ -145,28 +147,28 @@ Illustrative two-task plan showing the canonical frontmatter and task-block sche
 
 <task id="T-01">
   <name>Create greeter module</name>
-  <description>Add a small module that exports a greet(name) function returning "Hello, name!". This is the foundation that T-02 will consume.</description>
+  <description><![CDATA[Add a small module that exports a greet(name) function returning "Hello, <name>!". This is the foundation that T-02 will consume.]]></description>
   <files_to_touch>
 - src/greeter.ts
   </files_to_touch>
   <depends_on></depends_on>
   <verification_criteria>
 - File src/greeter.ts exists and exports a function named greet
-- Running the module's unit test prints "Hello, world!" for input "world"
+- <![CDATA[Running `node -e "require('./src/greeter').greet('world') && process.exit(0)"` exits 0]]>
   </verification_criteria>
-  <notes>Keep the API surface minimal; no I/O.</notes>
+  <notes><![CDATA[Keep the API surface minimal; no I/O. Avoid generics like Array<T> in the public signature.]]></notes>
 </task>
 
 <task id="T-02">
   <name>Wire greeter into CLI entry point</name>
-  <description>Import greet from src/greeter.ts in the CLI bootstrap and call it with argv[2], printing the result to stdout. Depends on T-01 because the symbol must exist.</description>
+  <description><![CDATA[Import greet from src/greeter.ts in the CLI bootstrap and call it with argv[2], printing the result to stdout. Depends on T-01 because the symbol must exist.]]></description>
   <files_to_touch>
 - src/cli.ts
   </files_to_touch>
   <depends_on>T-01</depends_on>
   <verification_criteria>
-- Running `node src/cli.ts hspec` prints "Hello, hspec!" to stdout
-- grep -q "from './greeter'" src/cli.ts
+- <![CDATA[Running `node src/cli.ts hspec` prints "Hello, hspec!" to stdout]]>
+- <![CDATA[grep -q "from './greeter'" src/cli.ts && echo ok]]>
   </verification_criteria>
 </task>
 ```
