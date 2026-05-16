@@ -13,7 +13,10 @@ This skill is the entry point of the hspec workflow. It is intentionally lightwe
 ## Pre-conditions
 
 1. Bootstrap the workspace by calling `plugins/engineering/scripts/init-hspec.sh --idempotent`. This creates `.hspec/` and `.hspec/state.json` (with `{"active_task": null}`) if missing, and is a no-op otherwise. Propagate the script's stderr as-is on failure.
-2. Read `.hspec/state.json`. If `active_task` is non-null → abort with: "Task `<slug>` is currently active (state: <status>). Use `/engineering:hspec-audit` to finish it or `/engineering:hspec-archive` to abort before starting a new one."
+2. Ensure `.hspec/config.json` exists. If the file is absent, create it with exactly `{"profile": "balanced"}` (default profile). If it already exists, **do not overwrite or merge** — leave it untouched.
+3. Read `.hspec/state.json`. If `active_task` is non-null → abort with: "Task `<slug>` is currently active (state: <status>). Use `/engineering:hspec-audit` to finish it or `/engineering:hspec-archive` to abort before starting a new one."
+
+> **Profile is freely editable.** There is no dedicated command to change the hspec profile — to switch profiles, edit `.hspec/config.json` directly. The default is `balanced`; other downstream skills read this file as needed.
 
 ## Inputs you collect
 
