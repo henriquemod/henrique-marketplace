@@ -5,6 +5,14 @@
 #   get                            imprime o status atual da task ativa.
 #   assert --expect <s1[,s2,...]>  exit 0 se status ∈ lista; senão exit 10 com pt-BR.
 #   transition --to <status>       valida + atualiza atomicamente state.json; ilegal → exit 11.
+#   set-ship-fields <pr_url> <sha> grava pr_url, shipped_at, shipped_commit_sha (idempotente).
+#                                  Requer status `audited` ou `shipped`; senão exit 12.
+#
+# Per-task state.json shape (campos opcionais escritos por subcomandos posteriores):
+#   pr_url              URL do PR criado por hspec-ship (string)
+#   shipped_at          timestamp ISO-8601 UTC do shipping (string)
+#   shipped_commit_sha  SHA do commit shipado (string)
+#   ticket              identificador de ticket externo (string; criado no bootstrap)
 #
 # Exit codes:
 #   0  ok
@@ -15,6 +23,7 @@
 #   6  active_task ausente em .hspec/state.json
 #   10 assert falhou
 #   11 transição ilegal
+#   12 set-ship-fields chamado em estado inválido
 
 set -euo pipefail
 
@@ -66,7 +75,7 @@ next_command_for() {
 # ---- Flag parsing ----
 SUBCMD="${1:-}"
 if [[ -z "$SUBCMD" ]]; then
-  echo "Uso: hspec-state.sh {get|assert --expect <list>|transition --to <status>|legal-transitions <status>|next-command <status>}" >&2
+  echo "Uso: hspec-state.sh {get|assert --expect <list>|transition --to <status>|legal-transitions <status>|next-command <status>|set-ship-fields <pr_url> <commit_sha>}" >&2
   exit 2
 fi
 shift || true
@@ -97,13 +106,25 @@ esac
 
 EXPECT=""
 TO=""
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --expect) EXPECT="${2:-}"; shift 2 ;;
-    --to)     TO="${2:-}"; shift 2 ;;
-    *) echo "Erro: flag desconhecida: $1" >&2; exit 2 ;;
-  esac
-done
+SHIP_PR_URL=""
+SHIP_SHA=""
+if [[ "$SUBCMD" == "set-ship-fields" ]]; then
+  if [[ $# -ne 2 ]]; then
+    echo "Uso: hspec-state.sh set-ship-fields <pr_url> <commit_sha>" >&2
+    exit 2
+  fi
+  SHIP_PR_URL="$1"
+  SHIP_SHA="$2"
+  shift 2
+else
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --expect) EXPECT="${2:-}"; shift 2 ;;
+      --to)     TO="${2:-}"; shift 2 ;;
+      *) echo "Erro: flag desconhecida: $1" >&2; exit 2 ;;
+    esac
+  done
+fi
 
 # Emite em stderr a sugestão canônica de próximo passo (com /clear) baseada no status.
 # Silencioso se next_command_for retornar vazio.
@@ -213,6 +234,28 @@ case "$SUBCMD" in
     jq --arg s "$TO" --arg t "$TS" '.status = $s | .updated_at = $t' "$TASK_STATE" > "$TMP"
     mv "$TMP" "$TASK_STATE"
     emit_next_step_hint "$TO"
+    ;;
+
+  set-ship-fields)
+    if [[ "$CURRENT" != "audited" && "$CURRENT" != "shipped" ]]; then
+      echo "Erro: set-ship-fields requer status 'audited' ou 'shipped' (atual: $CURRENT)" >&2
+      exit 12
+    fi
+    EXISTING_URL="$(jq -r '.pr_url // ""' "$TASK_STATE")"
+    EXISTING_SHA="$(jq -r '.shipped_commit_sha // ""' "$TASK_STATE")"
+    if [[ "$EXISTING_URL" == "$SHIP_PR_URL" && "$EXISTING_SHA" == "$SHIP_SHA" ]]; then
+      # Idempotent no-op: same content already on disk.
+      exit 0
+    fi
+    TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    TMP="$TASK_STATE.tmp"
+    jq \
+      --arg url "$SHIP_PR_URL" \
+      --arg sha "$SHIP_SHA" \
+      --arg ts "$TS" \
+      '.pr_url = $url | .shipped_commit_sha = $sha | .shipped_at = $ts | .updated_at = $ts' \
+      "$TASK_STATE" > "$TMP"
+    mv "$TMP" "$TASK_STATE"
     ;;
 
   *)
