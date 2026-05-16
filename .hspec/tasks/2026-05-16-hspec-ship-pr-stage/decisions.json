@@ -116,6 +116,16 @@
       "phase": "implementation",
       "decided_at": "2026-05-16T16:01:14Z",
       "links_to": []
+    },
+    {
+      "id": 10,
+      "question": "T-13 lists files_to_touch as plugins/engineering/skills/hspec-ship/SKILL.md but that file was created by T-11",
+      "decision": "T-13 is verification-only — all three criteria pass against the tree T-11 produced (skill dir exists with SKILL.md, next-command audited returns hspec-ship, no commands/ wrapper). No T-13 commit produced; the implementation is satisfied by the T-11 commit ac33cd7",
+      "rationale": "T-13 was authored as an architectural gate confirming the surface contract, not as a separate code change. The recent 'delete five hspec command-wrappers' cleanup made wrapper-less skill resolution the canonical pattern, so there is nothing additional to write",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-16T16:03:17Z",
+      "links_to": []
     }
   ]
 }
