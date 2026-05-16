@@ -8,9 +8,13 @@ User invoked with: `$ARGUMENTS` — usually empty.
 
 ## Step 1 — Validate state
 
-1. Read `.hspec/state.json` → require non-null `active_task`. Otherwise abort.
-2. Read `.hspec/tasks/<active>/state.json`. Status must be `planned` OR `implementing` (re-entry).
-   - Any other status → abort with the appropriate next command.
+Run:
+
+```bash
+plugins/engineering/scripts/hspec-state.sh assert --expect planned,implementing
+```
+
+The script reads `.hspec/state.json`, resolves the active task, and confirms its status is in the expected set (`planned` or `implementing` for re-entry). If the assertion fails, abort and surface the script's stderr verbatim to the user — it already contains the actionable next command. Do not re-implement validation prose here.
 
 ## Step 2 — Validate git state
 
@@ -23,6 +27,8 @@ Before invoking the skill:
 
 Dispatch the `hspec-implement-plan` skill via the Skill tool. The skill is responsible for:
 
+- Transitioning state to `implementing` via `hspec-state.sh transition`.
+- Extracting the plan and computing waves via `extract-plan.sh` / `compute-waves.sh`.
 - Parsing `plan.md` (or ROADMAP + per-phase plans) and building the wave graph.
 - For each wave: dispatching executor subagents in parallel, then `plan-vs-code-verifier` per task.
 - Applying the hybrid deviation policy (minor → auto-record; major → AskUserQuestion).
