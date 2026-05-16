@@ -1,0 +1,10 @@
+{
+  "verdict": "REVISE",
+  "summary": "Erro: bloco <task> com XML inválido: not well-formed (invalid token): line 3, column 245",
+  "issues": [
+    {
+      "severity": "major",
+      "message": "extract-plan.sh failed with exit code 2: a <task> block contains invalid XML (not well-formed token at line 3, column 245). The plan must be regenerated so all <task> blocks parse as valid XML before structural audit can proceed."
+    }
+  ]
+}
