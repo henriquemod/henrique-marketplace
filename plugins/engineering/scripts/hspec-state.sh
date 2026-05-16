@@ -78,6 +78,19 @@ next_command_for() {
 }
 # ===== END STATE MACHINE TABLES =====
 
+# Emite em stderr a sugestão canônica de próximo passo (com /clear) baseada no status.
+# Silencioso se next_command_for retornar vazio.
+emit_next_step_hint() {
+  local status="$1"
+  local nxt
+  nxt="$(next_command_for "$status")"
+  if [[ -z "$nxt" ]]; then
+    return 0
+  fi
+  local short="${nxt#engineering:hspec-}"
+  echo "Próximo passo: rode /clear para limpar o contexto, depois /engineering:hspec-${short}." >&2
+}
+
 # ---- Locate active task state ----
 HSPEC_ROOT="$(find_hspec_root)" || { echo "Erro: diretório .hspec/ não encontrado a partir de $(pwd)" >&2; exit 4; }
 ROOT_STATE="$HSPEC_ROOT/.hspec/state.json"
@@ -134,8 +147,8 @@ case "$SUBCMD" in
         pretty="$pretty ou $v"
       fi
     done
-    nxt="$(next_command_for "$CURRENT")"
-    echo "Estado atual: $CURRENT. Esperado: $pretty. Próximo passo: /engineering:$nxt" >&2
+    echo "Estado atual: $CURRENT. Esperado: $pretty." >&2
+    emit_next_step_hint "$CURRENT"
     exit 10
     ;;
 
@@ -172,6 +185,7 @@ case "$SUBCMD" in
     TMP="$TASK_STATE.tmp"
     jq --arg s "$TO" --arg t "$TS" '.status = $s | .updated_at = $t' "$TASK_STATE" > "$TMP"
     mv "$TMP" "$TASK_STATE"
+    emit_next_step_hint "$TO"
     ;;
 
   *)
