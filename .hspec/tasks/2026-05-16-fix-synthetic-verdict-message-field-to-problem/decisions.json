@@ -1,0 +1,33 @@
+{
+  "task_slug": "2026-05-16-fix-synthetic-verdict-message-field-to-problem",
+  "decisions": [
+    {
+      "id": 1,
+      "question": "Quais arquivos vivos carregam o shape errado (\"message\" em vez de \"problem\") em verdicts?",
+      "decision": "Dois pontos: plugins/engineering/skills/hspec-create-plan/SKILL.md:119 (synthetic-REVISE gate) e plugins/engineering/agents/plan-feasibility-judge.md:78 (output contract do judge). Ambos serão corrigidos nesta task.",
+      "rationale": "validate-verdict.sh exige \"problem\" (exit 14). SKILL.md:119 é o caso explicitamente reportado pelo debriefing-code-judge. plan-feasibility-judge.md:78 é o mesmo bug latente no contrato do agent — se um feasibility verdict real seguisse a spec, seria rejeitado igualmente. Fechar os dois evita follow-up split.",
+      "alternatives_considered": [
+        "Limitar a SKILL.md e deixar plan-feasibility-judge.md como follow-up separado"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T20:09:02Z",
+      "links_to": [
+        "task:scope"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "Adicionar smoke test cobrindo o synthetic verdict shape?",
+      "decision": "Não adicionar teste novo.",
+      "rationale": "validate-verdict.sh já tem fixtures (verdict-revise-with-issues.json, verdict-block.json, verdict-issue-bad-severity.json) cobrindo shape correto e inválido. O rename é de 2 linhas em docs/specs; o próprio synthetic-REVISE gate em runtime falha ruidosamente (exit 14) se regredir. Custo do teste > benefício marginal.",
+      "alternatives_considered": [
+        "Criar fixture imitando o synthetic verdict + teste shell amarrado a validate-verdict.sh"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T20:09:37Z",
+      "links_to": [
+        "decision:1"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "verdict": "BLOCK",
+  "issues": [
+    {
+      "severity": "blocker",
+      "location": "Gate sintético no orquestrador: shape idêntico ao verdict de LLM",
+      "problem": "The document claims the synthetic REVISE verdict has 'shape idêntico ao verdict do LLM' and that 'o validate-verdict.sh consome sem cláusula especial'. This is false: SKILL.md writes the issue with field 'message', but validate-verdict.sh requires 'problem' as a mandatory field and exits 14 when it is absent.",
+      "evidence": "SKILL.md (diff, SKILL.md line 119): {\"severity\": \"major\", \"message\": \"<full stderr>...\"}. validate-verdict.sh line 108: 'issues[N]: campo obrigatório ausente: problem' — the script validates that every issue object has 'problem', not 'message'. The synthetic verdict would fail validation.",
+      "suggested_fix": "Either (a) correct the DEBRIEFING to acknowledge the shape divergence and note that validate-verdict.sh is NOT called on the synthetic verdict (or that the orchestrator skips that step), or (b) fix SKILL.md to use 'problem' instead of 'message' in the synthetic issue object so the claim becomes true."
+    }
+  ],
+  "summary": "The document fabricates a 'shape idêntico' guarantee for the synthetic REVISE verdict, but the code emits 'message' where validate-verdict.sh requires 'problem'. A reviewer reading SKILL.md alongside validate-verdict.sh would immediately catch this contradiction."
+}
