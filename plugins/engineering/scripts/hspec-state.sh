@@ -27,24 +27,6 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 3
 fi
 
-# ---- Flag parsing ----
-SUBCMD="${1:-}"
-if [[ -z "$SUBCMD" ]]; then
-  echo "Uso: hspec-state.sh {get|assert --expect <list>|transition --to <status>}" >&2
-  exit 2
-fi
-shift || true
-
-EXPECT=""
-TO=""
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --expect) EXPECT="${2:-}"; shift 2 ;;
-    --to)     TO="${2:-}"; shift 2 ;;
-    *) echo "Erro: flag desconhecida: $1" >&2; exit 2 ;;
-  esac
-done
-
 # ===== STATE MACHINE TABLES =====
 legal_transitions() {
   local from="$1"
@@ -57,6 +39,8 @@ legal_transitions() {
     implementing) echo "implemented" ;;
     implemented)  echo "auditing" ;;
     auditing)     echo "audited" ;;
+    audited)      echo "shipped archived" ;;
+    shipped)      echo "archived" ;;
     *) echo "" ;;
   esac
 }
@@ -72,11 +56,54 @@ next_command_for() {
     implementing) echo "engineering:hspec-implement-plan" ;;
     implemented)  echo "engineering:hspec-audit" ;;
     auditing)     echo "engineering:hspec-audit" ;;
-    audited)      echo "engineering:hspec-archive" ;;
+    audited)      echo "engineering:hspec-ship" ;;
+    shipped)      echo "engineering:hspec-archive" ;;
     *) echo "" ;;
   esac
 }
 # ===== END STATE MACHINE TABLES =====
+
+# ---- Flag parsing ----
+SUBCMD="${1:-}"
+if [[ -z "$SUBCMD" ]]; then
+  echo "Uso: hspec-state.sh {get|assert --expect <list>|transition --to <status>|legal-transitions <status>|next-command <status>}" >&2
+  exit 2
+fi
+shift || true
+
+# Query subcommands that operate on a status argument and bypass the active-task lookup.
+case "$SUBCMD" in
+  legal-transitions)
+    QARG="${1:-}"
+    if [[ -z "$QARG" ]]; then
+      echo "Uso: hspec-state.sh legal-transitions <status>" >&2
+      exit 2
+    fi
+    legal_transitions "$QARG"
+    exit 0
+    ;;
+  next-command)
+    QARG="${1:-}"
+    if [[ -z "$QARG" ]]; then
+      echo "Uso: hspec-state.sh next-command <status>" >&2
+      exit 2
+    fi
+    nxt="$(next_command_for "$QARG")"
+    # Verification expects `hspec-ship`/`hspec-archive` (short form), so strip plugin prefix.
+    echo "${nxt#engineering:}"
+    exit 0
+    ;;
+esac
+
+EXPECT=""
+TO=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --expect) EXPECT="${2:-}"; shift 2 ;;
+    --to)     TO="${2:-}"; shift 2 ;;
+    *) echo "Erro: flag desconhecida: $1" >&2; exit 2 ;;
+  esac
+done
 
 # Emite em stderr a sugestão canônica de próximo passo (com /clear) baseada no status.
 # Silencioso se next_command_for retornar vazio.
