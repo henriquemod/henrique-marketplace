@@ -1,0 +1,13 @@
+{
+  "verdict": "PASS",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "O que pode pegar — 'Mas o GSD não era command-only?'",
+      "problem": "Claim that GSD has 78 skills and 14 commands is not verifiable from the diff; it references ~/.claude/ which is outside the repo.",
+      "evidence": "DEBRIEFING.md: 'o GSD tem 78 skills e 14 commands'",
+      "suggested_fix": "No fix needed — this is a contextual discovery claim, not a code-level assertion."
+    }
+  ],
+  "summary": "All core factual claims are supported by the diff: five command files deleted, Pre-conditions and state transitions sections added to all five SKILL.md files immediately after frontmatter, hspec-archive untouched, descriptions migrated to action-oriented style, and no rewrites of slash-invocation strings. One minor unverifiable claim about GSD file counts does not affect code correctness."
+}
