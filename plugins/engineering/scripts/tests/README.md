@@ -1,0 +1,1 @@
+Harnesses de teste dos scripts hspec. Cada `test_<script>.sh` roda em tmpdir isolado via `mktemp -d` e não toca no repo real. Execute todos com `for f in plugins/engineering/scripts/tests/test_*.sh; do bash $f || break; done`.
