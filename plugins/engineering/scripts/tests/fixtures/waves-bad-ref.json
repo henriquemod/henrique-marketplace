@@ -1,0 +1,14 @@
+{
+  "plan": {"plan_id": "bad-ref"},
+  "tasks": [
+    {
+      "id": "T-01",
+      "name": "...",
+      "description": "...",
+      "files_to_touch": ["a"],
+      "depends_on": ["T-99"],
+      "verification_criteria": ["..."],
+      "notes": ""
+    }
+  ]
+}

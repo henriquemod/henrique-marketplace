@@ -1,0 +1,23 @@
+{
+  "plan": {"plan_id": "cycle"},
+  "tasks": [
+    {
+      "id": "T-01",
+      "name": "...",
+      "description": "...",
+      "files_to_touch": ["a"],
+      "depends_on": ["T-02"],
+      "verification_criteria": ["..."],
+      "notes": ""
+    },
+    {
+      "id": "T-02",
+      "name": "...",
+      "description": "...",
+      "files_to_touch": ["b"],
+      "depends_on": ["T-01"],
+      "verification_criteria": ["..."],
+      "notes": ""
+    }
+  ]
+}
