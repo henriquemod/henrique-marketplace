@@ -3,6 +3,14 @@ name: hspec-implement-plan
 description: Use when an hspec task is in 'planned' state and ready for execution. Builds a dependency-ordered wave plan from depends_on fields, dispatches executor subagents in parallel per wave, runs plan-vs-code-verifier inline per task, handles deviations by severity, and commits atomically per task.
 ---
 
+## Bootstrap caveat
+
+The worktree-aware dispatch documented below was itself bootstrapped by the task
+`2026-05-16-add-worktree-support-to-hspec`. That task was executed WITHOUT
+worktree isolation by design (the feature did not exist yet at execution time).
+All subsequent tasks executed by this skill — once `use_worktrees=true` is
+respected — follow the worktree-aware flow described here.
+
 ## Pre-conditions and state transitions
 
 This section absorbs the state-gating and orchestration guarantees previously enforced by the `/engineering:hspec-implement-plan` command wrapper. The skill MUST perform these checks itself before any wave dispatch.
@@ -65,6 +73,31 @@ This skill is the executor orchestrator. It does NOT write code itself — it di
    ```
    stderr from this script is propagated as-is and aborts the skill on non-zero exit.
 
+4. **Worktree toggle gate.** Read the global toggle:
+   ```
+   plugins/engineering/scripts/hspec-config.sh get use_worktrees
+   ```
+   - `false` → skip ALL worktree logic in Step 2. Run sequential-on-main as the
+     legacy flow. Do not present the worktree AskUserQuestion (Q1).
+   - `true` (default when absent) → call
+     `detect_worktree_runtime_capability` from
+     `plugins/engineering/scripts/worktree-helpers.sh`. If it fails (non-CC
+     runtime, `Agent(isolation="worktree")` unavailable), ABORT with a clear
+     message instructing the user to set `use_worktrees=false` in
+     `.hspec/config.json` and re-run. This is the fail-closed contract from
+     decision #9 8a.
+
+5. **Re-entry inspection of in-flight worktrees.** Run:
+   ```
+   plugins/engineering/scripts/hspec-state.sh read-implementation
+   ```
+   to load the persisted `implementation` object (current_wave, total_waves,
+   worktrees[]). Cross-check each recorded `path` against
+   `git worktree list --porcelain`. Discrepancies (recorded path missing on
+   disk, or vice-versa) MUST be surfaced via AskUserQuestion that describes
+   the real state per task before proceeding. Never prune orphans
+   automatically — emit `print_manual_cleanup_cmd` for the user instead.
+
 ## Inputs to load
 
 1. Single-plan: `plan.md`.
@@ -93,25 +126,118 @@ The skill MUST NOT parse `plan.md` itself — no regex, no manual frontmatter/XM
 
 For multi-phase: phases also have `depends_on`. Process phases in order; within a phase, run the canonical sequence above. Cross-phase parallelism is allowed only when phases declare no `depends_on` between them.
 
-## Step 2 — Execute waves
+## Step 2 — Execute waves (worktree-aware dispatch)
 
-For each wave returned by `compute-waves.sh`:
+All helpers below live in
+`plugins/engineering/scripts/worktree-helpers.sh`. The orchestrator MUST source
+or shell out to that script; it MUST NOT re-implement overlap/cherry-pick/
+cleanup logic inline.
 
-1. **Dispatch executor subagents in parallel** — one per task in the wave. Each executor receives the task spec and the path to the plan file.
-2. **Wait for all executors in the wave to finish.**
-3. **For each completed task, dispatch `plan-vs-code-verifier`** with the task spec and the executor's working tree. Verifier returns severity.
-4. **Apply hybrid policy:**
-   - **`severity: "none"`** → continue to commit step.
-   - **`severity: "minor"`** → call `add-decision.sh` with the deviation as a planning-phase note (script auto-sets `phase: implementation` from state), then commit.
-   - **`severity: "major"`** → STOP the wave. AskUserQuestion with the verifier's evidence:
+### Step 2.0 — Mode question (Q1), calibrated by plan complexity
 
-     > Código divergiu do plano em `<task-id>`: <discrepancy>. O que fazer?
-     >
-     > - Aceitar desvio (registra como decisão e segue)
-     > - Reverter task (faz `git revert`, re-dispatcha executor)
-     > - Refazer task (descarta commit, dispatcha executor de novo com hint)
+Skip this entire sub-step if `use_worktrees` is `false` — go straight to the
+legacy sequential-on-main flow at Step 2.5.
 
-5. **Commit per task** via `commit-task.sh --stage=implement-plan`. The body file is REQUIRED (decision 3). Procedure:
+Compute the complexity signal once per execution:
+
+```
+plugins/engineering/scripts/worktree-helpers.sh compute_max_wave_width <canonical-json>
+```
+
+Then AskUserQuestion in pt-BR matching the tone of other hspec skills:
+
+- **`max_wave_width < 2`** (no parallelism available):
+
+  > Esta task tem waves estritamente sequenciais. Como executar?
+  >
+  > - Direto na branch atual (sem worktree)
+  > - Em worktree isolada por task-executora
+
+- **`max_wave_width >= 2`** (real parallelism on the table):
+
+  > Esta task tem waves paralelizáveis (até N tasks simultâneas). Como executar?
+  >
+  > - Paralelo com worktree por task-executora (recomendado)
+  > - Sequencial sem worktree
+
+The user's answer determines whether subsequent waves go through the worktree
+path (Step 2.1–2.4) or the legacy path (Step 2.5).
+
+### Step 2.1 — Pre-dispatch safety nets per wave
+
+For each wave, BEFORE spawning anything:
+
+1. **Intra-wave overlap check.** Call:
+   ```
+   plugins/engineering/scripts/worktree-helpers.sh detect_intra_wave_overlap <canonical-json> <wave-index>
+   ```
+   If stdout begins with `OVERLAP:`, downgrade the ENTIRE wave to
+   sequential-without-worktree (cherry-pick can't safely merge overlapping
+   files_to_touch). Emit an informative message to the user — this does NOT
+   block; other waves are unaffected.
+
+2. **Submodule check.** Compute once per execution:
+   ```
+   plugins/engineering/scripts/worktree-helpers.sh compute_submodule_paths > /tmp/hspec-submodules
+   ```
+   Then per task in the wave call
+   `task_touches_submodule <task-json> /tmp/hspec-submodules`. If true, that
+   specific executor runs sequential-without-worktree on the main tree (the
+   commit protocol does not work inside a worktree for a submódulo path).
+   Other tasks in the same wave still get worktrees.
+
+### Step 2.2 — Dispatch executors via `Agent(isolation="worktree")`
+
+For every task that survived 2.1 in the worktree lane:
+
+1. Spawn the executor with `isolation="worktree"`. The Claude Code harness
+   creates the branch in the `worktree-agent-<id>` namespace and returns
+   `{path, branch}`. The skill consumes those values — it MUST NOT call
+   `git worktree add` manually.
+
+2. Record the dispatch in state.json atomically:
+   ```
+   plugins/engineering/scripts/hspec-state.sh upsert-worktree \
+     --task-id <T-XX> --branch worktree-agent-<id> --path <path> \
+     --stage dispatched
+   ```
+
+3. The executor prompt MUST inherit the path-safety protections documented at
+   `~/.claude/get-shit-done/references/worktree-path-safety.md`. Reference
+   that doc verbatim inside the prompt so cwd-drift, HEAD assertion, and
+   absolute-path guards apply.
+
+Stage transitions follow the enum from T-01: `dispatched` →
+`executor-finished-verifier-pending` → `verifier-passed` /
+`verifier-flagged-minor` / `verifier-flagged-major` → `committed` → `merged`
+(or `failed`). Update via `hspec-state.sh set-worktree-stage` after each
+transition.
+
+### Step 2.3 — Verifier inline + hybrid deviation policy
+
+After each executor finishes, dispatch `plan-vs-code-verifier` against the
+worktree path. Apply the same hybrid policy as before:
+
+- **`severity: "none"`** → continue to commit step (inside the worktree).
+- **`severity: "minor"`** → record via `add-decision.sh` (phase auto-set to
+  implementation), then commit inside the worktree.
+- **`severity: "major"`** → STOP the wave. AskUserQuestion:
+
+  > Código divergiu do plano em `<task-id>`: <discrepancy>. O que fazer?
+  >
+  > - Aceitar desvio (registra como decisão e segue)
+  > - Reverter task (descarta worktree, re-dispatcha executor)
+  > - Refazer task (descarta worktree, dispatcha executor de novo com hint)
+
+  Reverter/Refazer → `cleanup_worktree_silent <path> <branch>`.
+
+### Step 2.4 — Commit + cherry-pick merge-back
+
+The executor — running inside its isolated worktree — performs the per-task commit procedure below, then the orchestrator cherry-picks the resulting commit back to the main hspec branch. `commit-task.sh` resolves `.hspec/` via `find_hspec_root` walking up, so it works correctly inside any worktree of the same repo.
+
+#### Per-task commit procedure (inside the worktree)
+
+The body file is REQUIRED (decision 3). Procedure:
 
    a. **Author the body source** at `.hspec/tasks/<slug>/.commit-bodies/T-XX.md` using this template:
 
@@ -142,11 +268,11 @@ For each wave returned by `compute-waves.sh`:
       - cross-cutting notes: <one paragraph: integration friction, deferred follow-ups, anything the audit will want>
       ```
 
-      The "Wave summary" section is **OMITTED entirely** from the bodies of all per-task commits except the LAST one in the wave. The orchestrator determines "last in wave" from the dependency graph layer returned by `compute-waves.sh` and appends the section to that single commit body before invoking `commit-task.sh`.
+      The "Wave summary" section is **OMITTED entirely** from the bodies of all per-task commits except the LAST one in the wave. The orchestrator determines "last in wave" from the dependency graph layer returned by `compute-waves.sh` and appends the section to that single commit body before the executor invokes `commit-task.sh`.
 
-   b. **Pick the Conventional Commits type** for the task from the set `feat|fix|refactor|test|perf` — pure tests → `test`; pure refactor → `refactor`; new behavior → `feat`; bug fix → `fix`; perf optimization → `perf`. There is **NO generic fallback** (decision 2). `chore`, `docs`, `style`, `build`, `ci` are forbidden under `--stage=implement-plan`. If the orchestrator cannot confidently pick a type, it MUST AskUserQuestion before invoking the script — never guess and never fall back to a forbidden type.
+   b. **Pick the Conventional Commits type** for the task from the set `feat|fix|refactor|test|perf` — pure tests → `test`; pure refactor → `refactor`; new behavior → `feat`; bug fix → `fix`; perf optimization → `perf`. There is **NO generic fallback** (decision 2). `chore`, `docs`, `style`, `build`, `ci` are forbidden under `--stage=implement-plan`. If the orchestrator cannot confidently pick a type, it MUST AskUserQuestion before instructing the executor — never guess and never fall back to a forbidden type.
 
-   c. **Invoke**:
+   c. **Invoke** (the executor runs this inside its worktree):
 
       ```
       plugins/engineering/scripts/commit-task.sh \
@@ -157,9 +283,9 @@ For each wave returned by `compute-waves.sh`:
         --plan-task=T-XX
       ```
 
-      The script owns the canonical commit-message prefix and slug resolution — the skill MUST NOT format the prefix itself. The executor does NOT commit — the orchestrator invokes `commit-task.sh` only after the verifier passes (or deviations are recorded). If the script rejects a `--type` or `--stage` value, re-invoke with the correction; do NOT fall back to `git commit`.
+      The script owns the canonical commit-message prefix and slug resolution — the skill MUST NOT format the prefix itself. If the script rejects a `--type` or `--stage` value, re-invoke with the correction; do NOT fall back to `git commit`.
 
-   d. **Assert clean tree** after each per-task commit:
+   d. **Assert clean tree** after the commit (still inside the worktree):
 
       ```
       plugins/engineering/scripts/assert-clean-tree.sh
@@ -167,18 +293,71 @@ For each wave returned by `compute-waves.sh`:
 
       On non-zero exit, surface the script's stderr verbatim and STOP the wave — do not dispatch the next task.
 
-   **There is NO separate wave-summary commit.** The wave recap lives inside the body of the last per-task commit of the wave. Do NOT invoke `commit-task.sh` a second time after the last per-task commit just to record a summary. In particular, the type `chore` is forbidden under `--stage=implement-plan` (decision 2), so a chore-typed summary invocation is doubly disallowed.
+**There is NO separate wave-summary commit.** The wave recap lives inside the body of the last per-task commit of the wave. Do NOT invoke `commit-task.sh` a second time after the last per-task commit just to record a summary. In particular, the type `chore` is forbidden under `--stage=implement-plan` (decision 2), so a chore-typed summary invocation is doubly disallowed.
 
-### Executor subagent
+#### Cherry-pick merge-back (orchestrator)
 
-Executors are NOT specialized hspec agents — use the generic `general-purpose` subagent (or a project-specific equivalent) with a task-scoped prompt:
+Once stage is `committed`, the orchestrator merges back:
+```
+plugins/engineering/scripts/worktree-helpers.sh cherry_pick_worktree_branch \
+  <worktree-agent-id-branch> <target-branch>
+```
+History stays linear (no `--no-ff` merges) — this is the deliberate divergence
+from GSD documented in decision #6.
+
+- **Cherry-pick OK** → set stage=`merged` then call
+  `cleanup_worktree_silent <path> <branch>` (silent happy-path cleanup).
+- **Cherry-pick conflict** → ABORT the wave, leave the worktree on disk,
+  surface a diff inspection command AND the literal manual cleanup string
+  from `print_manual_cleanup_cmd`. Stage stays at the last successful step;
+  user resolves manually before re-entry.
+
+### Step 2.5 — Legacy sequential-on-main lane
+
+Reached when `use_worktrees=false`, when the user picked the non-worktree
+answer in Q1, when a wave was downgraded by overlap, or for a specific
+task that touches a submodule. Behavior is identical to the pre-worktree
+skill: dispatch in-process, verifier inline, then the **orchestrator**
+performs the per-task commit procedure from Step 2.4 (steps a–d: body
+file, type selection, `commit-task.sh --stage=implement-plan ...`,
+`assert-clean-tree.sh`) directly on the main hspec branch — no worktree,
+no cherry-pick. The wave-summary-in-last-commit-body rule still applies.
+
+### Executor subagent prompt skeleton
+
+Executors are NOT specialized hspec agents — use the generic `general-purpose`
+subagent (or project-specific equivalent), dispatched with
+`isolation="worktree"` when applicable:
 
 ```
 You are implementing one task from an hspec plan. Read the task spec
-inlined below, implement exactly what it specifies, and stop. Do NOT
-commit — the orchestrator handles commits via commit-task.sh. Do NOT
-touch files outside files_to_touch unless the task description explicitly
-requires it.
+inlined below, implement exactly what it specifies, and stop.
+
+You are running INSIDE an isolated git worktree. Follow the path-safety
+contract documented at
+~/.claude/get-shit-done/references/worktree-path-safety.md — do NOT cd out
+of the worktree, do NOT touch absolute paths outside it, and assert HEAD
+before any git operation.
+
+Commit your work via the per-task commit procedure documented in Step 2.4
+of the orchestrator skill:
+
+  plugins/engineering/scripts/commit-task.sh \
+    --stage=implement-plan \
+    --type=<feat|fix|refactor|test|perf> \
+    --subject="<imperative short summary>" \
+    --body-file=.hspec/tasks/<slug>/.commit-bodies/T-XX.md \
+    --plan-task=T-XX
+
+inside this worktree only. The orchestrator provides the body file path
+and the Conventional Commits type — do NOT pick a type yourself, and do
+NOT fall back to `git commit` or `commit-task.sh -m "..."`. After the
+commit, run plugins/engineering/scripts/assert-clean-tree.sh to confirm
+no residue. The orchestrator will cherry-pick your commit back to the
+main hspec branch and clean up the worktree.
+
+Do NOT touch files outside files_to_touch unless the task description
+explicitly requires it.
 
 <task-spec>...</task-spec>
 <context>plan.md path: ..., decisions.json path: ..., adrs: ...</context>
@@ -202,7 +381,7 @@ After the last wave completes:
 
 ## Hard rules
 
-1. **Executors do not commit.** The orchestrator commits via `commit-task.sh` after verifier approval. This guarantees no "broken" commits land in the history when a verifier catches a major deviation.
+1. **Hard invariant (literal):** `executors commit only inside their isolated worktree`; merge-back is the orchestrator's responsibility. When `use_worktrees=true` and the worktree lane is active, the executor invokes `commit-task.sh` inside its own `worktree-agent-<id>` branch — never on the main hspec branch. The orchestrator owns the cherry-pick to the target branch and only then sets stage=`merged`. In the legacy sequential-on-main lane (Step 2.5), the orchestrator commits after verifier approval as before. Either way, no "broken" commits land on the main hspec branch when a verifier catches a major deviation.
 
 2. **Verifier runs inline.** Never batch all verifications at the end — the whole point of inline verification is catching deviations before they cascade.
 
@@ -237,7 +416,7 @@ Git history has N commits produced by `commit-task.sh`, one per task.
 - ❌ Parsing `plan.md` with regex/grep inside the skill — use `extract-plan.sh`.
 - ❌ Recomputing wave ordering by hand — use `compute-waves.sh`.
 - ❌ Running all tasks in sequence even when `depends_on` is empty — wastes parallelism.
-- ❌ Letting executors commit — breaks the verifier gate.
+- ❌ Letting the executor commit before the verifier runs, or anywhere other than inside its isolated worktree — both break the verifier-then-cherry-pick gate. In the legacy lane (Step 2.5), the orchestrator commits; in the worktree lane, the executor commits inside the worktree only.
 - ❌ Hand-formatting commit prefixes — bypasses `commit-task.sh` and breaks audit's `git log` filter.
 - ❌ Skipping the verifier on "obvious" tasks — that's exactly where bugs hide.
 - ❌ Auto-accepting `major` deviations to "keep things moving" — destroys the audit trail.
