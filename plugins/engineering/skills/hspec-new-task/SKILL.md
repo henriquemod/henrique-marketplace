@@ -3,6 +3,51 @@ name: hspec-new-task
 description: Use when starting a new engineering task with the hspec framework — no active task exists in .hspec/state.json and the user has a goal to spec out. Captures raw intent verbatim, agent-interpreted goal, scope hints, and open questions into TASK.md so the next command (hspec-grill) starts with a well-formed point of departure.
 ---
 
+## Pre-conditions and state transitions
+
+This skill is the entry point of the hspec flow — there is no prior task state to assert against. Instead, it bootstraps the workspace and registers a new active task.
+
+> Nota: este skill **não** invoca a máquina de estado para uma transição (não há task ativa ainda). A validação de "task ativa em curso" é feita lendo `.hspec/state.json` diretamente após o bootstrap.
+
+> Propagação de erros: a stderr de qualquer script invocado abaixo (`init-hspec.sh`, `gen-slug.sh`, `hspec-state.sh`) é propagada ao usuário **as-is**. Não reescreva nem traduza essas mensagens.
+
+### Bootstrap
+
+1. Run `plugins/engineering/scripts/init-hspec.sh --idempotent`.
+   - Garante que `.hspec/` existe com a estrutura mínima (`.hspec/state.json` com `{"active_task": null}` se ausente, `.hspec/tasks/` etc.).
+   - É idempotente: rodar múltiplas vezes não destrói estado existente.
+   - Se falhar, propague a stderr e aborte.
+
+2. Leia `.hspec/state.json`. Se `active_task` for não-nulo:
+   - Leia `.hspec/tasks/<active_task>/state.json` para obter o `status` atual (via `plugins/engineering/scripts/hspec-state.sh get`).
+   - Aborte com:
+
+     > Já existe uma task ativa: `<slug>` (estado: `<status>`).
+     >
+     > Para finalizar, use `/engineering:hspec-audit`. Para abortar, use `/engineering:hspec-archive`. A regra do framework é uma task ativa por vez.
+
+   - Não prossiga.
+
+### Slug generation
+
+3. Obtenha um título inicial (use o argumento de invocação se não-vazio; caso contrário, peça ao usuário uma frase curta descrevendo a task).
+
+4. Run `plugins/engineering/scripts/gen-slug.sh "<title>"` para obter o slug determinístico (formato `YYYY-MM-DD-<kebab>`, com desambiguação default em caso de colisão). Use a stdout do script como o slug final — **não** reaplique qualquer transformação (lowercasing, dedup, kebab-casing, etc.) no slug retornado. Toda essa lógica vive dentro do script.
+
+### Initial state write
+
+Ao final do intake (após escrever `TASK.md`), grave o estado inicial da task escrevendo `.hspec/tasks/<slug>/state.json` com `{"status": "initialized", "updated_at": "<ISO timestamp>"}` diretamente. Esta é a criação inicial do arquivo de estado por-task — `hspec-state.sh` (state-machine) **não** é invocado para transição aqui, já que não há estado anterior. A partir das skills seguintes (`hspec-grill` em diante), todas as mudanças de status são feitas exclusivamente via `hspec-state.sh transition --to <next>`.
+
+Em seguida, atualize `.hspec/state.json` com `{"active_task": "<slug>"}`.
+
+### Post-conditions
+
+- `.hspec/tasks/<slug>/TASK.md` existe e tem todas as quatro seções (Raw Intent, Goal, Scope, Open Questions).
+- `.hspec/tasks/<slug>/state.json` tem `status: "initialized"`.
+- `.hspec/state.json` tem `active_task: "<slug>"`.
+
+Se algo estiver faltando ou inconsistente, surface o erro ao usuário e role back o diretório da task.
+
 # hspec-new-task
 
 ## Overview
