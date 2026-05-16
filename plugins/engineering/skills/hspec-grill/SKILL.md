@@ -56,7 +56,47 @@ After conclusion:
 2. Verify `.hspec/tasks/<active>/state.json` is `{"status": "grilled", ...}`.
 3. Verify `decisions.json` has at least one entry (a grill that locked zero decisions is suspicious — surface a warning).
 
-Output:
+### Step 4 — Commit the grill (truly-final orchestration)
+
+After `FINDINGS.md` and `decisions.json` are written and the state has transitioned to `grilled`, perform these steps in order. Do NOT call `git commit` directly — the commit must go through `commit-task.sh`.
+
+1. **Author the body source** at `.hspec/tasks/<slug>/.commit-bodies/grill.md`. The body is REQUIRED for stage `grill` (the grill is the audit anchor for the why-trail). Use this template verbatim, filling each section from the artifacts just written:
+
+   ```markdown
+   # grill: <slug>
+
+   ## Summary
+   <one paragraph: what was grilled, what changed in the agent's understanding>
+
+   ## Locked decisions
+   - decision-id: <one-line restatement> — rationale: <one-line>
+   - (one bullet per entry in decisions.json)
+
+   ## Open for planner
+   - <bullet copied verbatim from FINDINGS.md section 3>
+
+   ## Artifacts written
+   - .hspec/tasks/<slug>/FINDINGS.md
+   - .hspec/tasks/<slug>/decisions.json
+   - (ROADMAP.md if multi-phase mode was selected)
+   ```
+
+   Create the `.commit-bodies/` directory if it does not exist.
+
+2. **Invoke `commit-task.sh`** — do NOT pass `--type` (it defaults to `docs` for stage `grill`):
+
+   ```bash
+   plugins/engineering/scripts/commit-task.sh \
+     --stage=grill \
+     --subject="grill <slug>" \
+     --body-file=.hspec/tasks/<slug>/.commit-bodies/grill.md
+   ```
+
+   If `commit-task.sh` exits non-zero, surface its pt-BR stderr to the user as-is, correct the invocation, and re-run. Do NOT fall back to `git add` + `git commit`.
+
+3. **Truly-final clean-tree assertion** — invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero exit, surface its pedagogical stderr to the user and stop. Do NOT attempt any compensating commit.
+
+Then output:
 
 > Grill concluído. N decisões registradas. Próximo passo: `/engineering:hspec-create-plan`.
 
@@ -170,7 +210,10 @@ If the user picks "Continuar", keep grilling. If "Concluir":
 1. Write `FINDINGS.md` per [FINDINGS-FORMAT.md](./FINDINGS-FORMAT.md). Four sections: narrative thread, out-of-scope, open-for-planner, suggested entry points.
 2. Verify `CONTEXT.md` reflects all resolved terms (catch-up pass if any were missed inline).
 3. Update `.hspec/tasks/<slug>/state.json` → `{"status": "grilled", "updated_at": "..."}`.
-4. Output: "Grill concluído. N decisões registradas. Próximo passo: `/engineering:hspec-create-plan`."
+4. Author `.hspec/tasks/<slug>/.commit-bodies/grill.md` from the template in Step 4 above (body REQUIRED for stage `grill`).
+5. Invoke `plugins/engineering/scripts/commit-task.sh --stage=grill --subject="grill <slug>" --body-file=.hspec/tasks/<slug>/.commit-bodies/grill.md` (no `--type` — defaults to `docs`).
+6. As truly-final step, invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero, surface stderr and stop.
+7. Output: "Grill concluído. N decisões registradas. Próximo passo: `/engineering:hspec-create-plan`."
 
 ## Hard rules
 
@@ -186,6 +229,8 @@ If the user picks "Continuar", keep grilling. If "Concluir":
 
 6. **Closing AskUserQuestion is mandatory.** Never auto-conclude. The user must explicitly confirm the session is over.
 
+7. **Never run git commit, git commit --amend, or git add followed by git commit.** Always commit through `commit-task.sh --stage=grill`. If `commit-task.sh` rejects your invocation, read its pt-BR stderr and re-invoke with the correction. The clean-tree assertion (`assert-clean-tree.sh`) is the truly-final orchestration step and must not be skipped.
+
 ## Anti-patterns
 
 - ❌ Batching decision captures ("I'll save all the decisions at the end") — defeats crash safety.
@@ -193,3 +238,5 @@ If the user picks "Continuar", keep grilling. If "Concluir":
 - ❌ Asking questions whose answers are already in `decisions.json` — re-litigates locked decisions, wastes the user's time.
 - ❌ Putting implementation choices in `CONTEXT.md` — pollutes the glossary.
 - ❌ Suggesting `/engineering:hspec-create-plan` before the user picks "Concluir" in the AskUserQuestion.
+- ❌ Running `git commit` (or `git add` + `git commit`) directly to seal the grill — do NOT bypass `commit-task.sh --stage=grill`; the structured commit is what makes the why-trail auditable.
+- ❌ Skipping `assert-clean-tree.sh` after the commit — a dirty tree at this boundary means uncommitted artifacts will contaminate the next phase.
