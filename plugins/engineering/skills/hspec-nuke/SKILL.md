@@ -1,0 +1,69 @@
+---
+name: hspec-nuke
+description: Use when an active hspec task must be destructively removed before implementation lands — wipes `.hspec/tasks/<slug>/`, clears `active_task`, and records a single dedicated commit. Refuses on later statuses (implementing/implemented/auditing/audited/shipped) and prompts pt-BR confirmation with Cancelar as default. Para abortar tarefas em fase inicial sem deixar resíduo no disco.
+---
+
+## Overview
+
+`hspec-nuke` is the destructive escape hatch for an hspec task that should never have existed: it removes `.hspec/tasks/<slug>/` from disk, resets `active_task` to `null`, and lands a single dedicated commit so the deletion is auditable via git history alone. There is no "cemitério" on disk and no motivo capturado (D7) — recovery is git-native (`reflog` / `revert` / `checkout <sha>~1 -- path`).
+
+Use this only **before** implementation has started. Anything past `planned` must go through `hspec-archive` or manual intervention.
+
+## Pre-conditions
+
+1. `.hspec/state.json` → `active_task` MUST be non-null. Sem tarefa ativa, não há o que nukear.
+2. `.hspec/tasks/<slug>/state.json` → `status` MUST be one of `initialized`, `grilling`, `grilled`, `planned`.
+   - If status is `implementing`, `implemented`, `auditing`, `audited`, `shipped`, or `archived`: **recusa** com mensagem pt-BR explicando que nuke está bloqueado nesse estágio e sugerindo `hspec-archive` ou intervenção manual em git.
+3. `git status --porcelain` MUST be clean. Se houver mudanças não commitadas, recusa pedindo `git commit` ou `git stash` antes — nuke faz commit próprio e não pode misturar mudanças não relacionadas.
+
+## Steps
+
+1. **Read state.** Carregue slug de `.hspec/state.json` `active_task` e o `status` atual de `.hspec/tasks/<slug>/state.json`. Aplique a allowlist da seção Pre-conditions; aborte com mensagem pt-BR se violar.
+2. **Confirmação destrutiva.** Use AskUserQuestion em pt-BR mostrando literalmente:
+   - `Slug: <slug>`
+   - `Status: <status>`
+   - Pergunta: "Confirmar nuke desta task? Esta ação é destrutiva."
+   - Opções:
+     - **Cancelar** (default, safe) — sai reportando no-op, sem tocar em nada.
+     - **Nukear** (destrutivo) — prossegue para o Step 3.
+3. **Remove task tree.** Execute `git rm -rf .hspec/tasks/<slug>/`. Surface stderr verbatim em caso de falha e aborte sem commitar.
+4. **Reset active_task atomically.** Atualize `.hspec/state.json` setando `active_task = null` via `jq`, escrevendo num arquivo temporário e renomeando (`mv` / `os.rename`) por cima do destino. Nunca edite o arquivo in-place.
+5. **Stage state.** `git add .hspec/state.json`.
+6. **Commit dedicado.** Crie um único commit com subject `[hspec/<slug>] nuke` usando HEREDOC para o body:
+
+   ```bash
+   git commit -m "$(cat <<'EOF'
+   [hspec/<slug>] nuke
+
+   Destructive removal of pre-implementation hspec task.
+   Recovery via git reflog / revert / checkout <sha>~1 -- .hspec/tasks/<slug>.
+   EOF
+   )"
+   ```
+
+   Nunca misture este commit com outras mudanças.
+
+## Recovery
+
+O nuke é destrutivo no working tree mas **não** no histórico do git. Para recuperar:
+
+- `git reflog` → encontre o sha imediatamente antes do commit de nuke.
+- `git revert <sha-do-nuke>` → reintroduz a árvore da task e restaura `active_task`.
+- `git checkout <sha-do-nuke>~1 -- .hspec/tasks/<slug>` → traz apenas a pasta da task de volta sem mexer em `state.json`.
+
+Nunca force-push depois de um nuke — isso é o que torna a recuperação possível. Não há diretório `nuked/` preservado no disco; o histórico é a única fonte de verdade.
+
+## Hard rules
+
+1. **Status allowlist `{initialized, grilling, grilled, planned}`.** Nunca rodar em statuses posteriores (`implementing`, `implemented`, `auditing`, `audited`, `shipped`, `archived`) — recusa com pt-BR e encaminha para `hspec-archive` ou intervenção manual.
+2. **Cancelar é a opção default** no AskUserQuestion. A escolha segura precisa ser a inércia.
+3. **Sem motivo capturado (D7).** Não escrever `NUKE-REASON.md`, não criar diretório de quarentena, não persistir nenhum campo de justificativa em state. Histórico do git basta.
+4. **Single dedicated commit.** O commit de nuke contém exclusivamente a remoção de `.hspec/tasks/<slug>/` e o reset de `active_task`. Nunca misturar com outras mudanças.
+5. **Working tree limpo é pré-requisito.** Se `git status --porcelain` retornar não-vazio, recusa antes de prosseguir.
+
+## Anti-patterns
+
+- Rodar nuke em task `implemented` ou posterior — use `hspec-archive`.
+- Pedir motivo ao usuário ou gravar justificativa em qualquer arquivo — viola D7.
+- Misturar a remoção com fixes de código no mesmo commit — quebra a recuperabilidade.
+- Force-push após nuke — apaga a única fonte de recovery.
