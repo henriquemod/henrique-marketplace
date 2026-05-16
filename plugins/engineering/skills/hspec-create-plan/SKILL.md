@@ -102,14 +102,36 @@ Each plan emitted by `plan-builder` MUST conform to [PLAN-FORMAT.md](./PLAN-FORM
 For iteration N in 1..3:
   1. Dispatch plan-builder with all inputs + previous-findings (if N > 1)
   2. Save the plan to <output-path>
-  3. Dispatch plan-feasibility-judge + plan-alignment-judge IN PARALLEL
-  4. Save both verdicts to plan-reviews/iter-N/{feasibility.json, alignment.json}
-  5. For EACH verdict JSON received, validate it BEFORE trusting it:
+  3. XML self-validation gate (pre-judge):
+       plugins/engineering/scripts/extract-plan.sh --validate-only <output-path>
+     - On exit 0: proceed to sub-step 4 (dispatch judges) normally.
+     - On non-zero exit: SKIP dispatching BOTH judges this iteration. Capture stderr
+       and write a SYNTHETIC REVISE verdict to plan-reviews/iter-N/feasibility.json
+       with canonical shape (identical to a real LLM verdict so validate-verdict.sh
+       and next-iteration previous-findings consume it unchanged):
+
+         {
+           "verdict": "REVISE",
+           "summary": "<first line of stderr>",
+           "issues": [
+             {
+               "severity": "major",
+               "message": "<full stderr>\n\nSuggestion: wrap prose fields (description, notes, verification_criteria) in CDATA sections (e.g. <description><![CDATA[ ... ]]></description>) so raw &, <, > characters do not break XML parsing."
+             }
+           ]
+         }
+
+       Do NOT write a synthetic alignment.json — the loop's existing logic treats a
+       single REVISE as REVISE. This iteration still counts toward the cap of 3.
+       Skip directly to sub-step 7 (inspect verdicts) for this iteration.
+  4. Dispatch plan-feasibility-judge + plan-alignment-judge IN PARALLEL
+  5. Save both verdicts to plan-reviews/iter-N/{feasibility.json, alignment.json}
+  6. For EACH verdict JSON received, validate it BEFORE trusting it:
        plugins/engineering/scripts/validate-verdict.sh plan-reviews/iter-N/feasibility.json
        plugins/engineering/scripts/validate-verdict.sh plan-reviews/iter-N/alignment.json
      If validate-verdict.sh exits non-zero, propagate its stderr as-is and treat that
      judge's verdict as REVISE for the purposes of loop control (do NOT trust the raw JSON).
-  6. Inspect validated verdicts:
+  7. Inspect validated verdicts:
        - If both PASS → exit loop ✓
        - If any BLOCK → exit loop ✗ (surface to user)
        - Else (some REVISE) → next iteration
