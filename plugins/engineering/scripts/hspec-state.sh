@@ -7,6 +7,19 @@
 #   transition --to <status>       valida + atualiza atomicamente state.json; ilegal → exit 11.
 #   set-ship-fields <pr_url> <sha> grava pr_url, shipped_at, shipped_commit_sha (idempotente).
 #                                  Requer status `audited` ou `shipped`; senão exit 12.
+#   set-implementation-meta --current-wave <n> --total-waves <n>
+#                                  grava .implementation.current_wave / .total_waves (atômico).
+#   upsert-worktree --task-id <id> --branch <b> --path <p> --stage <s>
+#                                  [--verifier-severity <sev>]
+#                                  cria ou atualiza entrada em .implementation.worktrees[]
+#                                  por task_id (idempotente). Valida stage contra enum.
+#   set-worktree-stage --task-id <id> --stage <s> [--verifier-severity <sev>]
+#                                  transição validada de stage para entrada existente.
+#   read-implementation            imprime .implementation como JSON em stdout (parseável por jq).
+#
+# Stage enum (worktrees[].stage):
+#   dispatched | executor-finished-verifier-pending | verifier-passed |
+#   verifier-flagged-minor | verifier-flagged-major | committed | merged | failed
 #
 # Per-task state.json shape (campos opcionais escritos por subcomandos posteriores):
 #   pr_url              URL do PR criado por hspec-ship (string)
@@ -24,6 +37,8 @@
 #   10 assert falhou
 #   11 transição ilegal
 #   12 set-ship-fields chamado em estado inválido
+#   13 stage inválido (fora do enum) em upsert-worktree/set-worktree-stage
+#   14 entrada de worktree não encontrada em set-worktree-stage
 
 set -euo pipefail
 
@@ -72,10 +87,38 @@ next_command_for() {
 }
 # ===== END STATE MACHINE TABLES =====
 
+# ===== WORKTREE STAGE ENUM =====
+# Constante reutilizável (decisão #5): valores válidos para .implementation.worktrees[].stage
+WORKTREE_STAGES=(
+  dispatched
+  executor-finished-verifier-pending
+  verifier-passed
+  verifier-flagged-minor
+  verifier-flagged-major
+  committed
+  merged
+  failed
+)
+
+is_valid_worktree_stage() {
+  local candidate="$1"
+  local s
+  for s in "${WORKTREE_STAGES[@]}"; do
+    [[ "$s" == "$candidate" ]] && return 0
+  done
+  return 1
+}
+
+worktree_stages_pretty() {
+  local IFS='|'
+  echo "${WORKTREE_STAGES[*]}"
+}
+# ===== END WORKTREE STAGE ENUM =====
+
 # ---- Flag parsing ----
 SUBCMD="${1:-}"
 if [[ -z "$SUBCMD" ]]; then
-  echo "Uso: hspec-state.sh {get|assert --expect <list>|transition --to <status>|legal-transitions <status>|next-command <status>|set-ship-fields <pr_url> <commit_sha>}" >&2
+  echo "Uso: hspec-state.sh {get|assert --expect <list>|transition --to <status>|legal-transitions <status>|next-command <status>|set-ship-fields <pr_url> <commit_sha>|set-implementation-meta --current-wave <n> --total-waves <n>|upsert-worktree --task-id <id> --branch <b> --path <p> --stage <s> [--verifier-severity <sev>]|set-worktree-stage --task-id <id> --stage <s> [--verifier-severity <sev>]|read-implementation}" >&2
   exit 2
 fi
 shift || true
@@ -108,6 +151,13 @@ EXPECT=""
 TO=""
 SHIP_PR_URL=""
 SHIP_SHA=""
+IMPL_CURRENT_WAVE=""
+IMPL_TOTAL_WAVES=""
+WT_TASK_ID=""
+WT_BRANCH=""
+WT_PATH=""
+WT_STAGE=""
+WT_SEVERITY=""
 if [[ "$SUBCMD" == "set-ship-fields" ]]; then
   if [[ $# -ne 2 ]]; then
     echo "Uso: hspec-state.sh set-ship-fields <pr_url> <commit_sha>" >&2
@@ -119,8 +169,15 @@ if [[ "$SUBCMD" == "set-ship-fields" ]]; then
 else
   while [[ $# -gt 0 ]]; do
     case "$1" in
-      --expect) EXPECT="${2:-}"; shift 2 ;;
-      --to)     TO="${2:-}"; shift 2 ;;
+      --expect)            EXPECT="${2:-}"; shift 2 ;;
+      --to)                TO="${2:-}"; shift 2 ;;
+      --current-wave)      IMPL_CURRENT_WAVE="${2:-}"; shift 2 ;;
+      --total-waves)       IMPL_TOTAL_WAVES="${2:-}"; shift 2 ;;
+      --task-id)           WT_TASK_ID="${2:-}"; shift 2 ;;
+      --branch)            WT_BRANCH="${2:-}"; shift 2 ;;
+      --path)              WT_PATH="${2:-}"; shift 2 ;;
+      --stage)             WT_STAGE="${2:-}"; shift 2 ;;
+      --verifier-severity) WT_SEVERITY="${2:-}"; shift 2 ;;
       *) echo "Erro: flag desconhecida: $1" >&2; exit 2 ;;
     esac
   done
@@ -256,6 +313,118 @@ case "$SUBCMD" in
       '.pr_url = $url | .shipped_commit_sha = $sha | .shipped_at = $ts | .updated_at = $ts' \
       "$TASK_STATE" > "$TMP"
     mv "$TMP" "$TASK_STATE"
+    ;;
+
+  set-implementation-meta)
+    if [[ -z "$IMPL_CURRENT_WAVE" || -z "$IMPL_TOTAL_WAVES" ]]; then
+      echo "Uso: hspec-state.sh set-implementation-meta --current-wave <n> --total-waves <n>" >&2
+      exit 2
+    fi
+    if ! [[ "$IMPL_CURRENT_WAVE" =~ ^[0-9]+$ ]] || ! [[ "$IMPL_TOTAL_WAVES" =~ ^[0-9]+$ ]]; then
+      echo "Erro: --current-wave e --total-waves devem ser inteiros não-negativos" >&2
+      exit 2
+    fi
+    TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    TMP="$(mktemp "${TASK_STATE}.XXXXXX")"
+    jq \
+      --argjson cw "$IMPL_CURRENT_WAVE" \
+      --argjson tw "$IMPL_TOTAL_WAVES" \
+      --arg ts "$TS" \
+      '
+        .implementation = (.implementation // {worktrees: []})
+        | .implementation.current_wave = $cw
+        | .implementation.total_waves = $tw
+        | .implementation.worktrees = (.implementation.worktrees // [])
+        | .implementation.updated_at = $ts
+        | .updated_at = $ts
+      ' \
+      "$TASK_STATE" > "$TMP"
+    mv "$TMP" "$TASK_STATE"
+    ;;
+
+  upsert-worktree)
+    if [[ -z "$WT_TASK_ID" || -z "$WT_BRANCH" || -z "$WT_PATH" || -z "$WT_STAGE" ]]; then
+      echo "Uso: hspec-state.sh upsert-worktree --task-id <id> --branch <b> --path <p> --stage <s> [--verifier-severity <sev>]" >&2
+      exit 2
+    fi
+    if ! is_valid_worktree_stage "$WT_STAGE"; then
+      echo "Erro: stage inválido '$WT_STAGE'. Valores válidos: $(worktree_stages_pretty)" >&2
+      exit 13
+    fi
+    TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    TMP="$(mktemp "${TASK_STATE}.XXXXXX")"
+    jq \
+      --arg tid "$WT_TASK_ID" \
+      --arg br "$WT_BRANCH" \
+      --arg pa "$WT_PATH" \
+      --arg st "$WT_STAGE" \
+      --arg sev "$WT_SEVERITY" \
+      --arg ts "$TS" \
+      '
+        .implementation = (.implementation // {worktrees: []})
+        | .implementation.worktrees = (.implementation.worktrees // [])
+        | (.implementation.worktrees | map(.task_id) | index($tid)) as $idx
+        | if $idx == null then
+            .implementation.worktrees += [{
+              task_id: $tid,
+              branch: $br,
+              path: $pa,
+              stage: $st,
+              verifier_severity: (if $sev == "" then null else $sev end),
+              executor_started_at: $ts,
+              last_update_at: $ts
+            }]
+          else
+            .implementation.worktrees[$idx].branch = $br
+            | .implementation.worktrees[$idx].path = $pa
+            | .implementation.worktrees[$idx].stage = $st
+            | (if $sev != "" then .implementation.worktrees[$idx].verifier_severity = $sev else . end)
+            | .implementation.worktrees[$idx].last_update_at = $ts
+          end
+        | .implementation.updated_at = $ts
+        | .updated_at = $ts
+      ' \
+      "$TASK_STATE" > "$TMP"
+    mv "$TMP" "$TASK_STATE"
+    ;;
+
+  set-worktree-stage)
+    if [[ -z "$WT_TASK_ID" || -z "$WT_STAGE" ]]; then
+      echo "Uso: hspec-state.sh set-worktree-stage --task-id <id> --stage <s> [--verifier-severity <sev>]" >&2
+      exit 2
+    fi
+    if ! is_valid_worktree_stage "$WT_STAGE"; then
+      echo "Erro: stage inválido '$WT_STAGE'. Valores válidos: $(worktree_stages_pretty)" >&2
+      exit 13
+    fi
+    EXISTS="$(jq -r --arg tid "$WT_TASK_ID" '
+      (.implementation.worktrees // []) | map(.task_id) | index($tid) // "missing"
+    ' "$TASK_STATE")"
+    if [[ "$EXISTS" == "missing" ]]; then
+      echo "Erro: nenhuma entrada de worktree encontrada para task_id='$WT_TASK_ID' em .implementation.worktrees" >&2
+      exit 14
+    fi
+    TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    TMP="$(mktemp "${TASK_STATE}.XXXXXX")"
+    jq \
+      --arg tid "$WT_TASK_ID" \
+      --arg st "$WT_STAGE" \
+      --arg sev "$WT_SEVERITY" \
+      --arg ts "$TS" \
+      '
+        (.implementation.worktrees | map(.task_id) | index($tid)) as $idx
+        | .implementation.worktrees[$idx].stage = $st
+        | (if $sev != "" then .implementation.worktrees[$idx].verifier_severity = $sev else . end)
+        | .implementation.worktrees[$idx].last_update_at = $ts
+        | .implementation.updated_at = $ts
+        | .updated_at = $ts
+      ' \
+      "$TASK_STATE" > "$TMP"
+    mv "$TMP" "$TASK_STATE"
+    ;;
+
+  read-implementation)
+    jq '.implementation // {current_wave: null, total_waves: null, worktrees: []}' "$TASK_STATE"
     ;;
 
   *)
