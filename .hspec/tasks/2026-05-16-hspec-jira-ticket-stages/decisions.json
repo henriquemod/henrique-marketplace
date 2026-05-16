@@ -151,6 +151,19 @@
         "decision:2",
         "decision:3"
       ]
+    },
+    {
+      "id": 11,
+      "question": "hspec-nuke SKILL.md menciona literalmente 'NUKE-REASON.md' e 'nuked/' na seção Hard rules",
+      "decision": "Manter as menções textuais como parte da regra explícita de proibição",
+      "rationale": "O próprio task spec (phase02-T-03) exige no Hard rules: 'sem NUKE-REASON.md, sem cemitério nuked/'. A criterion 'grep -q NUKE-REASON\\|nuked/' está em contradição interna com a própria spec. A implementação cumpre o espírito (proíbe ambos).",
+      "alternatives_considered": [
+        "Reescrever a hard rule sem nomear os artefatos proibidos (perde clareza) | Pedir ao usuário (não bloqueante",
+        "baixo impacto)"
+      ],
+      "phase": "implementation",
+      "decided_at": "2026-05-16T18:27:11Z",
+      "links_to": []
     }
   ]
 }
