@@ -195,6 +195,60 @@ Ticket <KEY> atualizado: comentário <comment_id> postado (transição pulada)
 
 Sem markdown, sem múltiplas linhas, sem mencionar paths internos, scripts, ou IDs de task hspec. Apenas: ticket key, `comment_id` retornado pelo Step 3, e status final (ou marcador de skip).
 
+## Step 6 — Commit do sync via commit-task.sh (mandatório)
+
+Após o Step 5 emitir a linha de sucesso, este skill **DEVE** materializar o sync como um commit atômico via `commit-task.sh`. **NUNCA** invocar `git commit` diretamente — a CLI compartilhada é a única forma legítima de criar commits dentro do framework hspec.
+
+### 6.1 — Autor do body source (REQUIRED)
+
+Escreve `.hspec/tasks/<slug>/.commit-bodies/ticket.md` (overwrite a cada rerun) usando exatamente este template — body é **obrigatório** (decisão 3, sem fallback opcional):
+
+```
+# update-ticket: <slug>
+
+## Ticket reference
+- system: linear or jira or github
+- id: TICKET-ID
+- url: <url if available>
+
+## Sync summary
+<one paragraph: what changed in the ticket as a result of this sync; or "no remote change, local mirror refreshed">
+
+## Local artifacts touched
+- <path>
+```
+
+Preencher determinísticamente a partir do state:
+
+- `system` — `jira` neste skill (futuras variantes podem emitir `linear`/`github`).
+- `id` — `state.jira.ticket`.
+- `url` — `<JIRA_URL>/browse/<TICKET>` se disponível, caso contrário omitir a linha.
+- `Sync summary` — uma frase: comment_id postado + transição aplicada (ou "transição pulada" / "no-op").
+- `Local artifacts touched` — lista de paths efetivamente mutados (`.hspec/tasks/<slug>/state.json` sempre; outros conforme o run).
+
+### 6.2 — Invocar commit-task.sh
+
+Executa:
+
+```
+plugins/engineering/scripts/lib/commit-task.sh \
+  --stage=update-ticket \
+  --subject="sync ticket TICKET-ID for <slug>" \
+  --body-file=.hspec/tasks/<slug>/.commit-bodies/ticket.md
+```
+
+Defaults para `--type=chore`. Substituir `TICKET-ID` e `<slug>` pelos valores reais do state. stderr/stdout do script são propagados verbatim; falha aborta o skill.
+
+### 6.3 — assert-clean-tree.sh (truly-final)
+
+Como **último passo absoluto** do skill, invocar:
+
+```
+plugins/engineering/scripts/lib/assert-clean-tree.sh
+```
+
+Se a árvore não estiver limpa após o commit, surface a saída verbatim e aborta — sinaliza artefato não trackeado que escapou do commit.
+
 ## Hard rules
 
 1. **Status DEVE ser `shipped`** antes de executar qualquer step (gate D9). Se `state.status != "shipped"`, abortar com erro claro antes do Step 1.
@@ -204,6 +258,7 @@ Sem markdown, sem múltiplas linhas, sem mencionar paths internos, scripts, ou I
 5. **Inferência semântica de transição é o ÚNICO passo gerativo** desta skill. Geração do corpo do comentário segue template fixo de 4 seções; tudo mais é determinístico.
 6. **`--no-transition` desliga APENAS o Step 4** — Steps 1, 2 e 3 (resolve, draft, post) executam normalmente.
 7. **stderr dos scripts Python é propagado verbatim** ao usuário. Não reformatar, não resumir, não engolir.
+8. **Never run `git commit` directly** — proibido invocar `git commit`/`git commit -m`/`git commit --amend` ou qualquer variação manual. O commit do sync **DEVE** passar por `commit-task.sh --stage=update-ticket` com `--body-file` apontando para `.hspec/tasks/<slug>/.commit-bodies/ticket.md`. Após o commit, `assert-clean-tree.sh` é o truly-final step e do NOT pular sob nenhuma circunstância.
 
 ## File outputs
 
@@ -222,3 +277,5 @@ Sem markdown, sem múltiplas linhas, sem mencionar paths internos, scripts, ou I
 - **Transicionar sem postar comentário primeiro** — Step 4 depende do `comment_id` do Step 3 já estar persistido em `state.json`.
 - **Hardcode de `transition_id`** sem usar/popular o cache em `jira.transitions_resolved` — quebra portabilidade entre projetos Jira.
 - **Retentar transição automaticamente** após falha do Step 4 — pode duplicar transições ou mascarar erro de configuração.
+- **Rodar `git commit` direto** (ou `git commit --amend`, `git add` + `git commit`, etc.) para materializar o sync — proibido; obrigatório passar por `commit-task.sh --stage=update-ticket` com `--body-file` populado.
+- **Pular `assert-clean-tree.sh`** como truly-final step — mesmo em re-runs idempotentes (no-op de comment ou transição), a verificação final é mandatória.
