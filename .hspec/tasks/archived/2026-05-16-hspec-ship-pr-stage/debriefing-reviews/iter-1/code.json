@@ -1,0 +1,13 @@
+{
+  "verdict": "PASS",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "Idempotência: `gh pr list` antes de qualquer coisa",
+      "problem": "Debriefing says 'já estou em shipped e quero atualizar o body' shows 3 prompt options (update body, noop, cancel), but this reentrancy branch is defined in SKILL.md prose only — not in a deterministic script. Technically unverifiable from diff alone.",
+      "evidence": "SKILL.md ## Reentrancy section describes branches, but no shell script enforces the 3-option prompt; it is LLM-executed skill prose.",
+      "suggested_fix": "Qualify the claim as 'SKILL.md specifies' rather than implying a deterministic guard."
+    }
+  ],
+  "summary": "All major factual claims are supported by the diff: shipped state added to hspec-state.sh transitions, build-pr-body.sh and build-pr-title.sh created with grill-filter and template-detection as described, hspec-archive.md updated to accept both audited and shipped, --ticket flag added to hspec-new-task/SKILL.md, pr.ticket_prefix config key confirmed. One minor unverifiable nuance about reentrancy prompt options."
+}
