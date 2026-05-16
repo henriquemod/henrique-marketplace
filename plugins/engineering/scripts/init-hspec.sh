@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# init-hspec.sh — inicializa a estrutura .hspec/ no diretório corrente.
+#
+# Uso: init-hspec.sh [--idempotent]
+#
+# Comportamento:
+#   - Opera literalmente em $PWD (NÃO sobe pela árvore).
+#   - Cria .hspec/, .hspec/tasks/, .hspec/tasks/archived/.
+#   - Se .hspec/state.json não existe: escreve {"active_task": null, "version": 1} atomicamente.
+#   - Se existe e é JSON válido com o campo active_task: avisa em pt-BR e sai 15
+#     (ou sai 0 silencioso com --idempotent).
+#   - Se existe mas é inválido (JSON quebrado OU sem active_task): sai 5 sem tocar no arquivo.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/hspec_common.sh
+source "$SCRIPT_DIR/lib/hspec_common.sh"
+
+IDEMPOTENT=0
+for arg in "$@"; do
+  case "$arg" in
+    --idempotent) IDEMPOTENT=1 ;;
+    -h|--help)
+      echo "Uso: $(basename "$0") [--idempotent]"
+      exit 0
+      ;;
+    *)
+      die "argumento desconhecido: $arg" 2
+      ;;
+  esac
+done
+
+ROOT="$(pwd)"
+STATE_FILE="$ROOT/.hspec/state.json"
+
+mkdir -p "$ROOT/.hspec"
+mkdir -p "$ROOT/.hspec/tasks"
+mkdir -p "$ROOT/.hspec/tasks/archived"
+
+if [[ -e "$STATE_FILE" ]]; then
+  # Tenta validar JSON e presença de active_task sem mutar nada.
+  if jq -e 'has("active_task")' "$STATE_FILE" >/dev/null 2>&1; then
+    if [[ "$IDEMPOTENT" -eq 1 ]]; then
+      exit 0
+    fi
+    echo ".hspec/ já inicializado em $ROOT" >&2
+    exit 15
+  else
+    echo "Erro: $STATE_FILE existe mas é inválido (JSON quebrado ou sem 'active_task'). Não será sobrescrito." >&2
+    exit 5
+  fi
+fi
+
+# Escrita atômica: grava em .tmp e renomeia com mv.
+printf '%s\n' '{"active_task": null, "version": 1}' > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE"
