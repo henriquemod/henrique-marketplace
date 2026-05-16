@@ -173,9 +173,84 @@ plugins/engineering/scripts/hspec-state.sh transition --to grilled
 
 (Same backward edge as above; the only legal one out of `planning`.)
 
-## Step 3 — Conclusion
+## Step 3 — Commit the plan(s)
 
-When the loop ends with PASS (or user-forced acceptance):
+Immediately after the per-plan revision loop concludes with PASS (or user-forced acceptance) — and BEFORE the final `planned` state transition — the skill MUST commit the plan artifact(s) using `commit-task.sh`. Never run `git commit` directly.
+
+### Single-plan mode
+
+After `plan.md` is written and both judges return PASS (or user-forced acceptance):
+
+1. **Author the body source** at `.hspec/tasks/<slug>/.commit-bodies/plan.md` using this template (body is REQUIRED):
+
+   ```markdown
+   # create-plan: <slug>
+
+   ## Plan summary
+   <one paragraph: the approach this plan takes; NOT a paraphrase of TASK.md>
+
+   ## Task list
+   - T-01: <name>
+   - T-02: <name>
+   - (one bullet per <task> block in the plan)
+
+   ## Judge verdicts
+   - plan-feasibility-judge: PASS | REVISE | BLOCK (iteration N)
+   - plan-alignment-judge: PASS | REVISE | BLOCK (iteration N)
+
+   ## Artifacts written
+   - .hspec/tasks/<slug>/plan.md
+   ```
+
+2. **Invoke `commit-task.sh`** (do NOT pass `--type` — defaults to `docs`):
+
+   ```bash
+   plugins/engineering/scripts/commit-task.sh \
+     --stage=create-plan \
+     --subject="plan <slug>" \
+     --body-file=.hspec/tasks/<slug>/.commit-bodies/plan.md
+   ```
+
+   Propagate stderr as-is on non-zero exit and stop.
+
+3. **Truly-final step — assert clean tree:**
+
+   ```bash
+   plugins/engineering/scripts/assert-clean-tree.sh
+   ```
+
+   On non-zero exit, surface stderr and stop.
+
+### Multi-phase mode
+
+Commit **ONCE PER PHASE PLAN** written in this invocation, sequentially. Each phase plan that completes its revision loop with PASS gets its own commit, and each commit ends with `assert-clean-tree.sh` BEFORE the next phase's revision loop begins. Do NOT batch multiple phase plans into a single commit.
+
+For each phase NN whose `phases/NN-<slug>/plan.md` has just passed:
+
+1. **Author** `.hspec/tasks/<slug>/.commit-bodies/plan-phase-NN.md` using the same template as single-plan mode, with:
+   - Heading: `# create-plan: <slug> phase NN`
+   - "Artifacts written" pointing at `.hspec/tasks/<slug>/phases/NN-<slug>/plan.md`.
+
+2. **Invoke `commit-task.sh`**:
+
+   ```bash
+   plugins/engineering/scripts/commit-task.sh \
+     --stage=create-plan \
+     --subject="plan <slug> phase NN" \
+     --body-file=.hspec/tasks/<slug>/.commit-bodies/plan-phase-NN.md
+   ```
+
+3. **Truly-final step for this phase — assert clean tree:**
+
+   ```bash
+   plugins/engineering/scripts/assert-clean-tree.sh
+   ```
+
+   On non-zero exit, surface stderr and stop (do NOT proceed to the next phase).
+
+## Step 4 — Conclusion
+
+After every plan artifact has been committed and its post-commit `assert-clean-tree.sh` returned clean:
 
 1. Transition the task state to `planned`:
 
@@ -204,6 +279,10 @@ When the loop ends with PASS (or user-forced acceptance):
 7. **No code edits.** The planner produces `plan.md` only. Touching real source files is `hspec-implement-plan`'s job. Parsing the plan into a JSON shape or ordering tasks into waves is also `hspec-implement-plan`'s responsibility — this skill never inspects task ordering.
 
 8. **Only one backward state edge.** From `planning`, the only legal regression is `transition --to grilled` (on user abort or BLOCK acceptance to re-grill). Forward edge is `planning → planned` after both judges PASS.
+
+9. **Never run git commit directly.** All commits for plan artifacts MUST go through `plugins/engineering/scripts/commit-task.sh --stage=create-plan` with a `--body-file` pointing at `.hspec/tasks/<slug>/.commit-bodies/plan*.md`. Do NOT pass `--type` — `create-plan` defaults to `docs`. The truly-final step after every commit is `plugins/engineering/scripts/assert-clean-tree.sh`.
+
+10. **Multi-phase commits are per-phase, not batched.** In multi-phase mode commit ONCE PER PHASE PLAN, sequentially, each followed by `assert-clean-tree.sh` before the next phase's revision loop begins.
 
 ## File outputs
 
@@ -241,3 +320,8 @@ Multi-phase mode:
 - ❌ Ignoring BLOCK and looping anyway — wastes tokens, doesn't fix anything.
 - ❌ Writing the plan yourself instead of dispatching `plan-builder` — defeats the purpose of having a planner subagent.
 - ❌ Parsing `plan.md` here or ordering tasks by dependencies — that lives in `hspec-implement-plan` via `extract-plan.sh` + `compute-waves.sh`.
+- ❌ Running `git commit` (or `git add` + `git commit`) directly to record the plan — always go through `commit-task.sh --stage=create-plan`.
+- ❌ Passing `--type=<something>` to `commit-task.sh` for `create-plan` — let it default to `docs`.
+- ❌ Skipping the `.commit-bodies/plan*.md` body file — the body is REQUIRED, not optional.
+- ❌ Batching multiple phase plans into a single commit in multi-phase mode — commit per phase, sequentially, each followed by `assert-clean-tree.sh`.
+- ❌ Forgetting the truly-final `assert-clean-tree.sh` after each commit — it is the gate that proves no stray files leaked.
