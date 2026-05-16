@@ -7,6 +7,14 @@ description: Gancho pós-ship que traduz DEBRIEFING.md em comentário Jira pt-BR
 
 Hook pós-ship determinístico. Traduz arquivos→capacidades do `DEBRIEFING.md` num comentário pt-BR de 4 seções + transição de status no Jira. Mantém audit log append-only em `state.jira.updates[]`; idempotente — re-executar não duplica comentários nem transições já aplicadas.
 
+## Orchestration recap
+
+1. Verificar histórico (idempotência + sha-unchanged warning).
+2. Construir draft 4-seções pt-BR + AskUserQuestion (Postar/Editar/Cancelar).
+3. POST via `jira-add-comment.py` + append em `jira.updates`.
+4. Resolver transição (cache, inferência LLM, AskUserQuestion em ambiguidade) + executar `jira-transition.py` (skip se `--no-transition` ou se `transitioned_to` já bate). Usa `jira-list-transitions.py` para listar candidatos.
+5. Linha de sucesso pt-BR.
+
 ## Pre-conditions
 
 - `.hspec/state.json` `active_task` non-null.
