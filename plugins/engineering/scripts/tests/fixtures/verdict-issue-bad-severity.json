@@ -1,0 +1,7 @@
+{
+  "verdict": "REVISE",
+  "summary": "Issue com severity fora do enum.",
+  "issues": [
+    { "severity": "critical", "message": "Severity inválida injetada para teste." }
+  ]
+}
