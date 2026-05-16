@@ -1,0 +1,108 @@
+{
+  "task_slug": "2026-05-16-polir-hspec-flow",
+  "decisions": [
+    {
+      "id": 1,
+      "question": "Qual o contrato do DEBRIEFING.md — defesa de PR ou retro de processo?",
+      "decision": "DEBRIEFING.md é estritamente defesa de PR: o que mudou em termos de comportamento, porquê o design escolhido vs alternativas, riscos, perguntas antecipadas com resposta. Proibido: contagem de commits/phases/arquivos, narrativa cronológica de execução, menção a iterações de judges, telemetria do hspec. Seção 'Se perguntarem' permanece (é defesa, não retro).",
+      "rationale": "DEBRIEFING arquivado vazava telemetria de processo ('25 commits, 3 phases', 'a gente cogitou três alternativas reais', narrativa cronológica). Reviewer precisa de mérito do design e riscos, não de log de execução.",
+      "alternatives_considered": [
+        "manter formato atual (defesa+retro misturados); eliminar seção 'Se perguntarem' junto"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T06:19:03Z",
+      "links_to": [
+        "task:rugosidade-1"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "Tiers de LLM por subagente — nomes semânticos próprios ou herdar a nomenclatura do GSD?",
+      "decision": "Herdar do GSD: cada subagent declara model_tier no frontmatter com os valores opus/sonnet/haiku (não nomes semânticos como reasoning/balanced/fast).",
+      "rationale": "GSD já validou esse padrão e o usuário usa GSD ativamente — convergir no mesmo vocabulário evita confusão cognitiva. A indireção semântica (reasoning→opus) é abstração prematura.",
+      "alternatives_considered": [
+        "tiers semânticos (reasoning/balanced/fast) com mapeamento configurável"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T06:21:27Z",
+      "links_to": [
+        "task:rugosidade-2"
+      ]
+    },
+    {
+      "id": 3,
+      "question": "Onde armazenar o profile de LLM e como dar visibilidade ao usuário em runtime?",
+      "decision": "Profile em .hspec/config.json no formato {\"profile\": \"balanced\"}. Profiles válidos: balanced (default), power, fast — espelhando GSD. Escolha inicial em hspec-new-task se config.json ausente. Em runtime, cada dispatch de subagent loga em stderr: '[hspec] dispatching <agent> (<model>, profile=<profile>)'.",
+      "rationale": "Convergência com GSD (mesmos nomes de profile), visibilidade explícita resolve a queixa original ('não sabia qual LLM rodou'). Stderr não polui stdout dos scripts.",
+      "alternatives_considered": [
+        "config global em ~/.hspec/; profile no state.json; sem log de dispatch (deixar pra debug verbose)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T06:22:20Z",
+      "links_to": [
+        "decision:2",
+        "task:rugosidade-2"
+      ]
+    },
+    {
+      "id": 4,
+      "question": "Trocar profile de LLM mid-task — permitido livremente ou travado no início?",
+      "decision": "Permitido livremente. Profile é preferência de execução corrente, não parte do histórico da task. Editar .hspec/config.json direto vale; próximo dispatch lê o valor atual. Sem comando dedicado, sem migração.",
+      "rationale": "Travar por task vira burocracia sem ganho — decisões já registradas em decisions.json são imutáveis em conteúdo, independente de quem decidiu. Permitir escalar (balanced→power) quando o usuário sente que o grill tá raso é exatamente o ponto da visibilidade.",
+      "alternatives_considered": [
+        "travar profile no state.json no hspec-new-task",
+        "exigir comando hspec-set-profile"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T06:22:49Z",
+      "links_to": [
+        "decision:3",
+        "task:rugosidade-2"
+      ]
+    },
+    {
+      "id": 5,
+      "question": "TASK.md tem campo 'Status' no header que desincroniza com state.json — sincronizar ou eliminar?",
+      "decision": "Eliminar o campo Status do header do TASK.md. state.json é o único source-of-truth. TASK.md vira narrativo puro (intent + goal + scope + open questions), sem metadata mutável. hspec-new-task não emite mais a linha Status; transições não tocam em TASK.md.",
+      "rationale": "Sincronizar duas fontes pra o mesmo dado é convite a drift. Eliminar a duplicação é mais barato e mais robusto — quem quer o status corre 'hspec-state.sh status'.",
+      "alternatives_considered": [
+        "hook que reescreve o header em cada transição; deixar como tá e documentar que é só decorativo"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T06:23:26Z",
+      "links_to": [
+        "task:rugosidade-3"
+      ]
+    },
+    {
+      "id": 6,
+      "question": "Convenção de case do artefato implementation.md — manter lower ou alinhar com o resto?",
+      "decision": "Renomear para IMPLEMENTATION.md em todos os lugares (skill hspec-implement-plan, hspec-audit, scripts, qualquer referência). Todos os artefatos canônicos da task ficam UPPER.md.",
+      "rationale": "TASK/FINDINGS/AUDIT/DEBRIEFING/ROADMAP já são UPPER — implementation.md era inconsistência acidental.",
+      "alternatives_considered": [
+        "padronizar tudo em lower (mais trabalho",
+        "sem ganho)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T06:23:47Z",
+      "links_to": [
+        "task:rugosidade-4"
+      ]
+    },
+    {
+      "id": 7,
+      "question": "Como padronizar a sugestão de próximo passo no fim de cada command hspec?",
+      "decision": "Template único centralizado no hspec-state.sh: ao emitir o stderr canônico de próximo comando, incluir a linha 'Próximo passo: rode /clear para limpar o contexto, depois /engineering:hspec-<próximo>.'. Commands e skills não emitem a sugestão por conta própria — apenas propagam o stderr do script. Single command suggestion, sem listas de opções.",
+      "rationale": "Centralização no script evita drift entre commands (mesmo princípio da rugosidade do plan-format). /clear antes de cada phase espelha o pattern GSD e evita poluição de contexto entre phases. Substitui prosa do tipo 'arquive a task' por comando concreto.",
+      "alternatives_considered": [
+        "cada command emite sua própria sugestão; sem /clear (deixar usuário escolher); lista de opções (continuar/arquivar/etc)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T06:24:56Z",
+      "links_to": [
+        "decision:5",
+        "task:rugosidade-5"
+      ]
+    }
+  ]
+}

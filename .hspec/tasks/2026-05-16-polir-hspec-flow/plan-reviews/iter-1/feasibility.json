@@ -1,0 +1,10 @@
+{
+  "verdict": "REVISE",
+  "summary": "extract-plan.sh exited non-zero (exit code 2). The script reported a malformed XML task block in the plan: 'Erro: bloco <task> com XML inválido: mismatched tag: line 9, column 4'. The canonical JSON could not be produced, so no hard-rule checks were performed. The planner must fix the malformed <task> block at line 9 (mismatched opening/closing tag) and regenerate the plan so that extract-plan.sh can parse it successfully.",
+  "issues": [
+    {
+      "severity": "major",
+      "message": "extract-plan.sh failed with exit code 2: Erro: bloco <task> com XML inválido: mismatched tag: line 9, column 4. The plan contains a malformed XML task block and no canonical JSON was produced. The planner must correct the mismatched tag near line 9 of the plan and resubmit."
+    }
+  ]
+}
