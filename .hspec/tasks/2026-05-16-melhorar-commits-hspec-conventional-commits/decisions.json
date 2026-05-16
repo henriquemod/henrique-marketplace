@@ -1,0 +1,182 @@
+{
+  "task_slug": "2026-05-16-melhorar-commits-hspec-conventional-commits",
+  "decisions": [
+    {
+      "id": 1,
+      "question": "Quais etapas hspec devem terminar com commit obrigatório?",
+      "decision": "Toda etapa que muta o working tree deve terminar com commit ao final, sem exceção (new-task, grill, create-plan, implement-plan, audit, archive, update-ticket).",
+      "rationale": "Inconsistência atual (algumas comitam, outras não) é a raiz do atrito relatado — usuário não sabe quando o tree fica sujo. Regra uniforme elimina a ambiguidade.",
+      "alternatives_considered": [
+        "manter commit manual em algumas etapas; agrupar mutações de várias etapas num único commit"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T20:36:02Z",
+      "links_to": [
+        "task:scope"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "Qual o formato Conventional Commits a adotar (type, scope, prefixo legado)?",
+      "decision": "Formato '<type>(<slug>): <description>'. Scope = slug da task. Prefixo legado '[hspec/<slug>]' é removido (redundante com scope). Types por etapa: docs (grill/create-plan/audit), chore (new-task/archive/update-ticket), e para implement-plan o agent escolhe entre feat|fix|refactor|test|perf por task; sem fallback genérico (pergunta se não souber).",
+      "rationale": "Slug já é kebab-case e identifica unicamente o what; eliminar prefixo legado evita poluição visual e alinha 100% com o padrão da indústria que o usuário pediu.",
+      "alternatives_considered": [
+        "scope fixo 'hspec'; scope por área (hspec-grill",
+        "hspec-audit); manter prefixo [hspec/<slug>] como sufixo de scope"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T20:37:49Z",
+      "links_to": [
+        "decision:1"
+      ]
+    },
+    {
+      "id": 3,
+      "question": "Quando o corpo do commit é obrigatório e que metadados estruturados ele carrega?",
+      "decision": "Body obrigatório em grill, create-plan, implement-plan (por task + wave summary), audit, update-ticket; opcional em new-task e archive. Trailers Git estruturados no rodapé usam prefixo 'Spec-' (não 'Hspec-') para desacoplar do nome atual do framework: Spec-Task, Spec-Stage, Spec-Plan-Task. Conteúdo do body por etapa segue a matriz da Pergunta 3.",
+      "rationale": "Body é onde mora o 'porquê' que AUDIT.md precisa reconstruir; trailers parseáveis substituem o antigo prefixo [hspec/<slug>] para ferramentas. Prefixo 'Spec-' é genérico o bastante para sobreviver a um rename futuro do framework mantendo relevância semântica.",
+      "alternatives_considered": [
+        "manter trailers Hspec-*; usar Task-* (muito genérico); usar Workflow-*; body livre sem trailers estruturados"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T20:39:54Z",
+      "links_to": [
+        "decision:2"
+      ]
+    },
+    {
+      "id": 4,
+      "question": "Como garantir que toda etapa hspec comita e que o formato Conventional Commits é seguido?",
+      "decision": "Enforcement em duas camadas, ambas determinísticas, zero hooks: (1) deny rule 'Bash(git commit *)' (e variantes: 'Bash(git commit*)', 'Bash(git commit)') em .claude/settings.json do plugin/projeto, bloqueando o agent de chamar git commit direto; (2) commit-task.sh evoluído valida formato Conventional Commits (regex de type, scope=slug, subject não vazio), exige body conforme a matriz por etapa (--stage=...), e injeta trailers Spec-* automaticamente. Skills/scripts (archive, audit, etc.) passam a invocar commit-task.sh ao final como única via de commit. Verificação de working tree limpo no fim de cada etapa fica no orchestrador da skill (instrução markdown), não como hook.",
+      "rationale": "Doc oficial Anthropic (mai/2026) confirma: deny rules são enforced pelo Claude Code, não pelo modelo; scripts rodam git commit como subprocesso opaco, fora do alcance da regra; subagents herdam o deny. Usuário rejeitou hooks explicitamente por 'gerarem comportamentos fora do domínio da spec'. Esta combinação dá controle total do formato (script) + impossibilidade de bypass (deny rule) sem expandir surface area.",
+      "alternatives_considered": [
+        "PreToolUse hook validando o comando antes de rodar; só convenção via CLAUDE.md/skill markdown (atual estado",
+        "falhou); managed settings (overkill para um plugin opensource)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T20:44:34Z",
+      "links_to": [
+        "decision:1",
+        "decision:2",
+        "decision:3"
+      ]
+    },
+    {
+      "id": 5,
+      "question": "Como enforçar uso do commit-task.sh sem quebrar workflows não-hspec no mesmo repo?",
+      "decision": "Enforcement soft, sem deny rules em settings.json. Cada skill hspec (new-task, grill, create-plan, implement-plan, audit, archive, update-ticket) traz: (1) instrução clara na seção principal sobre quando e como invocar commit-task.sh com formato Conventional Commits; (2) entrada explícita em 'Hard rules' ou 'Anti-patterns' proibindo 'git commit' direto durante o fluxo. Aceita-se o risco do agent ocasionalmente bypassar — a validação de formato fica embarcada no próprio commit-task.sh (rejeita commit malformado quando invocado), mas não há mecanismo bloqueando o agent de chamar 'git commit' fora do script. Supersedes decision:4 na parte do deny rule.",
+      "rationale": "Deny rule em .claude/settings.json bloquearia QUALQUER workflow no mesmo repo, não só hspec — usuário que tem hspec instalado e quer comitar fora do framework (ex: hotfix admin, work em outro fluxo no mesmo checkout) seria quebrado. O custo de bloqueio universal supera o benefício de enforcement determinístico. Soft enforcement via instruções + script-com-validação-de-formato é o trade-off correto.",
+      "alternatives_considered": [
+        "deny rule incondicional (rejeitado: quebra workflows não-hspec); PreToolUse hook (rejeitado em decision:4); só convenção sem script de validação (estado atual",
+        "falhou)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T20:53:17Z",
+      "links_to": [
+        "decision:4"
+      ]
+    },
+    {
+      "id": 6,
+      "question": "Quem dispara o commit ao final de cada etapa, e como o script lida com erros do agent?",
+      "decision": "Skill/orquestrador é o responsável por invocar commit-task.sh ao final de cada etapa (Opção B). Scripts mecânicos (archive-task.sh, init-hspec.sh, etc.) permanecem ortogonais — não comitam. Adicionalmente, commit-task.sh evoluído usa mensagens de erro como prompt-injection guiando o agent de volta ao uso correto: cada erro de validação (type inválido, scope ausente, body faltando quando exigido, trailer mal-formado) retorna em pt-BR um stderr que (a) explica exatamente o que faltou, (b) mostra o comando corrigido pronto pra colar, (c) reforça explicitamente 'NÃO faça fallback para git commit direto — re-invoque commit-task.sh com a correção'. Objetivo: tornar o caminho correto o de menor resistência cognitiva.",
+      "rationale": "Soft enforcement (decision:5) deixa lacuna onde o agent, após um erro trivial do script, racionaliza 'vou só usar git commit pra desbloquear'. Mensagens de erro como prompts corretivos fecham essa lacuna sem reintroduzir deny rule — agent recebe instrução clara de re-invocar, com o comando pronto. Custa pouco (texto no stderr) e remove a tentação do bypass.",
+      "alternatives_considered": [
+        "erros minimalistas estilo unix (deixa agent decidir o fallback); deny rule (rejeitado em decision:5); silenciar erros e logar (perde feedback)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T20:55:47Z",
+      "links_to": [
+        "decision:5"
+      ]
+    },
+    {
+      "id": 7,
+      "question": "Qual API o commit-task.sh evoluído expõe para subject + body estruturado?",
+      "decision": "API por flags estruturadas (Opção B): --stage=<stage>, --type=<type>, --subject=<text>, --body-file=<path>, --plan-task=T-XX (opcional, só implement-plan). Script é a única fonte de verdade do formato: deriva subject final como '<type>(<slug>): <subject>', valida que body existe quando a etapa exige (matriz da Pergunta 3), e injeta trailers Spec-Task/Spec-Stage/Spec-Plan-Task no rodapé do body. Modos -m/-F legados permanecem para commits fora do fluxo hspec (ex.: --no-task admin).",
+      "rationale": "Skill não tem como montar subject manualmente errado — passa só os pedaços, script monta. Body-file resolve multi-linha sem escape hell. --stage habilita validação automática da matriz de obrigatoriedade de body (decision:3) e da matriz de type-default por etapa (decision:2).",
+      "alternatives_considered": [
+        "-F arquivo apenas (skill monta tudo",
+        "perde validação); subject + body via stdin/heredoc (frágil em orquestração); manter API atual e validar só formato"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T20:56:56Z",
+      "links_to": [
+        "decision:2",
+        "decision:3",
+        "decision:6"
+      ]
+    },
+    {
+      "id": 8,
+      "question": "Onde os body files do commit moram?",
+      "decision": "Body files vivem em '.hspec/tasks/<slug>/.commit-bodies/<step>.md' (Opção A). Convenção de nome: grill.md, plan.md, T-XX.md (uma por task de implementação), wave-N.md, audit.md, archive.md, ticket.md. Acompanham a task até o archive, então seguem para .hspec/tasks/archived/<slug>/.commit-bodies/.",
+      "rationale": "Rastro versionado é insumo direto para AUDIT.md (assemble-audit lê os body sources em vez de parsear git log); replay e debug ficam triviais; .hspec/tasks/<slug>/ já é descartável por design, então o subdir extra não polui nada permanente.",
+      "alternatives_considered": [
+        "mktemp efêmero (zero rastro fora de git show); arquivos no nível da task (sem subdir",
+        "polui listagem)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T20:57:38Z",
+      "links_to": [
+        "decision:7"
+      ]
+    },
+    {
+      "id": 9,
+      "question": "Como migrar tasks/commits existentes ao introduzir o novo formato?",
+      "decision": "Cliff edge (Opção A): a partir do commit que introduz o novo formato, commit-task.sh só aceita Conventional Commits + trailers Spec-*. Commits anteriores em formato '[hspec/<slug>]' permanecem no histórico intactos (imutáveis). Sem período de grace, sem back-fill, sem rescrita de histórico. Ferramentas de leitura retroativa (ex.: AUDIT.md sobre tasks antigas) podem aceitar ambos formatos como input, mas a escrita é exclusivamente o novo formato.",
+      "rationale": "Prefixo '[hspec/<slug>]' é convenção interna sem consumidor externo que quebre; período de grace duplicaria caminhos de código indefinidamente, contradizendo a preferência por rigid standards. Cliff edge é o mais barato e o mais honesto.",
+      "alternatives_considered": [
+        "período de grace aceitando ambos formatos (B); rebase de histórico (C",
+        "inviável); manter formato antigo só pra commits desta task em curso"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T20:58:58Z",
+      "links_to": [
+        "decision:5",
+        "decision:7"
+      ]
+    },
+    {
+      "id": 10,
+      "question": "Como garantir working tree limpo ao final de cada etapa?",
+      "decision": "Combinação A+C. (A) Novo helper assert-clean-tree.sh: cada skill invoca no último passo; sai 0 se limpo, sai !=0 com stderr pedagógico em pt-BR listando arquivos pendentes e instrução explícita 'rode commit-task.sh --stage=… NÃO use git add+git commit direto' (mesmo padrão da decision:6). (C) commit-task.sh, após comitar, roda git status --porcelain interno e avisa se sobrou conteúdo não-staged — pega o caso 'comitei parcial, esqueci o resto'. Opção B (snippet inline em cada skill) descartada por DRY.",
+      "rationale": "A e C têm objetivos distintos: A é checkpoint de fim-de-skill (garante que a etapa fechou), C é completude do commit individual (garante que o commit cobriu tudo). Coexistem sem redundância. Padronizar via script central facilita mudar a mensagem/comportamento num lugar só.",
+      "alternatives_considered": [
+        "B (inline em cada skill markdown — duplica lógica); só A (perde detecção de commit parcial); só C (skill pode terminar sem nunca ter comitado)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T21:00:03Z",
+      "links_to": [
+        "decision:1",
+        "decision:6"
+      ]
+    },
+    {
+      "id": 11,
+      "question": "Quais limites de comprimento e regras de estilo o commit-task.sh valida no subject e body?",
+      "decision": "Subject cap soft 100 chars / hard 200 chars (warning entre 72 e 100, erro acima de 200). Imperativo presente é instruído nas skills mas não validado pelo script (sem análise gramatical). Ponto final no subject é proibido (regex rejeita). Body não tem wrap forçado de linha.",
+      "rationale": "Slugs realistas podem ter 40+ chars, então o cap puro de 72 é inviável; cap soft 100 é pragmático sem soltar a barra. 200 hard previne acidentes (subject inteiro num parágrafo). Imperativo é norma cultural — script policiá-lo via heurística geraria falsos positivos. Wrap de 72 chars no body é folclore pré-widescreen, complexidade sem ganho.",
+      "alternatives_considered": [
+        "cap rígido 72 (quebra em slugs longos); validar gramática do imperativo (heurística frágil); wrap automático 72 chars no body (complica edição)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T21:00:54Z",
+      "links_to": [
+        "decision:2",
+        "decision:7"
+      ]
+    },
+    {
+      "id": 12,
+      "question": "Wording in assert-clean-tree.sh exit-7 message",
+      "decision": "Include both 'repositório git' and 'git work tree' in the not-in-repo error message",
+      "rationale": "T-03 spec only said 'pt-BR message'; T-05 assertions required the word 'repositório|repositorio'. Minor wording deviation surfaced post-T-05 implementation. Patched to satisfy both contracts.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-16T21:26:26Z",
+      "links_to": []
+    }
+  ]
+}

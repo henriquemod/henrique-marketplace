@@ -81,25 +81,102 @@ For attempt N in 1..3:
 
 After 3 attempts without PASS → AskUserQuestion: "3 tentativas sem aprovação. Aceitar versão atual / Tentar mais um round / Pular DEBRIEFING.md (mantém AUDIT.md apenas)".
 
-## Step 3 — Archive prompt
+## Step 3 — Audit commit
 
-After both docs are written successfully:
+AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the audit MUST be committed via `commit-task.sh`. This is commit point #1 of two.
 
-1. Invoke `plugins/engineering/scripts/hspec-state.sh transition --to audited` to mark the task complete. stderr é propagado as-is.
-2. AskUserQuestion:
+1. Author the commit body at `.hspec/tasks/<slug>/.commit-bodies/audit.md` using this REQUIRED template:
 
-   > Audit completo. AUDIT.md e DEBRIEFING.md prontos na pasta da task. O que fazer?
-   >
-   > - Arquivar task agora (libera slot para nova task) — recomendado
-   > - Manter aberta para revisitar (você arquiva manualmente depois com `/engineering:hspec-archive`)
+   ```
+   # audit: <slug>
 
-3. If "Arquivar":
-   - Move `.hspec/tasks/<slug>/` → `.hspec/tasks/archived/<slug>/`.
-   - Clear `.hspec/state.json` → `{"active_task": null}`.
-   - Output: "Task arquivada. `.hspec/tasks/archived/<slug>/` contém todos os artefatos. Você pode iniciar uma nova task com `/engineering:hspec-new-task`."
+   ## Outcome
+   <one paragraph: was the task delivered as specified? notable gaps?>
 
-4. If "Manter aberta":
-   - Output: "Task `<slug>` permanece em estado `audited`. Use `/engineering:hspec-archive` quando estiver pronto."
+   ## Decisions revisited
+   - <decision-id>: still-valid | revised | superseded — note
+   - (one bullet per locked decision)
+
+   ## Verification trail
+   - plan task T-01: PASS | FAIL — <one-line>
+   - plan task T-02: PASS | FAIL — <one-line>
+
+   ## Follow-ups (optional)
+   - <bullet>
+   ```
+
+2. Invoke `plugins/engineering/scripts/commit-task.sh --stage=audit --subject="audit <slug>" --body-file=.hspec/tasks/<slug>/.commit-bodies/audit.md`:
+
+   ```
+   plugins/engineering/scripts/commit-task.sh --stage=audit --subject="audit <slug>" --body-file=.hspec/tasks/<slug>/.commit-bodies/audit.md
+   ```
+
+   `commit-task.sh` defaults `--type=docs` for the audit stage. Body is REQUIRED.
+
+3. Invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero exit, STOP — propagate stderr as-is and do not proceed to the archive prompt.
+
+4. Capture the audit commit SHA: `AUDIT_SHA=$(git rev-parse HEAD)`. This is used as the pointer in the archive body.
+
+5. Transition state: `plugins/engineering/scripts/hspec-state.sh transition --to audited`.
+
+## Step 4 — Archive prompt
+
+After Step 3 succeeds, AskUserQuestion:
+
+> Audit completo. AUDIT.md e DEBRIEFING.md prontos na pasta da task. O que fazer?
+>
+> - Arquivar task agora (libera slot para nova task) — recomendado
+> - Manter aberta para revisitar (você arquiva manualmente depois com `/engineering:hspec-archive`)
+
+If "Manter aberta": output "Task `<slug>` permanece em estado `audited`. Use `/engineering:hspec-archive` quando estiver pronto." and stop.
+
+If "Arquivar": proceed to Step 5.
+
+## Step 5 — Archive commit (FINAL sequence)
+
+This is commit point #2 of two. The sequence is intentionally ordered so the rename + state-clear is staged BEFORE the commit, and the commit is invoked AFTER `active_task` has been cleared — which is why an EXPLICIT `--slug` flag is required on `commit-task.sh`.
+
+**B.1 — Capture SLUG.** Before any tree or state mutation, capture the slug from `.hspec/state.json` into a shell variable:
+
+```
+SLUG=$(jq -r .active_task .hspec/state.json)
+```
+
+**B.2 — Author archive body at the pre-archive path.** Write `.hspec/tasks/${SLUG}/.commit-bodies/archive.md` using this template:
+
+```
+# archive: ${SLUG}
+
+## Final disposition
+- moved from .hspec/tasks/${SLUG}/ to .hspec/tasks/archived/${SLUG}/
+- cleared active_task in .hspec/state.json
+
+## Pointer
+- audit commit SHA: <AUDIT_SHA captured in Step 3.4>
+```
+
+**B.3 — Perform the rename inline and clear active_task.** Equivalent to what `archive-task.sh` does (and per phase 01 decision #6, `archive-task.sh` does NOT commit), so the SKILL.md performs these mutations directly:
+
+```
+git mv .hspec/tasks/${SLUG} .hspec/tasks/archived/${SLUG}
+# edit .hspec/state.json to set active_task to null:
+jq '.active_task = null' .hspec/state.json > .hspec/state.json.tmp && mv .hspec/state.json.tmp .hspec/state.json
+git add .hspec/state.json
+```
+
+Do NOT invoke `archive-task.sh` separately if it would duplicate this work. The point is that the `git mv` + `state.json` edit are STAGED in the working tree before the commit.
+
+**B.4 — Body file path has moved.** After B.3, the archive body now lives at `.hspec/tasks/archived/${SLUG}/.commit-bodies/archive.md` (it moved with the rename). `active_task` in `.hspec/state.json` is now empty.
+
+**B.5 — Commit via `commit-task.sh` with EXPLICIT `--slug`.** Because `active_task` is no longer set, `commit-task.sh`'s normal slug resolution from state.json will fail. The slug MUST be passed explicitly:
+
+```
+plugins/engineering/scripts/commit-task.sh --stage=archive --subject="archive ${SLUG}" --body-file=.hspec/tasks/archived/${SLUG}/.commit-bodies/archive.md --slug=${SLUG}
+```
+
+If phase 01's `commit-task.sh` as shipped does NOT accept `--slug`, **ESCALATE to the user immediately**. Do NOT silently fall back to `git commit`. See Notes below — this is a known architectural ambiguity flagged to the user.
+
+**B.6 — Final clean-tree assertion.** Invoke `plugins/engineering/scripts/assert-clean-tree.sh` as the truly-final step of the entire hspec lifecycle. Output: "Task arquivada. `.hspec/tasks/archived/${SLUG}/` contém todos os artefatos. Você pode iniciar uma nova task com `/engineering:hspec-new-task`."
 
 ## Hard rules
 
@@ -114,6 +191,10 @@ After both docs are written successfully:
 5. **Section 5 of AUDIT.md (causal trace) must list chain breaks explicitly** — even if none, write "*Nenhum chain break identificado.*"
 
 6. **DEBRIEFING.md regeneration is from scratch.** Don't edit a rejected version — discard and rebuild with judge findings as inputs.
+
+7. **Never run `git commit` directly.** Both terminal commits in this skill — the **audit commit** (Step 3) and the **archive commit** (Step 5) — MUST go through `plugins/engineering/scripts/commit-task.sh`. Direct `git commit` invocations are forbidden and bypass the type/scope/footer conventions enforced by phase 01. If `commit-task.sh` rejects an invocation (e.g., missing `--slug` support post-archive), ESCALATE to the user — do NOT fall back to `git commit`.
+
+8. **`assert-clean-tree.sh` runs after BOTH commits.** Once after the audit commit (Step 3.3) and once as the truly-final step after the archive commit (Step 5 / B.6). A non-zero exit halts the lifecycle.
 
 ## File outputs
 
@@ -137,3 +218,12 @@ After "Arquivar":
 - ❌ Using raw chat as input — hspec doesn't preserve chat; structured artifacts are the truth.
 - ❌ Skipping the archive prompt — leaves orphan tasks in `.hspec/tasks/` blocking future `hspec-new-task`.
 - ❌ Editing AUDIT.md or DEBRIEFING.md by hand — invalidates the audit signal. If something's wrong, regenerate.
+- ❌ Running `git commit` directly for the audit commit or the archive commit — both MUST go through `commit-task.sh`. No exceptions, no silent fallback.
+- ❌ Skipping `assert-clean-tree.sh` between the audit commit and the archive sequence — leaves uncommitted drift that contaminates the archive commit.
+- ❌ Invoking `commit-task.sh` for the archive stage without `--slug=${SLUG}` once `active_task` has been cleared — will fail; the correct response is to ESCALATE, not to bypass.
+
+## Notes — known architectural ambiguity
+
+Phase 01 of the "melhorar-commits-hspec-conventional-commits" task ships `commit-task.sh` with slug resolution via `.hspec/state.json`'s `active_task` field ONLY — it does NOT accept a `--slug` flag in its current form. This SKILL.md encodes the FINAL sequence (Step 5 / B.1–B.6) as specified by the plan, which requires `commit-task.sh --slug=${SLUG}` for the archive commit because by B.5 `active_task` has already been cleared.
+
+**Until the `--slug` flag is added to `commit-task.sh` in a follow-up task, Step 5 / B.5 WILL fail.** When that happens, the skill MUST stop and surface the error to the user (per Hard rule #7 — no silent fallback to `git commit`). This is an intentional escalation point flagged here so the implementer of phase 01 can close the gap in a follow-up.

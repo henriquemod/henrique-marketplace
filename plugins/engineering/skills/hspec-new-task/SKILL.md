@@ -173,6 +173,51 @@ After capturing inputs and confirming the slug:
 5. Update `.hspec/state.json` with `{"active_task": "<dirname>"}`.
 6. Output: "Task `<dirname>` criada. Próximo passo: `/engineering:hspec-grill`."
 
+## Final step — commit and assert clean tree
+
+Once `TASK.md` and both `state.json` files have been written **and the user did not cancel the flow**, perform these steps in order. This is the truly-final phase of the skill.
+
+### 1. (Optional) Author a commit body
+
+If the user provided non-trivial intent worth capturing in the commit message, author a body file at `.hspec/tasks/<dirname>/.commit-bodies/new-task.md` using this template:
+
+```markdown
+# new-task: <slug>
+
+## Raw intent
+<one-line paraphrase of the user's raw intent>
+
+## Files created
+- .hspec/tasks/<dirname>/TASK.md
+- (any other files this skill created)
+```
+
+The body is **optional** for `new-task` — skip it for trivial scaffolds. When present, it MUST live at the exact path `.hspec/tasks/<dirname>/.commit-bodies/new-task.md`.
+
+### 2. Invoke `commit-task.sh`
+
+Run:
+
+```bash
+plugins/engineering/scripts/commit-task.sh \
+  --stage=new-task \
+  --subject="scaffold task <slug>"
+```
+
+When the body file from step 1 exists, append `--body-file=.hspec/tasks/<dirname>/.commit-bodies/new-task.md`. Do **NOT** pass `--type` — it defaults to `chore`, which is correct for new-task.
+
+If `commit-task.sh` exits non-zero, surface its pt-BR stderr to the user verbatim and stop. Do not retry with raw `git commit`.
+
+### 3. Assert clean tree (truly-final)
+
+As the last action of this skill, invoke:
+
+```bash
+plugins/engineering/scripts/assert-clean-tree.sh
+```
+
+If it exits non-zero, surface its pedagogical stderr to the user and stop — do **NOT** fall back to `git add` + `git commit`.
+
 ## TASK.md format
 
 ```markdown
@@ -214,6 +259,10 @@ After capturing inputs and confirming the slug:
 3. **Do not over-question.** Maximum 5 questions, prefer 2-3. The grill is where deep questioning happens.
 
 4. **Do not start exploring the codebase yet.** That's the grill's job. This skill is purely intake.
+
+5. Never run git commit, git commit --amend, or git add followed by git commit. Always commit through commit-task.sh --stage=new-task. If commit-task.sh rejects your invocation, read its pt-BR stderr and re-invoke with the correction.
+
+6. If the user cancels the new-task flow before any file is written, do NOT invoke commit-task.sh and do NOT invoke assert-clean-tree.sh. There is nothing to commit; no tree mutation occurred. This is the only valid no-commit exit from this skill.
 
 ## Anti-patterns
 
