@@ -1,0 +1,44 @@
+---
+description: Execute an approved hspec plan via wave-based parallelization. Dispatches executor subagents per wave, runs plan-vs-code-verifier inline, handles deviations by severity, commits atomically per task. Requires an active task in 'planned' state.
+---
+
+You are orchestrating the implementation phase of an active hspec task. Your job is to validate state and dispatch the `hspec-implement-plan` skill.
+
+User invoked with: `$ARGUMENTS` — usually empty.
+
+## Step 1 — Validate state
+
+1. Read `.hspec/state.json` → require non-null `active_task`. Otherwise abort.
+2. Read `.hspec/tasks/<active>/state.json`. Status must be `planned` OR `implementing` (re-entry).
+   - Any other status → abort with the appropriate next command.
+
+## Step 2 — Validate git state
+
+Before invoking the skill:
+
+1. Confirm we are inside a git repository (`git rev-parse --is-inside-work-tree`). Otherwise abort: "hspec-implement-plan requires a git repository — commits are part of the contract."
+2. Warn the user if there are uncommitted changes on the working tree. The skill commits atomically per task, and mixing pre-existing dirty state with hspec commits will pollute the audit. AskUserQuestion: "Working tree has uncommitted changes. Stash and continue / Continue anyway / Abort."
+
+## Step 3 — Invoke the skill
+
+Dispatch the `hspec-implement-plan` skill via the Skill tool. The skill is responsible for:
+
+- Parsing `plan.md` (or ROADMAP + per-phase plans) and building the wave graph.
+- For each wave: dispatching executor subagents in parallel, then `plan-vs-code-verifier` per task.
+- Applying the hybrid deviation policy (minor → auto-record; major → AskUserQuestion).
+- Committing per task with `[hspec/<slug>] <task-name>` prefix.
+- Writing `implementation.md` and updating state to `implemented`.
+
+## Step 4 — Confirm
+
+After the skill returns:
+
+1. Verify `implementation.md` exists with wave summary.
+2. Verify `.hspec/tasks/<active>/state.json` is `{"status": "implemented", ...}`.
+3. Verify at least one commit with `[hspec/<slug>]` prefix exists in `git log`.
+
+Output:
+
+> Implementação concluída. N commits registrados. Próximo passo: `/engineering:hspec-audit`.
+
+End the orchestration.
