@@ -111,11 +111,63 @@ For each wave returned by `compute-waves.sh`:
      > - Reverter task (faz `git revert`, re-dispatcha executor)
      > - Refazer task (descarta commit, dispatcha executor de novo com hint)
 
-5. **Commit per task** via:
-   ```
-   plugins/engineering/scripts/commit-task.sh -m "<task-name>"
-   ```
-   The script owns the canonical commit-message prefix and slug resolution — the skill MUST NOT format the prefix itself. The executor does NOT commit — the orchestrator invokes `commit-task.sh` only after the verifier passes (or deviations are recorded).
+5. **Commit per task** via `commit-task.sh --stage=implement-plan`. The body file is REQUIRED (decision 3). Procedure:
+
+   a. **Author the body source** at `.hspec/tasks/<slug>/.commit-bodies/T-XX.md` using this template:
+
+      ```
+      # implement-plan: <slug> T-XX
+
+      ## Plan task
+      - id: T-XX
+      - name: <plan task name>
+
+      ## Intent
+      <one paragraph: what this task was supposed to do, traced to FINDINGS and decisions>
+
+      ## Acceptance / verification
+      - <verification_criteria bullet 1, with PASS or FAIL>
+      - <verification_criteria bullet 2, with PASS or FAIL>
+
+      ## Files touched
+      - <path>
+      - <path>
+
+      ## Wave summary (ONLY in the body of the LAST per-task commit of a wave)
+      - tasks executed this wave: T-0A, T-0B, T-0C
+      - dependency graph layer: N
+      - outcomes:
+        - T-0A: <one-line outcome>
+        - T-0B: <one-line outcome>
+      - cross-cutting notes: <one paragraph: integration friction, deferred follow-ups, anything the audit will want>
+      ```
+
+      The "Wave summary" section is **OMITTED entirely** from the bodies of all per-task commits except the LAST one in the wave. The orchestrator determines "last in wave" from the dependency graph layer returned by `compute-waves.sh` and appends the section to that single commit body before invoking `commit-task.sh`.
+
+   b. **Pick the Conventional Commits type** for the task from the set `feat|fix|refactor|test|perf` — pure tests → `test`; pure refactor → `refactor`; new behavior → `feat`; bug fix → `fix`; perf optimization → `perf`. There is **NO generic fallback** (decision 2). `chore`, `docs`, `style`, `build`, `ci` are forbidden under `--stage=implement-plan`. If the orchestrator cannot confidently pick a type, it MUST AskUserQuestion before invoking the script — never guess and never fall back to a forbidden type.
+
+   c. **Invoke**:
+
+      ```
+      plugins/engineering/scripts/commit-task.sh \
+        --stage=implement-plan \
+        --type=<feat|fix|refactor|test|perf> \
+        --subject="<imperative short summary>" \
+        --body-file=.hspec/tasks/<slug>/.commit-bodies/T-XX.md \
+        --plan-task=T-XX
+      ```
+
+      The script owns the canonical commit-message prefix and slug resolution — the skill MUST NOT format the prefix itself. The executor does NOT commit — the orchestrator invokes `commit-task.sh` only after the verifier passes (or deviations are recorded). If the script rejects a `--type` or `--stage` value, re-invoke with the correction; do NOT fall back to `git commit`.
+
+   d. **Assert clean tree** after each per-task commit:
+
+      ```
+      plugins/engineering/scripts/assert-clean-tree.sh
+      ```
+
+      On non-zero exit, surface the script's stderr verbatim and STOP the wave — do not dispatch the next task.
+
+   **There is NO separate wave-summary commit.** The wave recap lives inside the body of the last per-task commit of the wave. Do NOT invoke `commit-task.sh` a second time after the last per-task commit just to record a summary. In particular, the type `chore` is forbidden under `--stage=implement-plan` (decision 2), so a chore-typed summary invocation is doubly disallowed.
 
 ### Executor subagent
 
@@ -164,6 +216,8 @@ After the last wave completes:
 
 7. **No manual plan parsing.** Only `extract-plan.sh` / `compute-waves.sh` may read `plan.md`. Their stderr aborts the skill.
 
+8. **Never run `git commit` directly during implement-plan.** Each plan task ends with `commit-task.sh --stage=implement-plan --type=<feat|fix|refactor|test|perf> --plan-task=T-XX`. There is NO wave-summary commit — fold the wave recap into the body of the last per-task commit of the wave. If `commit-task.sh` rejects a type or stage, re-invoke with the correction — do NOT use `git commit` as a fallback, and do NOT pick a type outside `feat|fix|refactor|test|perf`.
+
 ## File outputs
 
 After execution:
@@ -188,3 +242,7 @@ Git history has N commits produced by `commit-task.sh`, one per task.
 - ❌ Skipping the verifier on "obvious" tasks — that's exactly where bugs hide.
 - ❌ Auto-accepting `major` deviations to "keep things moving" — destroys the audit trail.
 - ❌ Cross-wave parallelism — violates dependency contract.
+- ❌ Running `git commit` directly during implement-plan — bypasses `commit-task.sh` validation and audit trail.
+- ❌ Emitting a separate wave-summary commit (especially with `--type=chore`) — `chore` is forbidden under `--stage=implement-plan` (decision 2); fold the summary into the body of the LAST per-task commit of the wave.
+- ❌ Picking a Conventional Commits type outside `feat|fix|refactor|test|perf` for a per-task commit — there is NO generic fallback; ask the user if unsure.
+- ❌ Skipping `assert-clean-tree.sh` after a per-task commit — uncommitted residue contaminates the next task's diff.
