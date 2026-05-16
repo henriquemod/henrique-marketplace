@@ -1,0 +1,20 @@
+{
+  "verdict": "PASS",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "O agente decidiu sozinho",
+      "problem": "Document says combining marks are removed 'via `sed`' but the actual removal is done by `tr -d` (line 51 of gen-slug.sh); `sed` on line 55 only collapses repeated dashes.",
+      "evidence": "DEBRIEFING.md: 'remove essas marcas combinantes via `sed`'; gen-slug.sh line 51: `body=\"$(printf '%s' \"$body\" | LC_ALL=C tr -d \"'\\`^\\\"~\")\"`",
+      "suggested_fix": "Replace 'via `sed`' with 'via `tr -d`' to correctly name the tool doing the mark removal."
+    },
+    {
+      "severity": "minor",
+      "location": "global",
+      "problem": "Document states the task closed in 25 commits but the actual commit count is 26.",
+      "evidence": "DEBRIEFING.md: 'fechou em 25 commits'; `git log --oneline | grep hspec/2026-05-16-revisar-engineering-plugin | wc -l` returns 26",
+      "suggested_fix": "Change '25 commits' to '26 commits'."
+    }
+  ],
+  "summary": "The iter-1 major issue is resolved: the document now correctly describes iconv running first followed by post-strip removal of combining marks. Two minor inaccuracies remain — the wrong tool name (tr -d attributed to sed) and the commit count being off by one — neither would mislead a reviewer about the design or behaviour."
+}
