@@ -8,10 +8,7 @@ User invoked with: `$ARGUMENTS` — usually empty.
 
 ## Step 1 — Validate state
 
-1. Read `.hspec/state.json` → require non-null `active_task`. Otherwise abort with: "Nenhuma task ativa. Rode `/engineering:hspec-new-task` primeiro."
-2. Read `.hspec/tasks/<active>/state.json`. Status must be `grilled` OR `planning` (re-entry).
-   - `initialized` → abort: "Task ainda em grill. Rode `/engineering:hspec-grill` primeiro."
-   - `planned` / `implemented` / `audited` → abort with the appropriate next command.
+Invoke `plugins/engineering/scripts/hspec-state.sh assert --expect grilled,planning` (re-entry from a prior `planning` session is allowed). The script reads `.hspec/state.json` to locate the active task and validates its status; if no task is active or status is unexpected, it exits non-zero. Propagate its stderr to the user as-is (pt-BR messages are canonical inside the script) and abort.
 
 ## Step 2 — Invoke the skill
 
