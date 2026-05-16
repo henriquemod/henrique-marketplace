@@ -32,13 +32,52 @@ This skill is the entry point of the hspec flow — there is no prior task state
 
 3. Obtenha um título inicial (use o argumento de invocação se não-vazio; caso contrário, peça ao usuário uma frase curta descrevendo a task).
 
-4. Run `plugins/engineering/scripts/gen-slug.sh "<title>"` para obter o slug determinístico (formato `YYYY-MM-DD-<kebab>`, com desambiguação default em caso de colisão). Use a stdout do script como o slug final — **não** reaplique qualquer transformação (lowercasing, dedup, kebab-casing, etc.) no slug retornado. Toda essa lógica vive dentro do script.
+4. Run `plugins/engineering/scripts/gen-slug.sh "<title>"` para obter o slug determinístico (a parte `<kebab>` do nome). Use a stdout do script como o slug final — **não** reaplique qualquer transformação (lowercasing, dedup, kebab-casing, etc.) no slug retornado. Toda essa lógica vive dentro do script. O **prefixo** do diretório é decidido aqui no SKILL conforme a regra D4 (ver "Folder naming" abaixo): `TICKET-slug/` quando há ticket validado, `YYYY-MM-DD-slug/` caso contrário. O `gen-slug.sh` continua dono da normalização do slug — apenas o prefixo do diretório varia.
+
+### Folder naming (D4 cenário A) — regra dura
+
+> **Hard rule (pt-BR):** quando há ticket validado, o nome da pasta segue o padrão `TICKET-slug/`; quando não há, segue `YYYY-MM-DD-slug/`. Nunca persista o slug como dado em TASK.md nem em state.json (D4).
+
+A mesma string usada como nome de diretório é também o valor de `active_task` em `.hspec/state.json`.
 
 ### Initial state write
 
-Ao final do intake (após escrever `TASK.md`), grave o estado inicial da task escrevendo `.hspec/tasks/<slug>/state.json` com `{"status": "initialized", "updated_at": "<ISO timestamp>"}` diretamente. Esta é a criação inicial do arquivo de estado por-task — `hspec-state.sh` (state-machine) **não** é invocado para transição aqui, já que não há estado anterior. A partir das skills seguintes (`hspec-grill` em diante), todas as mudanças de status são feitas exclusivamente via `hspec-state.sh transition --to <next>`.
+Ao final do intake (após escrever `TASK.md`), grave o estado inicial da task escrevendo `.hspec/tasks/<dirname>/state.json` com:
 
-Em seguida, atualize `.hspec/state.json` com `{"active_task": "<slug>"}`.
+```json
+{
+  "status": "initialized",
+  "updated_at": "<ISO timestamp>",
+  "jira": { ... }
+}
+```
+
+O bloco `jira` é escrito atomicamente via `update_state_jira` (em `plugins/engineering/scripts/lib/jira_common.py`), que aceita chaves desconhecidas (forward-compat) — isto permite gravar o campo irmão `suggest_open_after_grill` ou `opted_out` ao lado de `origin` na mesma escrita.
+
+Shapes possíveis do bloco `jira` na escrita inicial:
+
+- **Com key fornecida (flag `--ticket` OU opção (a) `Já tenho a key`):**
+  ```json
+  "jira": {"ticket": "<KEY>", "summary": "<str-or-null>", "origin": "provided-at-new-task"}
+  ```
+  `suggest_open_after_grill` **NÃO** deve ser gravado (ou explicitamente `false`).
+
+- **Opção (b) `Vou criar depois (no fim do grill)`:**
+  ```json
+  "jira": {"ticket": null, "summary": null, "origin": null, "suggest_open_after_grill": true}
+  ```
+
+- **Opção (c) `Não vou usar ticket`:**
+  ```json
+  "jira": {"ticket": null, "summary": null, "origin": null, "opted_out": true}
+  ```
+  `suggest_open_after_grill` **NÃO** deve ser gravado (ou explicitamente `false`).
+
+> O enum de `jira.origin` permanece **fechado** literalmente como `{provided-at-new-task, created-by-open-ticket, null}`. **Não** introduza novos valores no enum. O sentinela "criar depois" é o campo irmão booleano `jira.suggest_open_after_grill=true`, não um valor de `origin`.
+
+Esta é a criação inicial do arquivo de estado por-task — `hspec-state.sh` (state-machine) **não** é invocado para transição aqui, já que não há estado anterior. A partir das skills seguintes (`hspec-grill` em diante), todas as mudanças de status são feitas exclusivamente via `hspec-state.sh transition --to <next>`.
+
+Em seguida, atualize `.hspec/state.json` com `{"active_task": "<dirname>"}` (onde `<dirname>` é `TICKET-slug` ou `YYYY-MM-DD-slug` conforme a regra acima).
 
 ### Post-conditions
 
@@ -95,25 +134,44 @@ Show the proposed slug and let the user edit. The final slug becomes the directo
 
 ## Invocation flags
 
-### Optional — `--ticket DEVX-123`
+### Optional — `--ticket KEY`
 
-The skill accepts an optional `--ticket <value>` flag at invocation. When present and non-empty, persist it into the per-task `state.json` as a top-level field `ticket: "<value>"`. When omitted, the field is **absent** from `state.json` (do not write an empty string or null).
+A skill aceita o flag opcional `--ticket <KEY>` na invocação. Quando presente:
 
-Rules:
+1. **Validação local de formato.** A key DEVE casar com a regex literal `^[A-Z][A-Z0-9]+-[0-9]+$`. Em caso de mismatch, **abortar** com mensagem pt-BR pedindo o shape esperado, por exemplo:
 
-- **Free-form string.** Any non-empty value is accepted. No format enforcement (no `^[A-Z]+-\d+$` regex, no project-prefix check).
-- **No validation beyond non-empty.** Reject only the empty string; otherwise pass through verbatim.
-- **No remote/API call.** The value is **never** sent to Jira, GitHub, or any external service at bootstrap. It is a local annotation only. Downstream skills may choose to use it, but this skill performs zero network I/O for the ticket.
+   > A key informada não está no formato esperado. Use o padrão `PROJETO-123` (regex `^[A-Z][A-Z0-9]+-[0-9]+$`). Tente novamente.
+
+2. **Validação remota opcional.** Chame `plugins/engineering/scripts/jira-get-issue.py --ticket KEY`:
+   - Em `ok=true`: capture `summary` para o bloco `jira` em `state.json`.
+   - Em **qualquer falha** (auth, rede, not-found, etc.): **não** falhe duro. Dispare `AskUserQuestion` em pt-BR com exatamente duas opções:
+     - **`Continuar mesmo assim`** — persiste o ticket com `summary=null`.
+     - **`Cancelar`** — aborta a criação da task.
+
+3. **Persistência.** Grave o bloco `jira` em `state.json` com `origin: "provided-at-new-task"` conforme o shape "com key fornecida" descrito acima. **Não** grave `suggest_open_after_grill` (ou explicitamente `false`).
+
+### Fallback `AskUserQuestion` quando o flag está ausente
+
+Quando `--ticket` **não** é passado, o skill DEVE perguntar via `AskUserQuestion` com exatamente três opções (pt-BR):
+
+- **(a) `Já tenho a key`** — input free-form. A key é validada pela mesma regex `^[A-Z][A-Z0-9]+-[0-9]+$` (mismatch → reabra a pergunta com mensagem de formato). Em seguida, segue **o mesmo fluxo de validação remota** do flag (chamada a `jira-get-issue.py`, mesmo fallback `Continuar mesmo assim` / `Cancelar`). Persistência idêntica à do flag: `jira.origin="provided-at-new-task"`, sem `suggest_open_after_grill`.
+
+- **(b) `Vou criar depois (no fim do grill)`** — nenhum ticket é persistido agora. O bloco `jira` é gravado com `ticket=null`, `summary=null`, `origin=null`, **e** o campo irmão booleano `jira.suggest_open_after_grill=true`. Esse campo irmão (e **não** um novo valor do enum `origin`) é o sentinela que skills downstream vão ler para sugerir abertura de ticket ao fim do grill. O enum `jira.origin` permanece fechado em `{provided-at-new-task, created-by-open-ticket, null}` — não amplie.
+
+- **(c) `Não vou usar ticket`** — nenhum ticket é persistido. `jira.origin=null`, `jira.suggest_open_after_grill` **NÃO** deve ser gravado (ou explicitamente `false`), e `jira.opted_out=true` é persistido para silenciar sugestões futuras.
 
 ## What you write
 
 After capturing inputs and confirming the slug:
 
-1. Create directory `.hspec/tasks/<slug>/`.
-2. Write `TASK.md` (format below).
-3. Write `.hspec/tasks/<slug>/state.json` with `{"status": "initialized", "updated_at": "<ISO timestamp>"}`. If `--ticket <value>` was passed (non-empty), include `"ticket": "<value>"` as an additional top-level field. This is the initial creation of the per-task state file — the state-machine script is not invoked here, since there is no active task yet at this point.
-4. Update `.hspec/state.json` with `{"active_task": "<slug>"}`.
-5. Output: "Task `<slug>` criada. Próximo passo: `/engineering:hspec-grill`."
+1. Decida o `<dirname>` do diretório da task aplicando a regra D4:
+   - Com ticket validado (flag ou opção (a)): `<dirname> = "<TICKET>-<slug>"` (pattern `TICKET-slug`).
+   - Sem ticket validado (opções (b) e (c)): `<dirname> = "<YYYY-MM-DD>-<slug>"`.
+2. Create directory `.hspec/tasks/<dirname>/`.
+3. Write `TASK.md` (format below).
+4. Write `.hspec/tasks/<dirname>/state.json` com `status: "initialized"`, `updated_at: "<ISO timestamp>"` e o bloco `jira` no shape correspondente (ver "Initial state write" acima). Esta é a criação inicial do arquivo de estado por-task — o state-machine script não é invocado aqui.
+5. Update `.hspec/state.json` with `{"active_task": "<dirname>"}`.
+6. Output: "Task `<dirname>` criada. Próximo passo: `/engineering:hspec-grill`."
 
 ## TASK.md format
 
