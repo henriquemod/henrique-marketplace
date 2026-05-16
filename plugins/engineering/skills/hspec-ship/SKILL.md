@@ -94,6 +94,11 @@ On `gh pr create` success:
 3. Run `plugins/engineering/scripts/hspec-state.sh set-ship-fields <pr_url> <commit_sha>`.
 4. Run `plugins/engineering/scripts/hspec-state.sh transition --to shipped`.
 5. Output: `PR aberto: <pr_url>`.
+6. **Jira follow-up suggestion (informational only).** Re-read `.hspec/tasks/<slug>/state.json` and inspect `jira.ticket`. If `jira.ticket != null` (suppressed when the field is null or absent), emit one additional pt-BR line immediately after the `PR aberto:` line, formatted EXACTLY as:
+
+   `Próximo passo sugerido: /engineering:hspec-update-ticket (atualizar ticket TICKET com síntese pós-PR)`
+
+   where `TICKET` is the literal ticket key read from `jira.ticket`. This suggestion is non-blocking: it does not gate ship success, does not alter `gh pr create` behavior, and does not change state. **Scope:** emitted only in the reentrancy branches that just transitioned to `shipped` — specifically branch 2 (task just transitioned `audited → shipped` after this step's successful `gh pr create`). Do not emit in branch 3 (already `shipped`, body-update path) or branch 4 (failure).
 
 On `gh pr create` failure:
 
@@ -125,6 +130,8 @@ Four branches the orchestrator must handle:
 6. **Idempotent.** Re-running with an existing open PR adopts it (branch 2) or offers a body update (branch 3) — never creates a duplicate.
 
 7. **stderr propagation.** Every helper script's stderr is surfaced verbatim on failure; the skill does not rewrite or swallow error messages.
+
+8. **Jira follow-up suggestion is non-blocking.** The `/engineering:hspec-update-ticket` line emitted in Step 10 when `jira.ticket != null` is informational only — it does not affect ship semantics, state transitions, exit codes, or `gh pr create` behavior.
 
 ## File outputs
 
