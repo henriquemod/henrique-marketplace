@@ -8,27 +8,42 @@ User invoked with: `$ARGUMENTS` — usually empty. Any arguments are treated as 
 
 ## Step 1 — Validate state
 
-1. Read `.hspec/state.json`. If `active_task` is null or `.hspec/state.json` doesn't exist → abort with:
+Run the state-machine gate via the deterministic script:
 
-   > Nenhuma task ativa. Rode `/engineering:hspec-new-task` primeiro.
+```bash
+plugins/engineering/scripts/hspec-state.sh assert --expect initialized,grilling
+```
 
-2. Read `.hspec/tasks/<active>/state.json`. Status must be `initialized` OR `grilling` (re-entry).
+The script encapsulates the canonical pt-BR error messages and the legal-status enumeration. If the assert fails, propagate the script's stderr to the user as-is and abort — do not rephrase, summarize, or supplement the message. The multi-value `--expect` allows re-entry from a previously interrupted grilling session.
 
-   - `grilled` → abort: "Grill já concluído. Próximo passo: `/engineering:hspec-create-plan`."
-   - `planned` / `implemented` / `audited` → abort with the appropriate next command.
+If `active_task` is null (no active task) the script will surface the canonical "no active task" message; propagate as-is.
 
-3. If status is `initialized` and `decisions.json` already exists with entries, the skill will ask via AskUserQuestion whether to continue (additive) or restart.
+If status is `initialized` and `decisions.json` already exists with entries, the skill will ask via AskUserQuestion whether to continue (additive) or restart.
 
 ## Step 2 — Invoke the skill
 
-Dispatch the `hspec-grill` skill via the Skill tool. The skill is responsible for:
+Before dispatching the skill, transition the task into the active grilling state:
+
+```bash
+plugins/engineering/scripts/hspec-state.sh transition --to grilling
+```
+
+Then dispatch the `hspec-grill` skill via the Skill tool. The skill is responsible for:
 
 - Loading TASK.md, decisions.json (if present), CONTEXT.md, ADRs.
 - Running the interview, one question at a time.
 - Calling `plugins/engineering/scripts/add-decision.sh` for each crystallized decision.
 - Updating CONTEXT.md inline and creating ADRs sparingly.
 - Triggering the closing AskUserQuestion when mutual understanding is reached.
-- Writing FINDINGS.md and updating state to `grilled`.
+- Writing FINDINGS.md.
+
+When the skill returns successfully (user picked "Concluir sessão"), close the grilling phase by transitioning the task forward:
+
+```bash
+plugins/engineering/scripts/hspec-state.sh transition --to grilled
+```
+
+stderr from any `hspec-state.sh` invocation is propagated as-is.
 
 ## Step 3 — Confirm
 
