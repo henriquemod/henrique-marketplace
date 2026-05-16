@@ -6,8 +6,11 @@ Python stdlib only. No network I/O at import time.
 import base64
 import json
 import os
+import socket
 import sys
-from urllib.parse import urlsplit, urlunsplit
+import urllib.error
+import urllib.request
+from urllib.parse import urlencode, urlsplit, urlunsplit
 
 
 def normalize_url(raw: str) -> str:
@@ -70,3 +73,96 @@ def auth_header(env: dict) -> dict:
         "Accept": "application/json",
         "Content-Type": "application/json",
     }
+
+
+class JiraNetworkError(Exception):
+    """Raised when a network-level failure occurs talking to Jira."""
+
+
+def _parse_body(raw: bytes) -> dict:
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw.decode("utf-8", errors="replace"))
+    except (ValueError, UnicodeDecodeError):
+        return {}
+    if isinstance(parsed, dict):
+        return parsed
+    return {}
+
+
+def http_request(method, path, env, body=None, query=None, verbose=False):
+    """Perform an HTTP request against the Jira API.
+
+    Returns ``(status_code, parsed_json_dict)``. On HTTPError, returns the
+    error code and best-effort parsed body. On network/socket errors, raises
+    ``JiraNetworkError``.
+    """
+    url = env["url"] + path
+    if query:
+        url = url + ("&" if "?" in url else "?") + urlencode(query)
+
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+
+    headers = auth_header(env)
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+
+    if verbose:
+        sys.stderr.write(f"{method} {url}\n")
+
+    try:
+        with urllib.request.urlopen(req) as resp:
+            status = resp.getcode()
+            raw = resp.read()
+            if verbose:
+                sys.stderr.write(raw.decode("utf-8", errors="replace") + "\n")
+            return status, _parse_body(raw)
+    except urllib.error.HTTPError as e:
+        raw = b""
+        try:
+            raw = e.read()
+        except Exception:
+            raw = b""
+        if verbose:
+            sys.stderr.write(raw.decode("utf-8", errors="replace") + "\n")
+        return e.code, _parse_body(raw)
+    except urllib.error.URLError as e:
+        raise JiraNetworkError(str(e))
+    except socket.error as e:
+        raise JiraNetworkError(str(e))
+
+
+_DEFAULT_MESSAGES = {
+    "AUTH_MISSING": (
+        "Variáveis de ambiente Jira ausentes. "
+        "Exporte JIRA_API_TOKEN, JIRA_USERNAME e JIRA_URL antes de rodar este comando."
+    ),
+    "NOT_FOUND": "Ticket não encontrado.",
+    "FORBIDDEN": "Acesso negado ao recurso Jira.",
+    "INVALID_TICKET": "Formato de ticket inválido.",
+    "NETWORK": "Falha de rede ao contatar Jira.",
+    "UNKNOWN": "Erro desconhecido.",
+}
+
+
+def format_error(code, msg=None) -> str:
+    """Format a single-line JSON error payload (no trailing newline)."""
+    if code not in _DEFAULT_MESSAGES:
+        raise ValueError(f"unknown error code: {code}")
+    text = msg if msg is not None else _DEFAULT_MESSAGES[code]
+    payload = {"ok": False, "code": code, "msg": text}
+    out = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    return out.replace("\n", "")
+
+
+def map_http_status(status) -> str:
+    """Map an HTTP status code to a format_error code."""
+    if status in (401, 403):
+        return "FORBIDDEN"
+    if status == 404:
+        return "NOT_FOUND"
+    if status == 400:
+        return "INVALID_TICKET"
+    return "UNKNOWN"
