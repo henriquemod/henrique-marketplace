@@ -93,13 +93,25 @@ Example: `gen-slug.sh "evolve engineering plugin"` → `2026-05-16-evolve-engine
 
 Show the proposed slug and let the user edit. The final slug becomes the directory name (`.hspec/tasks/<slug>/`).
 
+## Invocation flags
+
+### Optional — `--ticket DEVX-123`
+
+The skill accepts an optional `--ticket <value>` flag at invocation. When present and non-empty, persist it into the per-task `state.json` as a top-level field `ticket: "<value>"`. When omitted, the field is **absent** from `state.json` (do not write an empty string or null).
+
+Rules:
+
+- **Free-form string.** Any non-empty value is accepted. No format enforcement (no `^[A-Z]+-\d+$` regex, no project-prefix check).
+- **No validation beyond non-empty.** Reject only the empty string; otherwise pass through verbatim.
+- **No remote/API call.** The value is **never** sent to Jira, GitHub, or any external service at bootstrap. It is a local annotation only. Downstream skills may choose to use it, but this skill performs zero network I/O for the ticket.
+
 ## What you write
 
 After capturing inputs and confirming the slug:
 
 1. Create directory `.hspec/tasks/<slug>/`.
 2. Write `TASK.md` (format below).
-3. Write `.hspec/tasks/<slug>/state.json` with `{"status": "initialized", "updated_at": "<ISO timestamp>"}`. This is the initial creation of the per-task state file — the state-machine script is not invoked here, since there is no active task yet at this point.
+3. Write `.hspec/tasks/<slug>/state.json` with `{"status": "initialized", "updated_at": "<ISO timestamp>"}`. If `--ticket <value>` was passed (non-empty), include `"ticket": "<value>"` as an additional top-level field. This is the initial creation of the per-task state file — the state-machine script is not invoked here, since there is no active task yet at this point.
 4. Update `.hspec/state.json` with `{"active_task": "<slug>"}`.
 5. Output: "Task `<slug>` criada. Próximo passo: `/engineering:hspec-grill`."
 
