@@ -46,9 +46,10 @@ ERR=$("$VV" "$FIXTURES/verdict-issue-bad-severity.json" 2>&1 >/dev/null)
 RC=$?
 set -e
 [ "$RC" -eq 14 ] || fail "issue-bad-severity deveria sair 14 (saiu $RC)"
+echo "$ERR" | grep -q "blocker" || fail "stderr não menciona 'blocker'"
 echo "$ERR" | grep -q "major" || fail "stderr não menciona 'major'"
 echo "$ERR" | grep -q "minor" || fail "stderr não menciona 'minor'"
-ok "issue-bad-severity: exit 14 e cita major/minor"
+ok "issue-bad-severity: exit 14 e cita blocker/major/minor"
 
 # 6. not-json → exit 14, mensagem pt-BR sobre JSON inválido
 set +e

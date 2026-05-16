@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # validate-verdict.sh — Valida arquivos de verdict emitidos por judges hspec.
-# Schema:
+# Schema (alinhado com plugins/engineering/skills/shared/VERDICT-FORMAT.md):
 #   { "verdict": "PASS"|"REVISE"|"BLOCK",
 #     "summary": <string não-vazia>,
-#     "issues": [ { "severity": "major"|"minor", "message": <string não-vazia> }, ... ] }
-# Campos extras são tolerados (forward-compat).
+#     "issues": [ { "severity": "blocker"|"major"|"minor",
+#                   "problem":  <string não-vazia> }, ... ] }
+# Campos extras (location, evidence, suggested_fix) são tolerados (forward-compat).
 #
 # Exit codes:
 #   0  válido
@@ -104,16 +105,16 @@ ERRORS="$(printf '%s' "$CONTENT" | jq -r '
                    else
                      [
                        (if ($it | has("severity")) then empty else "issues[\($i)]: campo obrigatório ausente: severity" end),
-                       (if ($it | has("message"))  then empty else "issues[\($i)]: campo obrigatório ausente: message"  end),
+                       (if ($it | has("problem"))  then empty else "issues[\($i)]: campo obrigatório ausente: problem"  end),
                        (if ($it | has("severity")) then
                           (if ($it.severity | type) != "string" then "issues[\($i)].severity: deve ser string"
-                           elif ([$it.severity] | inside(["major","minor"])) | not
-                             then "issues[\($i)].severity: valor inválido \"\($it.severity)\"; aceitos: major, minor"
+                           elif ([$it.severity] | inside(["blocker","major","minor"])) | not
+                             then "issues[\($i)].severity: valor inválido \"\($it.severity)\"; aceitos: blocker, major, minor"
                            else empty end)
                         else empty end),
-                       (if ($it | has("message")) then
-                          (if ($it.message | type) != "string" then "issues[\($i)].message: deve ser string"
-                           elif ($it.message | length) == 0 then "issues[\($i)].message: string vazia não permitida"
+                       (if ($it | has("problem")) then
+                          (if ($it.problem | type) != "string" then "issues[\($i)].problem: deve ser string"
+                           elif ($it.problem | length) == 0 then "issues[\($i)].problem: string vazia não permitida"
                            else empty end)
                         else empty end)
                      ]
