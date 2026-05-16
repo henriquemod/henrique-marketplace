@@ -1,0 +1,13 @@
+{
+  "verdict": "BLOCK",
+  "issues": [
+    {
+      "severity": "blocker",
+      "location": "Próximo passo virou comando concreto + `/clear`, centralizado no `hspec-state.sh`",
+      "problem": "Document claims that for the terminal state `audited`, `next_command_for` returns empty and the hint is suppressed — but the code returns `engineering:hspec-archive` for `audited`, so the hint IS emitted, not skipped.",
+      "evidence": "DEBRIEFING: 'se o próximo passo for terminal (estado `audited` → arquivar), a frase é pulada — o `next_command_for` devolve vazio e o helper omite a linha'. Code (hspec-state.sh line 75): `audited) echo \"engineering:hspec-archive\" ;;` — non-empty return, hint will be printed.",
+      "suggested_fix": "Either correct the document to say that even for `audited` the hint is shown (suggesting hspec-archive), or update the code so `audited` returns empty if that was the intended design."
+    }
+  ],
+  "summary": "All major DEBRIEFING claims are well-supported by the diff except one: the document incorrectly states that the `audited` state causes `next_command_for` to return empty (suppressing the hint), whereas the actual code maps `audited` → `engineering:hspec-archive`, meaning the hint is emitted. This is a factual contradiction between the document and the code."
+}

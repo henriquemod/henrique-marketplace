@@ -25,18 +25,6 @@ Before invoking the skill:
 
 ## Step 3 — Invoke the skill
 
-Antes de dispatchar a skill, resolva o modelo canônico via wrapper:
-
-```bash
-plugins/engineering/scripts/dispatch-agent.sh --agent hspec-implement-plan --tier sonnet
-```
-
-- stdout: `model=<canonical-name>` — passe ao Task tool quando dispatchar a skill.
-- stderr: `[hspec] dispatching ...` vem do wrapper. Commands NÃO emitem o log de dispatch por conta própria — apenas o wrapper emite.
-- `--tier` é obrigatório aqui (alvo é skill, não agent file).
-
-A skill por sua vez dispatcha executores (`task-executor`, `plan-vs-code-verifier`) por wave; cada dispatch interno também DEVE passar pelo `dispatch-agent.sh` (sem `--tier`, lendo `model_tier:` do frontmatter de cada agent).
-
 Dispatch the `hspec-implement-plan` skill via the Skill tool. The skill is responsible for:
 
 - Transitioning state to `implementing` via `hspec-state.sh transition`.

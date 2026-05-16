@@ -1,8 +1,7 @@
 ---
 name: debriefing-narrative-judge
 description: Audits an hspec DEBRIEFING.md against decisions.json, FINDINGS.md, and AUDIT.md for narrative fidelity and voice/tone discipline. Flags omitted important decisions, misrepresented rationale, agent-decided items wrongly attributed to user, and corporate-register drift. Returns JSON verdict per VERDICT-FORMAT.md.
-model: claude-opus-4-7
-model_tier: opus
+model: opus
 tools: Read
 ---
 

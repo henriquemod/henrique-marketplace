@@ -1,7 +1,6 @@
 ---
 name: hspec-audit
 description: Use when an hspec task is in 'implemented' state and needs audit + debriefing. Assembles AUDIT.md (6-section causal trace from intent through code) and DEBRIEFING.md (pt-BR PR defense doc validated by parallel judges), then asks whether to archive.
-model_tier: sonnet
 ---
 
 # hspec-audit

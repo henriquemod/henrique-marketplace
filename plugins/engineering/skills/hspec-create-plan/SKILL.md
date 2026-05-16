@@ -1,7 +1,6 @@
 ---
 name: hspec-create-plan
 description: Use when an hspec task is in 'grilled' state and needs an executable plan. Orchestrates plan-decomposer (single vs multi-phase detection), plan-builder, and a 3-iteration revision loop with parallel feasibility + alignment judges.
-model_tier: opus
 ---
 
 # hspec-create-plan

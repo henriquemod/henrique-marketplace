@@ -1,8 +1,7 @@
 ---
 name: debriefing-code-judge
 description: Audits an hspec DEBRIEFING.md against the actual code diff and commit log. Flags factual fabrications — decisions described that do not exist in the code, files/areas mentioned that were not changed, behaviour claims that contradict the diff. Returns JSON verdict per VERDICT-FORMAT.md (PASS/REVISE/BLOCK).
-model: claude-sonnet-4-6
-model_tier: sonnet
+model: sonnet
 tools: Read, Grep, Glob, Bash
 ---
 

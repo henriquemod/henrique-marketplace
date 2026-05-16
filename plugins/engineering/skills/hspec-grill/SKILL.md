@@ -1,7 +1,6 @@
 ---
 name: hspec-grill
 description: Use when an hspec task is in 'initialized' state and needs domain modeling, terminology sharpening, and decision capture before planning. Persists each resolved decision atomically to decisions.json and synthesizes FINDINGS.md at conclusion.
-model_tier: opus
 ---
 
 # hspec-grill

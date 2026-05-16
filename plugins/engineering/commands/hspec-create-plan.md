@@ -12,18 +12,6 @@ Invoke `plugins/engineering/scripts/hspec-state.sh assert --expect grilled,plann
 
 ## Step 2 — Invoke the skill
 
-Antes de dispatchar a skill, resolva o modelo canônico via wrapper:
-
-```bash
-plugins/engineering/scripts/dispatch-agent.sh --agent hspec-create-plan --tier sonnet
-```
-
-- stdout: `model=<canonical-name>` — passe ao Task tool quando dispatchar a skill.
-- stderr: `[hspec] dispatching ...` é emitido pelo wrapper. Commands NÃO emitem o log de dispatch por conta própria — apenas o wrapper emite.
-- `--tier` é obrigatório aqui porque o alvo é uma skill (sem agent file para o fallback de frontmatter).
-
-A skill internamente dispatcha subagents (`plan-decomposer`, `plan-builder`, `plan-feasibility-judge`, `plan-alignment-judge`); cada um desses dispatches dentro da skill DEVE também passar pelo `dispatch-agent.sh` (sem `--tier`, deixando o wrapper ler `model_tier:` do frontmatter de cada agent).
-
 Dispatch the `hspec-create-plan` skill via the Skill tool. The skill is responsible for:
 
 - Loading TASK.md, decisions.json, FINDINGS.md, CONTEXT.md, ADRs.

@@ -1,7 +1,6 @@
 ---
 name: hspec-new-task
 description: Use when starting a new engineering task with the hspec framework — no active task exists in .hspec/state.json and the user has a goal to spec out. Captures raw intent verbatim, agent-interpreted goal, scope hints, and open questions into TASK.md so the next command (hspec-grill) starts with a well-formed point of departure.
-model_tier: haiku
 ---
 
 # hspec-new-task
@@ -13,10 +12,7 @@ This skill is the entry point of the hspec workflow. It is intentionally lightwe
 ## Pre-conditions
 
 1. Bootstrap the workspace by calling `plugins/engineering/scripts/init-hspec.sh --idempotent`. This creates `.hspec/` and `.hspec/state.json` (with `{"active_task": null}`) if missing, and is a no-op otherwise. Propagate the script's stderr as-is on failure.
-2. Ensure `.hspec/config.json` exists. If the file is absent, create it with exactly `{"profile": "balanced"}` (default profile). If it already exists, **do not overwrite or merge** — leave it untouched.
-3. Read `.hspec/state.json`. If `active_task` is non-null → abort with: "Task `<slug>` is currently active (state: <status>). Use `/engineering:hspec-audit` to finish it or `/engineering:hspec-archive` to abort before starting a new one."
-
-> **Profile is freely editable.** There is no dedicated command to change the hspec profile — to switch profiles, edit `.hspec/config.json` directly. The default is `balanced`; other downstream skills read this file as needed.
+2. Read `.hspec/state.json`. If `active_task` is non-null → abort with: "Task `<slug>` is currently active (state: <status>). Use `/engineering:hspec-audit` to finish it or `/engineering:hspec-archive` to abort before starting a new one."
 
 ## Inputs you collect
 

@@ -1,0 +1,12 @@
+{
+  "verdict": "PASS",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "O agente decidiu sozinho — hspec-archive.md referencia dispatch-agent.sh em prosa",
+      "problem": "Document says hspec-archive references dispatch-agent.sh 'em prosa em vez de invocá-lo' and frames this as a Nota in the command. The diff shows hspec-archive.md received a single-line addition that is indeed a prose note (not an invocation), consistent with the claim. However, the document describes it as a 'Nota no command' while the diff line is actually a bullet under the final section — minor framing imprecision, not a factual contradiction.",
+      "suggested_fix": "No fix strictly required; the underlying code fact is correct."
+    }
+  ],
+  "summary": "The iter-1 blocker (incorrect claim that `audited` causes next_command_for to return empty) has been correctly fixed. The document now states that next_command_for covers every state including `audited → engineering:hspec-archive`, with only the unknown catch-all returning empty. All other major claims are confirmed by the diff: deny-list added to DEBRIEFING-FORMAT.md, narrative-judge references FORMAT as source of truth without duplicating the list, dispatch-agent.sh created with the profile×tier table as the single model lookup point, stderr log line present, read_profile fallback to balanced with warning, Status field removed from TASK.md template, emit_next_step_hint centralised in hspec-state.sh with /clear, and smoke test sweeps agent/skill frontmatter for model_tier. One minor imprecision remains (archive Nota framing) but it does not constitute a factual contradiction."
+}

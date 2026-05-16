@@ -34,16 +34,6 @@ User invoked with: `$ARGUMENTS` — may be empty or may contain a brief descript
 
 ## Step 2 — Invoke the skill
 
-Antes de dispatchar a skill, resolva o modelo canônico via wrapper:
-
-```bash
-plugins/engineering/scripts/dispatch-agent.sh --agent hspec-new-task --tier haiku
-```
-
-- stdout: `model=<canonical-name>` — leia e passe ao Task tool quando dispatchar a skill.
-- stderr: `[hspec] dispatching ...` vem do wrapper. Commands NÃO emitem o log de dispatch por conta própria — apenas o wrapper emite.
-- `--tier` é obrigatório aqui (alvo é skill, não agent file em `agents/`).
-
 Dispatch the `hspec-new-task` skill via the Skill tool. Passe `$ARGUMENTS` como hint inicial de intent e o slug já resolvido (do Step 1) como o slug autoritativo da task.
 
 A skill é responsável por:

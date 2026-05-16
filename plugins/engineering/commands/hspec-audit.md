@@ -12,18 +12,6 @@ Run `plugins/engineering/scripts/hspec-state.sh assert --expect implemented,audi
 
 ## Step 2 — Invoke the skill
 
-Antes de dispatchar a skill, resolva o modelo canônico via wrapper:
-
-```bash
-plugins/engineering/scripts/dispatch-agent.sh --agent hspec-audit --tier sonnet
-```
-
-- stdout: `model=<canonical-name>` — passe ao Task tool quando dispatchar a skill.
-- stderr: `[hspec] dispatching ...` é emitido pelo wrapper. Commands NÃO emitem o log de dispatch por conta própria — apenas o wrapper emite.
-- `--tier` é obrigatório aqui (alvo é skill, não agent file).
-
-A skill internamente dispatcha `code-judge` e `narrative-judge` em paralelo no loop do DEBRIEFING.md; cada dispatch interno também DEVE passar pelo `dispatch-agent.sh` (sem `--tier`, lendo `model_tier:` do frontmatter de cada agent).
-
 Dispatch the `hspec-audit` skill via the Skill tool. The skill is responsible for:
 
 - Loading all task artifacts and git history.

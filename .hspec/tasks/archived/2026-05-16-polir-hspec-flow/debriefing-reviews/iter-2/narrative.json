@@ -1,0 +1,19 @@
+{
+  "verdict": "PASS",
+  "summary": "Iteration 2 preserves narrative fidelity: all 7 grill decisions are surfaced or folded coherently, both implementation-phase Minor deviations are placed under 'O agente decidiu sozinho', voice stays first-person plural with dev-to-dev cadence. 'Próximo passo' fix matches decision #7 verbatim. No deny-list violations.",
+  "issues": [
+    {
+      "severity": "minor",
+      "category": "voice",
+      "location": "O agente decidiu sozinho",
+      "problem": "Plan-task IDs (T-05, T-07, T-08) leak in as anchors for deviation rationale. Borderline process telemetry but acceptable because they ground the 'why' in concrete code."
+    }
+  ],
+  "coverage": {
+    "decisions_in_source": 7,
+    "decisions_surfaced": 5,
+    "deferrals_covered": true,
+    "chain_breaks_covered": true
+  },
+  "deny_list_violations": []
+}

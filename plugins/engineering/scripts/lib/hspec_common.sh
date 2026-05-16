@@ -29,34 +29,3 @@ die() {
   echo "Erro: $msg" >&2
   exit "$code"
 }
-
-# read_profile - lê .hspec/config.json e ecoa o profile.
-# Default: balanced (se arquivo, campo ausente ou valor inválido).
-# Profiles válidos: balanced, power, fast.
-read_profile() {
-  local default="balanced"
-  local root profile config
-  if ! root="$(find_hspec_root)"; then
-    echo "$default"
-    return 0
-  fi
-  config="$root/.hspec/config.json"
-  if [[ ! -f "$config" ]]; then
-    echo "$default"
-    return 0
-  fi
-  profile="$(jq -r '.profile // empty' "$config" 2>/dev/null)"
-  if [[ -z "$profile" ]]; then
-    echo "$default"
-    return 0
-  fi
-  case "$profile" in
-    balanced|power|fast)
-      echo "$profile"
-      ;;
-    *)
-      echo "Aviso: profile inválido '$profile' em $config; usando '$default'." >&2
-      echo "$default"
-      ;;
-  esac
-}
