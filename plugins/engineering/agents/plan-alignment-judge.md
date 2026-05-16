@@ -2,6 +2,7 @@
 name: plan-alignment-judge
 description: Audits an hspec plan.md against TASK.md intent, decisions.json, ADRs, and FINDINGS.md open-for-planner items. Flags contradictions with locked decisions, missing goal coverage, and silent deferrals. Returns JSON verdict per VERDICT-FORMAT.md.
 model: claude-sonnet-4-6
+model_tier: opus
 tools: Read, Bash
 ---
 

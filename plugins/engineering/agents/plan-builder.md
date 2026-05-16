@@ -2,6 +2,7 @@
 name: plan-builder
 description: Writes plan.md for an hspec task or phase, consuming TASK.md, FINDINGS.md, decisions.json, ADRs, and (on iterations after the first) judge findings from previous attempts. Produces a plan that conforms to PLAN-FORMAT.md.
 model: claude-opus-4-7
+model_tier: opus
 tools: Read, Write, Bash, Grep, Glob
 ---
 

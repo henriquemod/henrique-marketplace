@@ -1,6 +1,7 @@
 ---
 name: hspec-audit
 description: Use when an hspec task is in 'implemented' state and needs audit + debriefing. Assembles AUDIT.md (6-section causal trace from intent through code) and DEBRIEFING.md (pt-BR PR defense doc validated by parallel judges), then asks whether to archive.
+model_tier: sonnet
 ---
 
 # hspec-audit
@@ -24,7 +25,7 @@ At conclusion, asks via AskUserQuestion whether to archive the task immediately.
 
 ## Inputs to load
 
-1. `TASK.md`, `decisions.json`, `FINDINGS.md`, `plan.md` (or `ROADMAP.md` + `phases/*/plan.md`), `implementation.md`.
+1. `TASK.md`, `decisions.json`, `FINDINGS.md`, `plan.md` (or `ROADMAP.md` + `phases/*/plan.md`), `IMPLEMENTATION.md`.
 2. `CONTEXT.md` + `docs/adr/`.
 3. Git: `git log --oneline --grep="^\[hspec/<slug>\]"` + `git diff <first-sha>..<last-sha>` (or HEAD).
 

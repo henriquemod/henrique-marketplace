@@ -2,6 +2,7 @@
 name: plan-vs-code-verifier
 description: Verifies that one implemented hspec plan task matches what the plan promised. Reads the task spec, inspects the resulting code/files, and returns a structured severity verdict (minor/major) for the hspec-implement-plan orchestrator to act on.
 model: claude-sonnet-4-6
+model_tier: sonnet
 tools: Read, Bash, Grep, Glob
 ---
 

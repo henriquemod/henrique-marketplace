@@ -1,6 +1,7 @@
 ---
 name: hspec-implement-plan
 description: Use when an hspec task is in 'planned' state and ready for execution. Builds a dependency-ordered wave plan from depends_on fields, dispatches executor subagents in parallel per wave, runs plan-vs-code-verifier inline per task, handles deviations by severity, and commits atomically per task.
+model_tier: sonnet
 ---
 
 # hspec-implement-plan
@@ -19,7 +20,7 @@ This skill is the executor orchestrator. It does NOT write code itself — it di
 1. Read `.hspec/state.json` → `active_task` must be non-null.
 2. Read `.hspec/tasks/<slug>/state.json`. Status must be `planned` OR `implementing` (re-entry).
    - Anything else → abort with next valid command.
-   - Re-entry on `planned` with existing `implementation.md` → AskUserQuestion: "Continuar (retoma waves não executadas) / Recomeçar do zero / Cancelar".
+   - Re-entry on `planned` with existing `IMPLEMENTATION.md` → AskUserQuestion: "Continuar (retoma waves não executadas) / Recomeçar do zero / Cancelar".
 3. Transition state machine:
    ```
    plugins/engineering/scripts/hspec-state.sh transition --to implementing
@@ -97,7 +98,7 @@ requires it.
 
 After the last wave completes:
 
-1. Write `implementation.md` summarizing:
+1. Write `IMPLEMENTATION.md` summarizing:
    - Number of waves and tasks executed.
    - Per-wave timing (optional).
    - All deviations recorded (with link to decisions.json ids).
@@ -133,7 +134,7 @@ After execution:
 .hspec/tasks/<slug>/
 ├── plan.md (or phases/*)
 ├── decisions.json (updated with phase=implementation entries)
-├── implementation.md
+├── IMPLEMENTATION.md
 └── state.json (status: implemented)
 ```
 

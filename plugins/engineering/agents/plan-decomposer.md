@@ -2,6 +2,7 @@
 name: plan-decomposer
 description: Reads an hspec task's grill outputs and proposes single-plan vs multi-phase decomposition. Returns a structured JSON decision used by /engineering:hspec-create-plan to confirm with the user before planning begins.
 model: claude-sonnet-4-6
+model_tier: opus
 tools: Read, Grep, Glob
 ---
 
