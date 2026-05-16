@@ -75,7 +75,7 @@ Return JSON only, matching `<verdict-schema>` exactly:
 {
   "verdict": "PASS" | "REVISE" | "BLOCK",
   "summary": "<one-paragraph rationale>",
-  "issues": [ { "severity": "major" | "minor", "message": "..." }, ... ]
+  "issues": [ { "severity": "major" | "minor", "problem": "..." }, ... ]
 }
 ```
 
