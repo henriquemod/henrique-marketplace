@@ -157,6 +157,59 @@ def format_error(code, msg=None) -> str:
     return out.replace("\n", "")
 
 
+_VALID_JIRA_ORIGINS = ("provided-at-new-task", "created-by-open-ticket", None)
+
+
+def update_state_jira(slug, patch, root=None) -> dict:
+    """Atomically update the ``jira`` block of an hspec task ``state.json``.
+
+    - Resolves the hspec root via ``find_hspec_root()`` when ``root`` is None.
+    - Path: ``<root>/.hspec/tasks/<slug>/state.json``.
+    - Raises ``FileNotFoundError`` if the state file does not exist
+      (this helper never creates state.json from scratch).
+    - Validates ``patch['origin']`` against the allowed set.
+    - Shallow-merges ``patch`` into the existing top-level ``jira`` block
+      (unknown keys pass through for forward-compat).
+    - Performs an atomic write via a sibling ``.tmp`` file + ``os.replace``.
+
+    Returns the new state dict that was written.
+    """
+    if root is None:
+        # Local import to avoid import cycles at module load time.
+        from hspec_common import find_hspec_root  # type: ignore
+        root = find_hspec_root()
+
+    if "origin" in patch:
+        origin_val = patch["origin"]
+        if origin_val not in _VALID_JIRA_ORIGINS:
+            raise ValueError(f"invalid jira.origin: {origin_val}")
+
+    from pathlib import Path
+    state_path = Path(root) / ".hspec" / "tasks" / slug / "state.json"
+    if not state_path.exists():
+        raise FileNotFoundError(str(state_path))
+
+    with open(state_path, "r", encoding="utf-8") as fh:
+        state = json.load(fh)
+
+    jira_block = state.get("jira")
+    if not isinstance(jira_block, dict):
+        jira_block = {}
+
+    for k, v in patch.items():
+        jira_block[k] = v
+
+    state["jira"] = jira_block
+
+    tmp_path = str(state_path) + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as fh:
+        json.dump(state, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
+    os.replace(tmp_path, str(state_path))
+
+    return state
+
+
 def map_http_status(status) -> str:
     """Map an HTTP status code to a format_error code."""
     if status in (401, 403):
