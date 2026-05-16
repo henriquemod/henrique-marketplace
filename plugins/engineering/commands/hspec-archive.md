@@ -66,3 +66,4 @@ Encerre a orquestração.
 - Este command roda em qualquer estado da task (`initialized` … `audited`). Não há gate de state machine — archive é a saída de emergência.
 - Este command NÃO gera AUDIT.md nem DEBRIEFING.md. Pra esses artefatos, rode `/engineering:hspec-audit` antes (requer estado `implemented`).
 - Tasks arquivadas ficam para referência histórica. Não há garbage collection automática — limpeza manual é escolha do usuário.
+- Este command **não** dispatcha agents nem skills LLM — toda a lógica é determinística em `archive-task.sh`. Por isso, `plugins/engineering/scripts/dispatch-agent.sh` **não é invocado** aqui. Reforçando a regra global: commands NÃO emitem `[hspec] dispatching` por conta própria — apenas o wrapper `dispatch-agent.sh` emite esse log, e somente quando há um agent/skill sendo resolvido. Em archive não há dispatch, logo não há log.

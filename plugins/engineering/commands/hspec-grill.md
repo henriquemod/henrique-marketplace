@@ -28,6 +28,16 @@ Before dispatching the skill, transition the task into the active grilling state
 plugins/engineering/scripts/hspec-state.sh transition --to grilling
 ```
 
+Antes de invocar a skill, resolva o modelo canônico via wrapper de dispatch:
+
+```bash
+plugins/engineering/scripts/dispatch-agent.sh --agent hspec-grill --tier sonnet
+```
+
+- stdout: `model=<canonical-name>` — leia e passe esse modelo ao Task tool quando dispatchar a skill.
+- stderr: `[hspec] dispatching ...` é emitido pelo próprio wrapper; NÃO duplique esse log no command. Commands NÃO emitem `[hspec] dispatching` por conta própria — apenas o wrapper emite.
+- Como `hspec-grill` é uma skill (não um agent file em `agents/`), `--tier` é obrigatório aqui — o fallback de frontmatter só funciona para agents.
+
 Then dispatch the `hspec-grill` skill via the Skill tool. The skill is responsible for:
 
 - Loading TASK.md, decisions.json (if present), CONTEXT.md, ADRs.
