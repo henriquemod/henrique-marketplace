@@ -1,0 +1,40 @@
+{
+  "verdict": "PASS",
+  "reviewer": "plan-alignment-judge",
+  "iteration": 1,
+  "summary": "Plan honors the grill contract end-to-end. All six locked decisions map onto concrete tasks, every FINDINGS §3 open-for-planner item is resolved with a constraint-respecting task, no out-of-scope items are re-introduced, and suggested entry points (hspec-state.sh, hspec-audit SKILL pattern, add-decision.sh atomic pattern, PULL_REQUEST_TEMPLATE detection) are explicitly wired in.",
+  "issues": [],
+  "decisions_coverage": [
+    {"decision_id": 1, "covered_by": ["T-01", "T-12"], "status": "honored"},
+    {"decision_id": 2, "covered_by": ["T-05", "T-06", "T-07"], "status": "honored"},
+    {"decision_id": 3, "covered_by": ["T-06", "T-07"], "status": "honored"},
+    {"decision_id": 4, "covered_by": ["T-04", "T-08", "T-10", "T-11"], "status": "honored"},
+    {"decision_id": 5, "covered_by": ["T-02", "T-11"], "status": "honored"},
+    {"decision_id": 6, "covered_by": ["T-02", "T-03", "T-06", "T-08", "T-09"], "status": "honored"}
+  ],
+  "findings_open_for_planner_coverage": [
+    {"item": "Estrutura de arquivos da skill hspec-ship", "resolved_by": ["T-11"]},
+    {"item": "Formato exato dos sentinelas HSPEC:FILL", "resolved_by": ["T-05"]},
+    {"item": "Detecção de idioma via git log", "resolved_by": ["T-03", "T-04"]},
+    {"item": "Shape do state.json após ship", "resolved_by": ["T-02"]},
+    {"item": "Update do enum em hspec-state.sh", "resolved_by": ["T-01"]},
+    {"item": "Update do hspec-archive pra aceitar shipped", "resolved_by": ["T-12"]},
+    {"item": "Pre-flight checks concretos", "resolved_by": ["T-10"]},
+    {"item": "Preview de body longo via AskUserQuestion", "resolved_by": ["T-11"]}
+  ],
+  "out_of_scope_respected": true,
+  "out_of_scope_notes": "Plan introduces only a string ticket field + body slot + optional title prefix; no Jira/acli/MCP runtime calls (decision #6 respected). branch-to-pr is referenced conceptually but not depended on. No auto code-review step is included.",
+  "goal_coverage": {
+    "design_ship_stage": ["T-01"],
+    "insertion_point_state_machine": ["T-01", "T-12"],
+    "pr_body_from_artifacts": ["T-05", "T-06", "T-07"],
+    "implement_skill_command": ["T-11", "T-13"],
+    "branch_to_pr_reference_only": "Referenced as conceptual only in plan summary/T-11 notes; not a runtime dependency."
+  },
+  "suggested_entry_points_usage": {
+    "plugins/engineering/scripts/hspec-state.sh": "used in T-01 and T-02",
+    "plugins/engineering/skills/hspec-audit/SKILL.md": "referenced as orchestration pattern in T-11",
+    "plugins/engineering/scripts/add-decision.sh": "referenced as atomic-write pattern in T-02 and T-03",
+    "PULL_REQUEST_TEMPLATE detection": "implemented in T-07 with full precedence order matching decision #2"
+  }
+}

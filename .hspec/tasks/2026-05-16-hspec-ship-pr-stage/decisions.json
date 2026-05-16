@@ -1,0 +1,91 @@
+{
+  "task_slug": "2026-05-16-hspec-ship-pr-stage",
+  "decisions": [
+    {
+      "id": 1,
+      "question": "Onde encaixar a etapa de ship/PR no state machine do hspec?",
+      "decision": "Novo estado 'shipped' entre 'audited' e o archive. Transições: audited → shipped (via /engineering:hspec-ship); shipped → archive (via /engineering:hspec-archive).",
+      "rationale": "audited já é o ponto natural de 'aprovado, pronto pra publicar'. Archive precisa rodar depois do ship porque move a pasta tasks/<slug>/ cujos artefatos compõem o PR body. Mantém invariante 'um estado = um próximo comando' e preserva checkpoint humano entre auditoria e publicação.",
+      "alternatives_considered": [
+        "ship ortogonal ao archive (ambos a partir de audited); ship embutido no hspec-audit; substituir audited por shipped diretamente"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T15:25:17Z",
+      "links_to": [
+        "task:scope"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "Como compor o corpo do PR a partir dos artefatos hspec?",
+      "decision": "Geração determinística por script com 4 regras: (1) Detectar template do repo nessa ordem — .github/PULL_REQUEST_TEMPLATE.md, .github/pull_request_template.md, .github/PULL_REQUEST_TEMPLATE/*.md, docs/PULL_REQUEST_TEMPLATE.md. Template do repo sempre vence. (2) Múltiplos templates → AskUserQuestion escolhe qual. (3) Sem template → fallback para hspec-default body (estrutura a definir). (4) Script monta esqueleto e preenche campos determinísticos (título, branch, links, decisões, lista de arquivos); LLM só preenche slots de prosa marcados com sentinelas tipo <!-- HSPEC:FILL ... -->. DEBRIEFING.md é fonte de conteúdo mas não de tom — passo de tradução reescreve em voz de PR (reviewer-facing, conciso), não em voz de defesa pessoal.",
+      "rationale": "Determinismo evita LLM inventar seções fora do contrato. Template do repo é convenção organizacional não-negociável. DEBRIEFING foi escrito como defesa pessoal em pt-BR — usar verbatim seria tom errado pra PR. Script-monta-esqueleto + LLM-preenche-prosa-marcada é o ponto de equilíbrio entre rigor e fluência.",
+      "alternatives_considered": [
+        "PR body = DEBRIEFING verbatim; gerar PR body 100% por LLM a partir dos artefatos; sintetizar todos os artefatos (TASK+AUDIT+FINDINGS+decisions) num body novo"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T15:29:13Z",
+      "links_to": [
+        "decision:1"
+      ]
+    },
+    {
+      "id": 3,
+      "question": "Qual a estrutura do hspec-default PR body quando o repo não tem template?",
+      "decision": "Cinco seções em ordem fixa: (1) Summary — único slot de prosa pesado, marcado com sentinela, derivado de Goal+DEBRIEFING; (2) Changes — gerado de 'git diff --stat'; (3) Key Decisions — lista determinística de decisions.json filtrando phase != 'grill', cada item linka pro AUDIT.md; (4) Verification — audit status do state.json + checklist das seções do AUDIT.md; (5) Trace — links relativos para Task/Findings/Plan/Audit/Debriefing na pasta .hspec/tasks/<slug>/.",
+      "rationale": "Concentra prosa num único slot (Summary) pra minimizar superfície de invenção da LLM. git diff --stat é fonte autoritativa de mudanças (não key-files de plan que pode desatualizar). Filtrar decisions de grill mantém o body relevante pra revisor (interessam decisões de plan/implement/audit). Trace dá rastreabilidade sem inflar o body.",
+      "alternatives_considered": [
+        "Estrutura tipo GSD ship (Summary+Changes+Requirements+Testing+Decisions); body curto só com Summary+Trace; replicar seções do template do GitHub default"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T15:30:30Z",
+      "links_to": [
+        "decision:2"
+      ]
+    },
+    {
+      "id": 4,
+      "question": "Quais defaults de plumbing usar ao abrir o PR (título, idioma, draft, base branch, push, confirmação, pre-flight)?",
+      "decision": "Bloco de defaults: (1) Título = Goal interpretation do TASK.md truncado em ~70 chars, SEM prefixo [hspec] ou menção ao framework — o PR não cita a ferramenta. (2) Idioma do body = detectado via idioma dos últimos commits do git log, fallback en, override via .hspec/config.json. (3) Sempre ready, nunca draft por default; --draft só via flag explícita. (4) Base branch via 'gh repo view --json defaultBranchRef', fallback main. (5) Auto-push da branch atual com --set-upstream se necessário. (6) AskUserQuestion mostrando preview de title+body antes de 'gh pr create'. (7) Pre-flight: working tree limpo + branch != base + 'gh auth status' ok + state.json == audited.",
+      "rationale": "PR não deve vazar a existência do framework — é detalhe interno do autor, irrelevante pro revisor. Idioma detectado evita hardcode pt/en. Ready-por-default reflete o invariante 'audit passou'. Confirmação humana antes de gh pr create é checkpoint pra ação irreversível pública. Pre-flight protege contra estados inconsistentes.",
+      "alternatives_considered": [
+        "Título com prefixo [hspec]; idioma hardcoded; draft por default; sem confirmação humana"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T15:37:12Z",
+      "links_to": [
+        "decision:1",
+        "decision:3"
+      ]
+    },
+    {
+      "id": 5,
+      "question": "Como o hspec-ship se comporta em reentrância (rodar duas vezes, PR pré-existente, crash no meio)?",
+      "decision": "Idempotência por detecção: (1) Antes de qualquer ação, 'gh pr list --head <branch> --state open' detecta PR existente. (2) Se PR existe e state.json == audited: sincroniza estado (transiciona pra shipped, grava pr_url) e reporta 'PR adotado/sincronizado' — cobre crash pós-create e PR aberto manualmente pelo humano. (3) Se PR existe e state.json == shipped: AskUserQuestion oferece 'atualizar body via gh pr edit' / 'não fazer nada' / 'cancelar'. (4) Persistir pr_url no state.json da task como fonte de verdade. (5) Em falha do gh pr create, NÃO transicionar — state fica em audited, próxima execução é idempotente.",
+      "rationale": "PR é ação irreversível pública; idempotência é segurança contra crashes e dupla execução. Adotar PR pré-existente cobre o caso real onde o humano abriu na mão antes (não bloqueia trabalho válido). Persistir pr_url cria rastreabilidade audit→PR. Não transicionar em falha mantém invariante 'state reflete realidade'.",
+      "alternatives_considered": [
+        "Bloquear se PR já existir; sempre recriar; transicionar pra shipped antes de criar PR (otimista)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T15:37:54Z",
+      "links_to": [
+        "decision:1",
+        "decision:4"
+      ]
+    },
+    {
+      "id": 6,
+      "question": "Como deixar o desenho preparado pra futura integração Jira sem fazer trabalho agora?",
+      "decision": "Carrega-campo-e-slots, zero código de integração: (1) Campo opcional 'ticket' no state.json da task, populado por hspec-new-task se usuário passar --ticket DEVX-123; default vazio. (2) No PR body, slot determinístico 'Ticket: <valor ou em branco>' no header — apenas referência textual, sem link gerado, sem lookup. (3) Prefixo opcional [DEVX-123] no título controlado por .hspec/config.json (pr.ticket_prefix). (4) Zero chamada a API Jira, acli, MCP ou lookup automático — ticket é só string de referência neste momento. Integração real vive em task futura dedicada.",
+      "rationale": "Carregar só o campo evita retrabalho quando a task de Jira-integration chegar (não precisa mexer em state machine nem em shape do body), e ao mesmo tempo respeita o escopo desta task (Jira está explicitamente out). String pura sem chamada de API mantém o ship rápido e sem dependência externa.",
+      "alternatives_considered": [
+        "Ignorar Jira completamente até a task dedicada existir; já implementar lookup via acli; gerar link clicável a partir de heurísticas"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T15:41:54Z",
+      "links_to": [
+        "decision:4"
+      ]
+    }
+  ]
+}
