@@ -3,6 +3,23 @@ name: hspec-audit
 description: Use when an hspec task is in 'implemented' state and needs audit + debriefing. Assembles AUDIT.md (6-section causal trace from intent through code) and DEBRIEFING.md (pt-BR PR defense doc validated by parallel judges), then asks whether to archive.
 ---
 
+## Pre-conditions and state transitions
+
+Before doing any audit work, validate state and transition the task into `auditing`. This section absorbs the orchestration logic previously gated by `/engineering:hspec-audit`.
+
+1. **Validate state.** Run `plugins/engineering/scripts/hspec-state.sh assert --expect implemented,auditing`. If the script exits non-zero, propagate its stderr as-is to the user and abort. The script handles the active-task check and produces canonical pt-BR error messages; no prose validation is duplicated here.
+2. **Re-entry handling.** If status is already `auditing`, AskUserQuestion: "Continuar (regenera os dois docs) / Cancelar". Anything other than `implemented` or `auditing` → abort with next valid command.
+3. **Transition to `auditing`.** Invoke `plugins/engineering/scripts/hspec-state.sh transition --to auditing` to set status. stderr é propagado as-is.
+
+After both AUDIT.md and DEBRIEFING.md are written successfully, transition to `audited` via `plugins/engineering/scripts/hspec-state.sh transition --to audited` (see Step 3 below), then prompt via AskUserQuestion whether to archive immediately.
+
+Confirmation after orchestration completes:
+
+- Verify both `AUDIT.md` and `DEBRIEFING.md` exist in the task folder (or in `archived/<slug>/` if archived).
+- Verify state is `audited` (or task is gone, meaning archived — check `.hspec/state.json` for `active_task: null`).
+- If archived: output "Task arquivada. Você pode iniciar uma nova task com `/engineering:hspec-new-task`."
+- If kept open: output "Audit completo. Use `/engineering:hspec-archive` quando quiser fechar a task."
+
 # hspec-audit
 
 ## Overview
