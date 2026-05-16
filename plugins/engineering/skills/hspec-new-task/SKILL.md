@@ -11,8 +11,8 @@ This skill is the entry point of the hspec workflow. It is intentionally lightwe
 
 ## Pre-conditions
 
-1. Read `.hspec/state.json`. If `active_task` is non-null → abort with: "Task `<slug>` is currently active (state: <status>). Use `/engineering:hspec-audit` to finish it or `/engineering:hspec-archive` to abort before starting a new one."
-2. If `.hspec/` does not exist, create it. If `state.json` does not exist, create it with `{"active_task": null}`.
+1. Bootstrap the workspace by calling `plugins/engineering/scripts/init-hspec.sh --idempotent`. This creates `.hspec/` and `.hspec/state.json` (with `{"active_task": null}`) if missing, and is a no-op otherwise. Propagate the script's stderr as-is on failure.
+2. Read `.hspec/state.json`. If `active_task` is non-null → abort with: "Task `<slug>` is currently active (state: <status>). Use `/engineering:hspec-audit` to finish it or `/engineering:hspec-archive` to abort before starting a new one."
 
 ## Inputs you collect
 
@@ -42,11 +42,11 @@ If none, leave the section with `*Nenhuma identificada de cara — o grill vai d
 
 ## Slug proposal
 
-Propose: `YYYY-MM-DD-<kebab-case-from-goal>`.
+Generate the slug deterministically by calling `plugins/engineering/scripts/gen-slug.sh "<title>"`, where `<title>` is a short human title derived from the goal (e.g. "evolve engineering plugin"). The script owns all normalization rules and collision handling — do not reimplement them here. Propagate stderr as-is on failure.
 
-Example: goal "evolve the engineering plugin into a spec-driven framework" → `2026-05-16-evolve-engineering-plugin`.
+Example: `gen-slug.sh "evolve engineering plugin"` → `2026-05-16-evolve-engineering-plugin`.
 
-Show the proposed slug and let the user edit. The slug becomes the directory name (`.hspec/tasks/<slug>/`).
+Show the proposed slug and let the user edit. The final slug becomes the directory name (`.hspec/tasks/<slug>/`).
 
 ## What you write
 
@@ -54,7 +54,7 @@ After capturing inputs and confirming the slug:
 
 1. Create directory `.hspec/tasks/<slug>/`.
 2. Write `TASK.md` (format below).
-3. Write `.hspec/tasks/<slug>/state.json` with `{"status": "initialized", "updated_at": "<ISO timestamp>"}`.
+3. Write `.hspec/tasks/<slug>/state.json` with `{"status": "initialized", "updated_at": "<ISO timestamp>"}`. This is the initial creation of the per-task state file — the state-machine script is not invoked here, since there is no active task yet at this point.
 4. Update `.hspec/state.json` with `{"active_task": "<slug>"}`.
 5. Output: "Task `<slug>` criada. Próximo passo: `/engineering:hspec-grill`."
 
