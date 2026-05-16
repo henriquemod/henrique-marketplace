@@ -2,47 +2,59 @@
 description: Start a new hspec task. Captures raw intent, goal, scope, and open questions into .hspec/tasks/<slug>/TASK.md. Entry point of the hspec framework.
 ---
 
-You are orchestrating the entry point of the hspec workflow. Your job is to validate that no task is currently active, then dispatch the `hspec-new-task` skill to capture intake, and finalize state files.
+You are orchestrating the entry point of the hspec workflow. Your job is to bootstrap the `.hspec/` workspace, validate that no task is currently active, generate a deterministic slug, then dispatch the `hspec-new-task` skill to capture intake, and finalize state files.
 
 User invoked with: `$ARGUMENTS` — may be empty or may contain a brief description of the desired task.
 
-## Step 1 — Validate state
+> Nota: este command **não** invoca a máquina de estado (não há task ativa ainda). A validação de "task ativa em curso" é feita lendo `.hspec/state.json` diretamente após o bootstrap.
 
-Read `.hspec/state.json` if it exists.
+> Propagação de erros: a stderr de qualquer script invocado abaixo (`init-hspec.sh`, `gen-slug.sh`) é propagada ao usuário **as-is**. Não reescreva nem traduza essas mensagens.
 
-- If file doesn't exist: create `.hspec/` directory (if needed) and write `.hspec/state.json` with `{"active_task": null}`.
-- If `active_task` is non-null: abort with:
+## Step 1 — Bootstrap workspace and generate slug
 
-  > Já existe uma task ativa: `<slug>` (estado: `<status>`).
-  >
-  > Para finalizar, use `/engineering:hspec-audit`. Para abortar, use `/engineering:hspec-archive`. A regra do framework é uma task ativa por vez.
+1. Run `plugins/engineering/scripts/init-hspec.sh --idempotent`.
+   - Garante que `.hspec/` existe com a estrutura mínima (`.hspec/state.json` com `{"active_task": null}` se ausente, `.hspec/tasks/` etc.).
+   - É idempotente: rodar múltiplas vezes não destrói estado existente.
+   - Se falhar, propague a stderr e aborte.
 
-  Read the active task's `state.json` to get its current status for the message. Do not proceed.
+2. Leia `.hspec/state.json`. Se `active_task` for não-nulo:
+
+   - Leia `.hspec/tasks/<active_task>/state.json` para obter o `status` atual.
+   - Aborte com:
+
+     > Já existe uma task ativa: `<slug>` (estado: `<status>`).
+     >
+     > Para finalizar, use `/engineering:hspec-audit`. Para abortar, use `/engineering:hspec-archive`. A regra do framework é uma task ativa por vez.
+
+   - Não prossiga.
+
+3. Obtenha um título inicial (use `$ARGUMENTS` se não-vazio; caso contrário, peça ao usuário uma frase curta descrevendo a task).
+
+4. Run `plugins/engineering/scripts/gen-slug.sh "<title>"` para obter o slug determinístico (formato `YYYY-MM-DD-<kebab>`, com desambiguação default em caso de colisão). Use a stdout do script como o slug final — **não** reaplique qualquer transformação (lowercasing, dedup, kebab-casing, etc.) no slug retornado. Toda essa lógica vive dentro do script.
 
 ## Step 2 — Invoke the skill
 
-Dispatch the `hspec-new-task` skill via the Skill tool. Pass `$ARGUMENTS` as the initial intent hint (the skill will use it as the seed and may ask follow-ups).
+Dispatch the `hspec-new-task` skill via the Skill tool. Passe `$ARGUMENTS` como hint inicial de intent e o slug já resolvido (do Step 1) como o slug autoritativo da task.
 
-The skill is responsible for:
-- Capturing raw intent verbatim.
-- Proposing the goal interpretation.
-- Capturing optional scope and open questions.
-- Proposing a slug `YYYY-MM-DD-<kebab>` and confirming with the user.
-- Writing `TASK.md`, the task's `state.json`, and updating `.hspec/state.json`.
+A skill é responsável por:
+- Capturar raw intent verbatim.
+- Propor a interpretação de goal.
+- Capturar scope opcional e open questions.
+- Escrever `TASK.md`, o `state.json` da task, e atualizar `.hspec/state.json` com `active_task: <slug>`.
 
-Refer to the skill's SKILL.md for the exact intake protocol.
+Consulte o SKILL.md da skill para o protocolo exato de intake.
 
 ## Step 3 — Confirm
 
-After the skill returns, verify:
+Após a skill retornar, verifique:
 
-1. `.hspec/tasks/<slug>/TASK.md` exists and has all four sections (Raw Intent, Goal, Scope, Open Questions).
-2. `.hspec/tasks/<slug>/state.json` has `status: "initialized"`.
-3. `.hspec/state.json` has `active_task: "<slug>"`.
+1. `.hspec/tasks/<slug>/TASK.md` existe e tem todas as quatro seções (Raw Intent, Goal, Scope, Open Questions).
+2. `.hspec/tasks/<slug>/state.json` tem `status: "initialized"`.
+3. `.hspec/state.json` tem `active_task: "<slug>"`.
 
-If anything is missing or inconsistent, surface the error to the user and roll back the task directory.
+Se algo estiver faltando ou inconsistente, surface o erro ao usuário e role back o diretório da task.
 
-Otherwise, output:
+Caso contrário, output:
 
 > Task `<slug>` criada. Próximo passo: `/engineering:hspec-grill`.
 
