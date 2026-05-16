@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "Plan honors grill contract: hspec-update-ticket skill covers D1/D3/D6/D9/D10 (4-section pt-BR template, append-only audit log via jira.updates[], LLM transition inference with cache + AskUserQuestion fallback, --no-transition flag, no state machine change). T-07 injects conditional Jira suggestion in hspec-ship output exactly per D9. Out-of-scope items (open-ticket/nuke/foundation scripts) correctly excluded. Suggested entry points (hspec-update-ticket SKILL.md, hspec-ship/SKILL.md, jira-add-comment.py, jira-list-transitions.py, jira-transition.py) all referenced.",
+  "issues": []
+}

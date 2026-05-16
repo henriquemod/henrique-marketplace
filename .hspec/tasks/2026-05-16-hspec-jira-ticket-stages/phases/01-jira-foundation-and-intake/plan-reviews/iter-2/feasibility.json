@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "extract-plan.sh produced well-formed canonical JSON with 10 tasks (T-01 through T-10). Every task has a valid T-NN id, non-empty name/description, non-empty files_to_touch array, an array depends_on field, and a non-empty verification_criteria array. No duplicate ids. All depends_on references (T-01, T-02, T-03, T-04, T-05, T-06, T-07, T-08) resolve to tasks defined in the array. The dependency graph is acyclic (T-01 -> T-02 -> {T-03, T-04, T-05, T-06, T-07, T-08}; T-08 also depends on T-05; T-09 depends on T-04; T-10 depends on T-03..T-08). Plan is mechanically executable by a wave-based dispatcher.",
+  "issues": []
+}

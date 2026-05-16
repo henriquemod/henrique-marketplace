@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "extract-plan.sh parsed the iter-3 plan cleanly. All 10 tasks (T-01..T-10) satisfy every hard rule: well-formed T-NN ids with no duplicates, non-empty name/description/files_to_touch/verification_criteria, depends_on arrays present with all referenced ids resolving inside the task set, and no dependency cycles. The iter-3 surgical change to T-09 (adding `jira.suggest_open_after_grill` boolean alongside the unchanged closed `jira.origin` enum) is reflected only as additional description prose and additional verification_criteria entries; it does not introduce new tasks, new edges, or any structural change. Mechanically executable by the wave-based dispatcher.",
+  "issues": []
+}

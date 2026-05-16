@@ -1,0 +1,156 @@
+{
+  "task_slug": "2026-05-16-hspec-jira-ticket-stages",
+  "decisions": [
+    {
+      "id": 1,
+      "question": "Estrutura dos novos comandos Jira no hspec",
+      "decision": "Três comandos novos: /engineering:hspec-open-ticket (pós-grill, opcional), /engineering:hspec-update-ticket (pós-ship), /engineering:hspec-nuke (descartar task). Operações Jira encapsuladas em scripts dedicados que falam direto com a Atlassian REST API (sem MCP), com output otimizado para não inflar contexto do agente.",
+      "rationale": "Três comandos mantêm separação de responsabilidades e permitem rodar update sem reabrir PR; nuke é semanticamente distinto de archive. API direta destrava futuras features (anexos, custom fields, transitions) que MCP não cobre e mantém o agente leve via scripts que retornam só o essencial.",
+      "alternatives_considered": [
+        "colapsar update em flag de hspec-ship; nuke como flag de hspec-archive; usar MCP Atlassian"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T16:59:57Z",
+      "links_to": [
+        "task:scope"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "Linguagem dos scripts de integração Jira",
+      "decision": "Python + stdlib (urllib, json, email.mime para multipart futuro). Scripts ficam em plugins/engineering/scripts/ como jira-*.py; helpers compartilhados em plugins/engineering/scripts/lib/jira_common.py.",
+      "rationale": "Reaproveita o precedente já estabelecido (hspec_common.py), zero dependências externas (sem package.json/npm install), urllib basta para REST + Basic Auth, e multipart para anexos futuros é trivial em stdlib.",
+      "alternatives_considered": [
+        "Node + stdlib; shell + curl puro; atlassian-python-api lib externa"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T17:01:34Z",
+      "links_to": [
+        "decision:1"
+      ]
+    },
+    {
+      "id": 3,
+      "question": "Autenticação, configuração e transições Jira",
+      "decision": "Credenciais 100% via env vars (JIRA_API_TOKEN, JIRA_USERNAME, JIRA_URL) lidas de os.environ; framework é shell-agnóstico, sem .env nem config versionado. Se qualquer env faltar quando um comando Jira roda → die() pt-BR explicando o que exportar. Project key passada via --project no hspec-open-ticket (sem default). Ticket key fica no state.json da task após criação. Transição pós-PR para 'Ready to Test' (ou equivalente) resolvida via jira-list-transitions.py + inferência semântica da LLM; resultado cacheado no state.json da task (jira.transitions_resolved); ambiguidade real dispara AskUserQuestion; flag --no-transition disponível. JIRA_URL aceita com ou sem protocolo (normalização no jira_common.py).",
+      "rationale": "Env vars puras eliminam gestão de .env e funcionam igual em zsh/bash. Arg-per-comando reflete realidade (boards/projetos diferentes por pessoa e por task). Inferência via LLM resolve heterogeneidade entre times sem hardcoding; cache evita re-inferir para o mesmo ticket; AskUserQuestion só quando há ambiguidade real.",
+      "alternatives_considered": [
+        ".env file; .hspec/jira.json versionado; hardcode de transition IDs; pergunta interativa toda vez"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T17:12:55Z",
+      "links_to": [
+        "decision:2"
+      ]
+    },
+    {
+      "id": 4,
+      "question": "Naming da pasta da task e renomeação quando ticket aparece após o new-task",
+      "decision": "Formato: <TICKET>-<slug>/ quando há ticket; <YYYY-MM-DD>-<slug>/ quando não há (status quo). Cenário A (ticket fornecido no new-task) → pasta nasce já nomeada com a key. Cenário B (ticket criado pelo hspec-open-ticket após o grill) → rename via git mv, atualização do active_task em .hspec/state.json, commit dedicado do rename. Artefatos internos (decisions.json, state.json) não devem gravar o slug como dado — só como path.",
+      "rationale": "Ticket key é identificador semântico estável e único; data vira ruído quando há ticket. Rename via git mv preserva history e mantém consistência entre nome da pasta e identidade da task. Esforço de rename pós-grill é justificado pelo valor de ter a key visível no path.",
+      "alternatives_considered": [
+        "manter sempre data-slug com ticket só no state.json; prefixar com data + ticket; rename só no cenário A (híbrido)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T17:16:29Z",
+      "links_to": [
+        "decision:1",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 5,
+      "question": "Narrativa do ticket Jira criado pelo hspec-open-ticket",
+      "decision": "Template fixo de 4 seções, idêntico para toda task: Contexto, Objetivo, Escopo de investigação, Critérios de aceite. Conteúdo derivado primariamente do TASK.md (Raw Intent → Contexto; Goal interpretado → Objetivo desimplementado; Open Questions originais → Escopo de investigação; In/scope + DoD implícito → Critérios). Regra de geração: NÃO mencionar FINDINGS.md, decisions.json, arquivos/comandos específicos nem refs ao grill — o ticket é para quem não viu o grill, linguagem de intenção não de solução. Fluxo: agente gera draft em pt-BR → mostra → AskUserQuestion (Criar/Editar/Cancelar) → POST → grava key no state → rename pasta → commit.",
+      "rationale": "Template rígido é preferência declarada do usuário (consistência cross-task > flexibilidade local). Derivar do TASK.md (não do grill output) resolve a tensão levantada no raw intent: ticket é intenção investigativa, não spec retroativo com detalhes de implementação.",
+      "alternatives_considered": [
+        "template livre decidido pelo agente; template configurável por arquivo versionado; derivar do DEBRIEFING.md"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T17:19:19Z",
+      "links_to": [
+        "decision:1",
+        "decision:3",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 6,
+      "question": "Template do comentário pós-ship e idempotência do hspec-update-ticket",
+      "decision": "Template fixo de 4 seções: Resumo, O que mudou, Como testar, Links. Resumo e 'O que mudou' derivados do DEBRIEFING.md, traduzidos de arquivos/módulos para capacidades observáveis (não cita paths, scripts internos, nem task IDs do plan). 'Como testar' = síntese do agente em runtime a partir dos critérios de aceite originais + acceptance implícita do plano. Idempotência via state.jira.updates[] (audit log: ts, kind, comment_id, triggered_by, sha). Antes de gerar draft: se updates[] tem entradas do mesmo kind, mostra histórico e dispara AskUserQuestion (Cancelar [default seguro] / Adicionar novo comentário). Bonus determinístico: warning extra quando HEAD sha não mudou desde último update. Nunca edita comentário; só append. Transition é no-op se state.jira.transitioned_to já bate com destino atual (idempotência natural, sem prompt). kind extensível para futuros hspec-update-pr etc.",
+      "rationale": "Template rígido alinhado com preferência do usuário. Síntese em runtime evita exigir nova seção obrigatória no DEBRIEFING.md. state.jira.updates[] + AskUserQuestion-antes-do-draft blinda contra execução acidental sem bloquear re-runs legítimos (ex.: nova rodada após resolver review). Append-only mantém Jira como audit log natural, mais robusto que edit. Cancel-as-default segue princípio de segurança em ambiguidade.",
+      "alternatives_considered": [
+        "exigir seção 'Como testar' no DEBRIEFING; sempre postar sem confirmação; bloquear re-run; editar comentário existente via comment_id"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T17:26:30Z",
+      "links_to": [
+        "decision:3",
+        "decision:5"
+      ]
+    },
+    {
+      "id": 7,
+      "question": "Semântica e implementação do hspec-nuke",
+      "decision": "Delete real, sem cerimônia. hspec-nuke remove a task do working tree via git rm -rf .hspec/tasks/<slug>/ + zera active_task em .hspec/state.json + commita ('[hspec/<slug>] nuke'). Sem pasta nuked/, sem NUKE-REASON.md, sem captura de motivo. Salvaguarda única: AskUserQuestion obrigatório antes do delete (Cancelar como default, 'Nukear' como opção destrutiva), mostrando slug e status atual. Estados permitidos: initialized, grilling, grilled, planned — bloqueado em implemented/audited (nesses casos é archive ou intervenção manual). Recuperação possível só via git history (commit não foi force-pushed).",
+      "rationale": "Nuke serve ao caso do usuário perceber que sua própria framing inicial não estava clara o suficiente; não é função do grill validar viabilidade da ideia. Como o gatilho é o próprio usuário (não output de análise), captura de motivo seria ruído. git rm + commit mantém recuperabilidade mínima via git sem poluir o working tree com cemitério de tasks abortadas.",
+      "alternatives_considered": [
+        "mover para .hspec/tasks/nuked/; exigir NUKE-REASON.md; rm -rf sem commit; permitir nuke em qualquer fase"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T17:29:01Z",
+      "links_to": [
+        "decision:1",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 8,
+      "question": "Fluxo de captura do ticket Jira no hspec-new-task",
+      "decision": "Entrada via flag --ticket AIP-1234 OU AskUserQuestion no início do skill se ausente, com três opções: (a) 'Já tenho a key' → input livre, (b) 'Vou criar depois (no fim do grill)' → marca task como elegível à sugestão pós-grill de hspec-open-ticket, (c) 'Não vou usar ticket' → silencia sugestão. Validação em duas camadas: local regex ^[A-Z][A-Z0-9]+-[0-9]+$ rejeita typo imediato; remota opcional GET /rest/api/3/issue/<KEY>?fields=summary, e em caso de falha dispara AskUserQuestion (Continuar mesmo assim / Cancelar). Quando validação remota passa, persiste o summary em state.jira.summary. State ganha bloco 'jira': { ticket, summary, origin } onde origin ∈ {'provided-at-new-task', 'created-by-open-ticket', null}; origin guia lógica de hspec-open-ticket (recusa rodar se origin não-null) e ajuda debug.",
+      "rationale": "Três opções distinguem 'criar depois' de 'nunca' — a primeira é exatamente o gatilho da sugestão pós-grill que motivou esta task. Validação remota com prompt-em-falha tolera rede offline/ticket recém-criado sem bloquear o fluxo. jira.origin é metadado barato com payoff em controle de fluxo e debug.",
+      "alternatives_considered": [
+        "duas opções (tem/não tem); só validação local; só validação remota silenciosa; omitir origin"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T17:31:09Z",
+      "links_to": [
+        "decision:3",
+        "decision:4",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 9,
+      "question": "Encaixe das etapas Jira no state machine do hspec",
+      "decision": "Status linear do hspec inalterado — sem novos estados ticket-opened/ticket-updated. Toda representação Jira vive em bloco ortogonal 'jira' no state.json da task (ticket, summary, origin, updates[], transitions_resolved, transitioned_to). Pré-condições por comando, não por status: hspec-open-ticket roda se status ∈ {grilled, planned, implemented, audited, shipped} E jira.origin == null; hspec-update-ticket roda se status == shipped E jira.ticket != null; hspec-nuke conforme D7. hspec-state.sh não muda; helpers Jira ficam isolados em jira_common.py. Output do hspec-grill ganha linha condicional: se jira.origin == null e usuário marcou 'criar depois' no new-task → sugere /engineering:hspec-open-ticket além do create-plan. Output do hspec-ship ganha linha condicional: se jira.ticket != null → sugere /engineering:hspec-update-ticket.",
+      "rationale": "Não-uso de Jira é caminho legítimo (raw intent confirma); ticket como status linear obrigatório feriria isso. status representa progresso do trabalho, não notificações externas. Ortogonalidade permite múltiplos kinds futuros (D6: hspec-update-pr) sem inflar máquina de estado. Sugestões condicionais nos outputs realizam o requisito do raw intent ('mostrar que o comando x também está disponível') sem forçar fluxo.",
+      "alternatives_considered": [
+        "adicionar ticket-opened/ticket-updated como status linear; sub-estado jira_status paralelo; gravar tudo no state global em vez do state da task"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T17:33:29Z",
+      "links_to": [
+        "decision:1",
+        "decision:3",
+        "decision:6",
+        "decision:8"
+      ]
+    },
+    {
+      "id": 10,
+      "question": "Formato de output dos scripts Python Jira para o agente",
+      "decision": "Stdout: JSON compacto de uma linha, campos mínimos por script (jira-create-issue → {ok, ticket, url}; jira-add-comment → {ok, comment_id}; jira-list-transitions → {ok, transitions:[{id, name, to_status}]}; jira-transition → {ok, transition_id, from, to}; jira-get-issue → {ok, ticket, summary, status, project_key}). Stderr em caso de erro: JSON {ok:false, code, msg} com code de enum fechado (AUTH_MISSING, NOT_FOUND, FORBIDDEN, INVALID_TICKET, NETWORK, UNKNOWN) + exit code != 0. Agente reage por 'code', não parsing de 'msg'. Flag --verbose espelha output no stderr + adiciona payload bruto da API (default off, só uso humano em debug). Scripts não imprimem progresso intermediário (silêncio até resposta final). Camada pt-BR humano fica nas skills/comandos que consomem o JSON, não nos scripts.",
+      "rationale": "JSON estruturado é barato em tokens e zero-parsing pro agente. Enum de codes permite controle de fluxo determinístico sem matching de texto. Separação script-vs-skill mantém scripts como maquinaria reutilizável e skills como interface humana em pt-BR.",
+      "alternatives_considered": [
+        "texto pt-BR no script; payload bruto da API; default texto com flag --json"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T17:34:22Z",
+      "links_to": [
+        "decision:2",
+        "decision:3"
+      ]
+    }
+  ]
+}

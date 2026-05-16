@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "Iter-3 clears the iter-2 BLOCK: T-04 no longer invents jira.origin = 'pending-at-new-task'. Instead it reads a sibling boolean jira.suggest_open_after_grill (owned by phase 01) while keeping D8's closed enum {provided-at-new-task, created-by-open-ticket, null} intact. T-02's precondition jira.origin == null remains compatible — the 'criar depois' path now reaches hspec-open-ticket as designed. Goal coverage (open-ticket, nuke, grill suggestion, rename via D4-B) is complete for this phase; update-ticket is correctly deferred to phase 03. No contradictions with decisions.json (D1, D4, D5, D7, D8, D9, D10) or ADRs. Out-of-scope items are respected. Suggested entry points (hspec-grill SKILL.md, new hspec-open-ticket/ and hspec-nuke/ skills, plugins/engineering/scripts/) all appear in files_to_touch.",
+  "issues": []
+}

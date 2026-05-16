@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "Phase 01 plan honors the grill contract: jira_common.py (T-01..T-03), all five jira-*.py scripts (T-04..T-08), and the hspec-new-task --ticket extension with 3-option AskUserQuestion, regex + optional remote validation, jira state block, and D4 cenário A folder naming (T-09) are all present. No contradictions with decisions.json entries D1..D10. Out-of-scope items (new skills hspec-open-ticket/update-ticket/nuke, D4 cenário B rename via git mv, grill/ship suggestion lines) are explicitly deferred in the plan Summary and in T-09 notes — not silently omitted. Open-for-planner items (issue type, ADF strategy, helpers, error mapping pt-BR) are resolved by T-02/T-06; items that belong to later skills (git status sujo, add-decision composition, grill/ship hook injection, duplicate-ticket detection) are appropriately out of phase 01 scope.",
+  "issues": []
+}

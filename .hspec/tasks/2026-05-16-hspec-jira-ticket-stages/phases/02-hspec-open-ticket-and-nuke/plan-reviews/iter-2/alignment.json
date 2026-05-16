@@ -1,0 +1,13 @@
+{
+  "verdict": "BLOCK",
+  "issues": [
+    {
+      "severity": "blocker",
+      "location": "task:T-04",
+      "problem": "T-04 expands the closed enum of jira.origin defined by D8, contradicting a locked grill decision; it also internally contradicts T-02's pre-condition.",
+      "evidence": "plan.md T-04 notes/description: 'phase 01 already persists this via jira.origin = \"pending-at-new-task\"' and condition '.jira.origin == null AND a \"criar depois\" sentinel is set'. decisions.json D8: 'origin ∈ {provided-at-new-task, created-by-open-ticket, null}'. plan.md T-02 precondition (c): 'state.json.jira.origin == null (refuse with pt-BR if already set)' — if origin were set to 'pending-at-new-task' the precondition would block hspec-open-ticket from ever running in the very scenario T-04 is meant to trigger.",
+      "suggested_fix": "Use a separate field for the 'criar depois' sentinel (e.g., jira.intent = 'pending' or jira.suggest_open_after_grill = true) rather than overloading jira.origin. Keep jira.origin strictly in the D8 enum and update T-04's condition and the cross-reference to phase 01 accordingly."
+    }
+  ],
+  "summary": "Plan covers phase 02 scope (D1/D4-B/D5/D7/D9) and respects out-of-scope boundaries, but T-04 introduces a 'pending-at-new-task' value for jira.origin that breaks D8's closed enum and is mutually incompatible with T-02's origin==null precondition. Needs re-grilling or revised phase 01 contract before this can land."
+}

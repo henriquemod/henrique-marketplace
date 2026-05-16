@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "extract-plan.sh succeeded and returned a well-formed JSON with 4 tasks (T-01..T-04). Every task has a unique T-NN id, non-empty name/description, non-empty files_to_touch array, an array depends_on with valid references (T-02->T-01, T-04->T-02; no cycles, no unknown ids), and a non-empty verification_criteria array. All hard rules from PLAN-FORMAT.md are satisfied.",
+  "issues": []
+}
