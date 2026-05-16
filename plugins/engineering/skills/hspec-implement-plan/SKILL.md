@@ -3,6 +3,45 @@ name: hspec-implement-plan
 description: Use when an hspec task is in 'planned' state and ready for execution. Builds a dependency-ordered wave plan from depends_on fields, dispatches executor subagents in parallel per wave, runs plan-vs-code-verifier inline per task, handles deviations by severity, and commits atomically per task.
 ---
 
+## Pre-conditions and state transitions
+
+This section absorbs the state-gating and orchestration guarantees previously enforced by the `/engineering:hspec-implement-plan` command wrapper. The skill MUST perform these checks itself before any wave dispatch.
+
+### State assertion
+
+Run:
+
+```bash
+plugins/engineering/scripts/hspec-state.sh assert --expect planned,implementing
+```
+
+The script reads `.hspec/state.json`, resolves the active task, and confirms its status is in the expected set (`planned` or `implementing` for re-entry). If the assertion fails, abort and surface the script's stderr verbatim to the user — it already contains the actionable next command. Do not re-implement validation prose here.
+
+### Git state validation
+
+Before dispatching any executor:
+
+1. Confirm we are inside a git repository (`git rev-parse --is-inside-work-tree`). Otherwise abort: "hspec-implement-plan requires a git repository — commits are part of the contract."
+2. Warn the user if there are uncommitted changes on the working tree. The skill commits atomically per task, and mixing pre-existing dirty state with hspec commits will pollute the audit. AskUserQuestion: "Working tree has uncommitted changes. Stash and continue / Continue anyway / Abort."
+
+### State transitions owned by the skill
+
+- Transition to `implementing` via `plugins/engineering/scripts/hspec-state.sh transition --to implementing` before Step 1.
+- Transition to `implemented` via `plugins/engineering/scripts/hspec-state.sh transition --to implemented` after `IMPLEMENTATION.md` is written.
+- stderr from `hspec-state.sh` is propagated as-is and aborts the skill on non-zero exit.
+
+### Post-conditions to confirm
+
+After the last wave and state transition:
+
+1. Verify `IMPLEMENTATION.md` exists with wave summary.
+2. Verify `.hspec/tasks/<active>/state.json` is `{"status": "implemented", ...}`.
+3. Verify at least one commit with `[hspec/<slug>]` prefix exists in `git log`.
+
+Final output to user:
+
+> Implementação concluída. N commits registrados. Próximo passo: `/engineering:hspec-audit`.
+
 # hspec-implement-plan
 
 ## Overview
