@@ -177,6 +177,183 @@ setup_repo "$TD" demo
 )
 rm -rf "$TD"
 
+# --- Case 9: structured --stage=grill with body file
+echo "Case 9: --stage=grill structured commit"
+TD="$(mktemp -d)"
+setup_repo "$TD" demo
+(
+  cd "$TD"
+  git config user.email test@test.local
+  git config user.name test
+  git config commit.gpgsign false
+  echo "body text here" > BODY
+  "$SCRIPT" --stage=grill --subject="add findings" --body-file=BODY >/dev/null 2>&1
+  subj="$(git log -1 --pretty=%s)"
+  body="$(git log -1 --pretty=%B)"
+  if [[ "$subj" == "docs(demo): add findings" ]]; then pass "subject docs(demo): add findings"; else fail "expected 'docs(demo): add findings', got '$subj'"; fi
+  if echo "$body" | grep -q "Spec-Task: demo"; then pass "Spec-Task trailer present"; else fail "missing Spec-Task trailer"; fi
+  if echo "$body" | grep -q "Spec-Stage: grill"; then pass "Spec-Stage trailer present"; else fail "missing Spec-Stage trailer"; fi
+)
+rm -rf "$TD"
+
+# --- Case 10: --stage=implement-plan with explicit --type and --plan-task
+echo "Case 10: --stage=implement-plan with --type=feat --plan-task=T-03"
+TD="$(mktemp -d)"
+setup_repo "$TD" demo
+(
+  cd "$TD"
+  git config user.email test@test.local
+  git config user.name test
+  git config commit.gpgsign false
+  echo "implementation body" > BODY
+  "$SCRIPT" --stage=implement-plan --type=feat --subject="x" --body-file=BODY --plan-task=T-03 >/dev/null 2>&1
+  subj="$(git log -1 --pretty=%s)"
+  body="$(git log -1 --pretty=%B)"
+  if [[ "$subj" == "feat(demo): x" ]]; then pass "subject feat(demo): x"; else fail "expected 'feat(demo): x', got '$subj'"; fi
+  if echo "$body" | grep -q "Spec-Plan-Task: T-03"; then pass "Spec-Plan-Task trailer present"; else fail "missing Spec-Plan-Task trailer"; fi
+)
+rm -rf "$TD"
+
+# --- Case 11: --stage=implement-plan WITHOUT --type
+echo "Case 11: --stage=implement-plan without --type"
+TD="$(mktemp -d)"
+setup_repo "$TD" demo
+(
+  cd "$TD"
+  git config user.email test@test.local
+  git config user.name test
+  git config commit.gpgsign false
+  echo "body" > BODY
+  set +e
+  out="$("$SCRIPT" --stage=implement-plan --subject="x" --body-file=BODY 2>&1)"
+  rc=$?
+  set -e
+  if [[ $rc -eq 2 || $rc -eq 23 ]]; then pass "exit $rc (2 or 23)"; else fail "expected exit 2 or 23, got $rc"; fi
+  if echo "$out" | grep -q -- "--type"; then pass "stderr mentions --type"; else fail "stderr missing --type: $out"; fi
+  if echo "$out" | grep -q "commit-task.sh"; then pass "stderr mentions commit-task.sh"; else fail "stderr missing commit-task.sh"; fi
+)
+rm -rf "$TD"
+
+# --- Case 12: --stage=grill without --body-file → exit 22
+echo "Case 12: --stage=grill without --body-file"
+TD="$(mktemp -d)"
+setup_repo "$TD" demo
+(
+  cd "$TD"
+  git config user.email test@test.local
+  git config user.name test
+  git config commit.gpgsign false
+  set +e
+  out="$("$SCRIPT" --stage=grill --subject="x" 2>&1)"
+  rc=$?
+  set -e
+  if [[ $rc -eq 22 ]]; then pass "exit 22"; else fail "expected exit 22, got $rc"; fi
+  if echo "$out" | grep -q ".commit-bodies"; then pass "stderr mentions .commit-bodies"; else fail "stderr missing .commit-bodies: $out"; fi
+)
+rm -rf "$TD"
+
+# --- Case 13: --subject ends with period → exit 21 (or 2)
+echo "Case 13: --subject ends with period"
+TD="$(mktemp -d)"
+setup_repo "$TD" demo
+(
+  cd "$TD"
+  git config user.email test@test.local
+  git config user.name test
+  git config commit.gpgsign false
+  echo "body" > BODY
+  set +e
+  out="$("$SCRIPT" --stage=grill --subject="ends with period." --body-file=BODY 2>&1)"
+  rc=$?
+  set -e
+  if [[ $rc -eq 21 || $rc -eq 2 ]]; then pass "exit $rc (21 or 2)"; else fail "expected exit 21 or 2, got $rc"; fi
+  if echo "$out" | grep -qi "ponto final"; then pass "stderr mentions ponto final"; else fail "stderr missing 'ponto final': $out"; fi
+)
+rm -rf "$TD"
+
+# --- Case 14: --type=bogus → exit 20 (or 2)
+echo "Case 14: --type=bogus"
+TD="$(mktemp -d)"
+setup_repo "$TD" demo
+(
+  cd "$TD"
+  git config user.email test@test.local
+  git config user.name test
+  git config commit.gpgsign false
+  echo "body" > BODY
+  set +e
+  out="$("$SCRIPT" --stage=grill --type=bogus --subject="x" --body-file=BODY 2>&1)"
+  rc=$?
+  set -e
+  if [[ $rc -eq 20 || $rc -eq 2 ]]; then pass "exit $rc (20 or 2)"; else fail "expected exit 20 or 2, got $rc"; fi
+  if echo "$out" | grep -q "feat" && echo "$out" | grep -q "fix"; then pass "stderr lists valid types"; else fail "stderr missing valid types: $out"; fi
+)
+rm -rf "$TD"
+
+# --- Case 15: --stage=unknown → exit 23 (or 2)
+echo "Case 15: --stage=unknown"
+TD="$(mktemp -d)"
+setup_repo "$TD" demo
+(
+  cd "$TD"
+  git config user.email test@test.local
+  git config user.name test
+  git config commit.gpgsign false
+  echo "body" > BODY
+  set +e
+  out="$("$SCRIPT" --stage=unknown --subject="x" --body-file=BODY 2>&1)"
+  rc=$?
+  set -e
+  if [[ $rc -eq 23 || $rc -eq 2 ]]; then pass "exit $rc (23 or 2)"; else fail "expected exit 23 or 2, got $rc"; fi
+  if echo "$out" | grep -q "grill" && echo "$out" | grep -q "implement-plan"; then pass "stderr lists valid stages"; else fail "stderr missing valid stages: $out"; fi
+)
+rm -rf "$TD"
+
+# --- Case 16: --no-task -m "raw subject" works even without state.json
+echo "Case 16: --no-task with missing state.json"
+TD="$(mktemp -d)"
+(
+  cd "$TD"
+  git "${GIT_CFG[@]}" init -q
+  git config user.email test@test.local
+  git config user.name test
+  git config commit.gpgsign false
+  echo "hello" > foo.txt
+  git "${GIT_CFG[@]}" add foo.txt
+  # No .hspec/state.json at all
+  set +e
+  "$SCRIPT" --no-task -m "raw subject" >/dev/null 2>&1
+  rc=$?
+  set -e
+  if [[ $rc -eq 0 ]]; then pass "exit 0 with no state.json"; else fail "expected exit 0, got $rc"; fi
+  subj="$(git log -1 --pretty=%s)"
+  if [[ "$subj" == "raw subject" ]]; then pass "literal subject (no hspec prefix)"; else fail "expected 'raw subject', got '$subj'"; fi
+  body="$(git log -1 --pretty=%B)"
+  if echo "$body" | grep -q "Spec-Task"; then fail "unexpected Spec-Task trailer"; else pass "no Spec-Task trailer"; fi
+)
+rm -rf "$TD"
+
+# --- Case 17: structured commit with unstaged extra file → warning, still exit 0
+echo "Case 17: structured commit with leftover unstaged file"
+TD="$(mktemp -d)"
+setup_repo "$TD" demo
+(
+  cd "$TD"
+  git config user.email test@test.local
+  git config user.name test
+  git config commit.gpgsign false
+  # Add an unstaged extra file
+  echo "extra" > leftover.txt
+  echo "body" > BODY
+  set +e
+  out="$("$SCRIPT" --stage=grill --subject="x" --body-file=BODY 2>&1)"
+  rc=$?
+  set -e
+  if [[ $rc -eq 0 ]]; then pass "exit 0 despite leftover"; else fail "expected exit 0, got $rc"; fi
+  if echo "$out" | grep -qE "status --porcelain|pendentes"; then pass "stderr warns about leftover"; else fail "stderr missing warning: $out"; fi
+)
+rm -rf "$TD"
+
 echo
 echo "Total: $((PASS+FAIL)) | PASS: $PASS | FAIL: $FAIL"
 [[ $FAIL -eq 0 ]]
