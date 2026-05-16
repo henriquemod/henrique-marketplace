@@ -1,0 +1,34 @@
+{
+  "verdict": "REVISE",
+  "issues": [
+    {
+      "severity": "major",
+      "location": "global",
+      "problem": "Document repeatedly anchors decisions to short commit SHAs (e.g., `633b04c`, `9df29fe`, `7c6daf8`, `1b28d26`, `34eb476`, `7a4b848`, `2fe8135`, `dcbe95d`, `65f09ef`, `d29104b`, `00baef0`, `9066493`, `70dbf9e`, `1cdd61c`, `6f40076`). This is dev-side commit-chronology telemetry — the PR reviewer does not need commit hashes to evaluate design rationale, and the deny-list in DEBRIEFING-FORMAT.md explicitly forbids commit counts and dev-side chronology.",
+      "evidence": "DEBRIEFING.md 'O `hspec-update-ticket` (P03 — `9df29fe` scaffold, `dcbe95d`/`65f09ef`/`d29104b`/`00baef0`/`9066493` os cinco passos)' and 'commits `633b04c` / `9df29fe` / `7c6daf8`'",
+      "suggested_fix": "Strip commit SHAs from the narrative; anchor decisions to capability/file when needed, not to commits. Decisions stand on their own without git references."
+    },
+    {
+      "severity": "major",
+      "location": "O que pode pegar / Idempotência do update-ticket",
+      "problem": "The phrase 'P03 — ... scaffold ... os cinco passos' leaks hspec phase/wave structure (process volumetry) which the deny-list forbids ('Qualquer telemetria do hspec — estados, transições, ... contagem de decisões').",
+      "evidence": "'O `hspec-update-ticket` (P03 — `9df29fe` scaffold, ... os cinco passos)'",
+      "suggested_fix": "Describe the command in terms of what it does, not the wave/phase/step structure used to build it."
+    },
+    {
+      "severity": "minor",
+      "location": "O agente decidiu sozinho / Decision #11",
+      "problem": "The bullet says 'O verifier registrou a decisão como deviation de implementação' — 'verifier' is hspec internal telemetry. Reviewer doesn't need to know which internal actor logged it.",
+      "evidence": "'O verifier registrou a decisão como deviation de implementação.'",
+      "suggested_fix": "Rephrase as 'a gente registrou isso como deviation' or just drop the meta-attribution."
+    },
+    {
+      "severity": "minor",
+      "location": "global",
+      "problem": "Bullet under '## Ficou em aberto' references 'D10' / 'open-for-planner no FINDINGS' — surfacing internal artifact names (D10, FINDINGS, planner) instead of describing the open risk in plain dev terms.",
+      "evidence": "'Auto-gravação de decisão \"Ticket Jira aberto: AIP-1234\" via `add-decision.sh` no fluxo do `hspec-open-ticket` foi levantada como open-for-planner no FINDINGS' and 'Flag `--verbose` prevista em D10'",
+      "suggested_fix": "Drop the D-numbers and 'open-for-planner'. State the open item in its own terms."
+    }
+  ],
+  "summary": "Coverage and fidelity are strong — all major grill decisions are present, rationale matches decisions.json, and section usage (including D11 in 'O agente decidiu sozinho') is correct. Voice is on-brand pt-BR dev register. The blocker against PASS is repeated leakage of dev-side telemetry: commit-SHA anchors throughout and 'P03/scaffold/cinco passos' phase-wave language violate the DEBRIEFING-FORMAT deny-list. Strip the process trail and this becomes PASS."
+}

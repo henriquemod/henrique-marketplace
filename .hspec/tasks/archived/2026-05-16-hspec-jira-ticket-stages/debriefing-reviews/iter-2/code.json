@@ -1,0 +1,13 @@
+{
+  "verdict": "PASS",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "Auth via env vars puras, sem .env versionado",
+      "problem": "Document says 'die() em pt-BR' but the actual function is named '_emit_auth_missing_and_exit()' — cosmetic naming mismatch, behaviour is correct.",
+      "evidence": "DEBRIEFING: 'Se faltar qualquer um quando um comando Jira roda, die() em pt-BR explica exatamente o que exportar'; jira_common.py line 39: 'def _emit_auth_missing_and_exit()'",
+      "suggested_fix": "Replace 'die() em pt-BR' with 'a função de saída de erro em pt-BR' or reference the actual function name."
+    }
+  ],
+  "summary": "All major factual claims in the DEBRIEFING are supported by the diff: five jira-*.py scripts exist, jira_common.py is stdlib-only with the exact helpers listed, hspec-nuke allowlist matches {initialized,grilling,grilled,planned}, build-jira-issue-body.py uses TASK.md with 4-section template, hspec-open-ticket checks git status --porcelain before git mv, update-ticket is append-only with Cancelar-as-default, and the state machine is orthogonal. One minor cosmetic issue: the document refers to 'die()' but the function is '_emit_auth_missing_and_exit()'."
+}
