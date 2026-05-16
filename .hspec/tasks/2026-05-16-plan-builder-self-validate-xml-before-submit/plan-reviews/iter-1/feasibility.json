@@ -1,0 +1,10 @@
+{
+  "verdict": "REVISE",
+  "summary": "Erro: bloco <task> com XML inválido: not well-formed (invalid token): line 8, column 737",
+  "issues": [
+    {
+      "severity": "major",
+      "message": "extract-plan.sh exited non-zero: bloco <task> com XML inválido: not well-formed (invalid token): line 8, column 737. The plan markdown contains a <task> block whose XML is not well-formed and cannot be parsed into canonical JSON. Planner must regenerate a parseable plan (escape special characters such as &, <, > inside task fields, or properly wrap content in CDATA)."
+    }
+  ]
+}

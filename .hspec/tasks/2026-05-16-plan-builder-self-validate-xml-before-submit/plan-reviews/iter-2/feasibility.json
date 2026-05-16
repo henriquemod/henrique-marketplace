@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "extract-plan.sh exited 0 and produced a well-formed JSON with 3 tasks (T-01, T-02, T-03). Every task has a unique well-formed id, non-empty name and description, non-empty files_to_touch array of strings, a depends_on array referencing only existing ids (T-02 -> T-01, T-03 -> T-02; no cycles), and a non-empty verification_criteria array of strings. All hard executability rules are satisfied.",
+  "issues": []
+}

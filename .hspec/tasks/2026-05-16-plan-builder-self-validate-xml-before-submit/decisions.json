@@ -1,0 +1,78 @@
+{
+  "task_slug": "2026-05-16-plan-builder-self-validate-xml-before-submit",
+  "decisions": [
+    {
+      "id": 1,
+      "question": "Onde mora o loop de auto-validação XML do plan.md?",
+      "decision": "Dentro do próprio agente plan-builder: após Write, ele roda extract-plan.sh --validate-only via Bash e reescreve o arquivo até passar antes de retornar a confirmação.",
+      "rationale": "Agente já tem Bash no tools:; substitui o 'mental walkthrough' da regra 8 por checagem real no mesmo lugar; uma invocação LLM cobre múltiplas tentativas (Write+Bash), enquanto wrapper no orquestrador gastaria re-dispatch por falha; mantém orquestrador declarativo.",
+      "alternatives_considered": [
+        "Wrapper no orquestrador hspec-create-plan re-dispatcha plan-builder em mini-loop separado dos judges"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T19:28:45Z",
+      "links_to": [
+        "task:scope"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "Quantas tentativas internas de auto-correção XML antes do plan-builder desistir, e o que fazer no esgotamento?",
+      "decision": "Cap em 3 tentativas (1 escrita inicial + até 2 retries). No esgotamento, o agente entrega o último plan.md mesmo inválido e retorna a confirmação normal — o plan-feasibility-judge externo serve de rede final.",
+      "rationale": "Espelha o cap de 3 iterações do loop de judges (carga cognitiva uniforme); 2 é apertado para erros encadeados; acima de 3 indica problema estrutural que o judge deve capturar. Entregar o último plano em vez de abortar preserva o contrato com o orquestrador — pior caso é gastar a iteração externa que hoje já é gasta.",
+      "alternatives_considered": [
+        "2 tentativas; sem limite explícito; abortar invocação com erro no esgotamento"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T19:29:12Z",
+      "links_to": [
+        "decision:1"
+      ]
+    },
+    {
+      "id": 3,
+      "question": "Adicionar gate duro de validação XML no orquestrador hspec-create-plan como rede de segurança?",
+      "decision": "Sim, gate barato sem mini-loop: o orquestrador roda extract-plan.sh --validate-only após o agente retornar; em falha, escreve um verdict REVISE sintético em plan-reviews/iter-N/feasibility.json (com stderr do script) e pula o dispatch dos judges, deixando o loop normal seguir para iter-N+1.",
+      "rationale": "Economiza 2 chamadas de judge no caso patológico em que o builder esgotou suas 3 tentativas internas; uma linha de lógica no orquestrador, sem duplicar mini-loop nem violar 'orquestrador declarativo'; aproveita o loop de iteração de 3 que já existe no Step 2 do skill.",
+      "alternatives_considered": [
+        "(A) gate com re-dispatch do builder no orquestrador (duplica mini-loop); (B) sem gate",
+        "confia no builder (gasta 2 judges no patológico)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T19:30:24Z",
+      "links_to": [
+        "decision:1",
+        "decision:2"
+      ]
+    },
+    {
+      "id": 4,
+      "question": "Qual o formato do verdict REVISE sintético emitido pelo gate do orquestrador, e ele conta no cap de 3 iterações?",
+      "decision": "Replicar exatamente o shape canônico de feasibility REVISE: {verdict: 'REVISE', summary: <primeira linha do stderr>, issues: [{severity: 'major', message: <stderr completo>}]}. A iteração conta normalmente no cap de 3.",
+      "rationale": "Shape idêntico ao verdict-de-LLM evita cláusula especial em validate-verdict.sh e o plan-builder já lê esse formato como <previous-findings>; contar no cap impede que builder quebrado rode 6+ iterações sem nunca chegar nos judges.",
+      "alternatives_considered": [
+        "Shape mínimo sem issues; campo source:'gate' para telemetria; iteração não conta no cap"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T19:32:12Z",
+      "links_to": [
+        "decision:3"
+      ]
+    },
+    {
+      "id": 5,
+      "question": "Como atacar a causa raiz do XML inválido emitido pelo plan-builder?",
+      "decision": "Duas mudanças combinadas: (I) atualizar o prompt do plan-builder e o exemplo do PLAN-FORMAT.md para instruir uso de <![CDATA[...]]> em campos de prosa (<description>, <notes>, <verification_criteria> com snippets); (III) o gate sintético do orquestrador (decisão #4) inclui no message do issue uma sugestão explícita de usar CDATA. Sem regras de escape manual (& -> &amp; etc) — CDATA cobre a classe inteira.",
+      "rationale": "CDATA é o mecanismo nativo do XML para 'prosa, não escape nada' e xml.etree.ElementTree lê transparentemente via .text; elimina a classe toda do problema em vez de enumerar tokens. Feedback pedagógico do gate fecha o loop nas raras falhas residuais. Regras de escape manual repetiriam o erro atual (agente esquece caso a caso) e seriam redundantes com CDATA.",
+      "alternatives_considered": [
+        "Adicionar regras explícitas de escape de &/</> como rede secundária; trocar XML por outro formato delimitado"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T19:34:25Z",
+      "links_to": [
+        "decision:1",
+        "decision:4"
+      ]
+    }
+  ]
+}
