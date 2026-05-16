@@ -1,0 +1,137 @@
+{
+  "task_slug": "2026-05-16-add-worktree-support-to-hspec",
+  "decisions": [
+    {
+      "id": 1,
+      "question": "Qual a granularidade da worktree no hspec?",
+      "decision": "Uma worktree por task-executora dentro da wave (paridade com GSD execute_waves), via Agent(isolation=\"worktree\"). Pós-wave: orchestrator faz merge-back na branch principal da task hspec.",
+      "rationale": "Resolve literalmente a colisão de edição paralela e contaminação do verifier descritas no intent. Hspec compute-waves.sh já agrupa tasks paralelizáveis — mesma estrutura que o GSD usa em execute_waves.",
+      "alternatives_considered": [
+        "Per-hspec-task (uma worktree compartilhada por toda a task): mais simples mas não resolve intra-wave; Sem worktree (status quo): não resolve o problema reportado."
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T23:06:33Z",
+      "links_to": [
+        "task:scope"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "Worktree é default automático ou o usuário escolhe por task?",
+      "decision": "Hspec-implement-plan apresenta AskUserQuestion no início do Step 2, calibrada pela complexidade da task. Task simples (poucas tasks/uma única wave): pergunta 'direto na branch atual OU worktree'. Task complexa (waves paralelas relevantes): pergunta 'paralelo com worktree por task-executora OU sequencial sem worktree'. Filosofia GSD: dar escolha ao usuário, não forçar overhead de worktree quando não vale a pena.",
+      "rationale": "Hspec é escopado a tasks individuais (vs GSD que opera em milestones). Worktree-default-sempre adiciona overhead de criação/merge que não se justifica em tasks pequenas. O usuário tem o contexto para decidir.",
+      "alternatives_considered": [
+        "Worktree sempre default (intent literal do raw input): cria fricção em tasks triviais; Worktree opt-in via flag: dificulta descoberta; Auto-decisão por threshold sem perguntar: opaco."
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T23:06:41Z",
+      "links_to": [
+        "decision:1"
+      ]
+    },
+    {
+      "id": 3,
+      "question": "Qual sinal usado para distinguir task 'simples' (com worktree opcional) de 'complexa' (com paralelismo)?",
+      "decision": "max_wave_width >= 2 — existência de pelo menos uma wave com 2+ tasks paralelizáveis. Computado a partir do output de compute-waves.sh.",
+      "rationale": "Worktree-per-executor só compra valor concreto quando há paralelismo real. Tarefa 100% sequencial não ganha nada com merge-back overhead, mesmo que tenha N tasks.",
+      "alternatives_considered": [
+        "tasks.length > N: penaliza task sequencial longa que não precisa de worktree; waves.length > N: redundante com max_wave_width."
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T23:10:23Z",
+      "links_to": [
+        "decision:2"
+      ]
+    },
+    {
+      "id": 4,
+      "question": "Hspec gerencia worktrees manualmente (git worktree add em ~/.hspec/) ou delega à harness do Claude Code via Agent(isolation=\"worktree\")?",
+      "decision": "Delegar à harness via Agent(isolation=\"worktree\"). Hspec consome o path/branch retornados pela harness, branch fica no namespace worktree-agent-<id>, cleanup é automático quando o executor não modifica nada. Hspec NÃO cria worktrees manualmente.",
+      "rationale": "Paridade total com o modelo GSD. Reaproveita as ferragens de path-safety já maduras (cwd-drift, HEAD assertion, absolute-path guard documentadas em worktree-path-safety.md) sem re-implementação. Custo: abdica do layout ~/.hspec/worktrees/<owner>/<repo>/<id>/ desenhado no raw intent — aceito pelo usuário.",
+      "alternatives_considered": [
+        "Rota manual (git worktree add em ~/.hspec/worktrees/...): daria layout centralizado e registry trivial",
+        "mas exige re-implementar todas as proteções de path-safety do GSD."
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T23:19:04Z",
+      "links_to": [
+        "decision:1",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 5,
+      "question": "Como o hspec rastreia worktrees em voo para sobreviver crash/outage e suportar re-entrada de hspec-implement-plan?",
+      "decision": "Estender .hspec/tasks/<slug>/state.json com campo 'implementation' contendo current_wave, total_waves e array worktrees[] com {task_id, branch, path, stage, verifier_severity, timestamps}. Stage é enum: dispatched | executor-finished-verifier-pending | verifier-passed | verifier-flagged-{minor,major} | committed | merged | failed. Escrita atômica via tmpfile+rename. Re-entrada: skill lê state.json.implementation, cross-checa com 'git worktree list --porcelain', apresenta AskUserQuestion descrevendo estado real. Sem prune automático de órfãs — skill mostra o comando 'git worktree remove <path>' exato para o usuário rodar quando quiser.",
+      "rationale": "Granularidade fina (por worktree) é necessária porque a re-entrada precisa saber em que etapa do pipeline cada task parou (executor terminou? verifier rodou? commit foi feito? merge foi feito?). Atômico evita state corrompido em SIGKILL. Sem auto-prune respeita decisões do usuário sobre worktrees que ele pode querer inspecionar manualmente.",
+      "alternatives_considered": [
+        "Arquivo separado implementation-state.json: divide fonte da verdade desnecessariamente; Rastrear só waves completas: perde granularidade essencial pra re-entrada mid-wave; Prune automático: arrisca apagar worktree que o usuário queria inspecionar."
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T23:21:52Z",
+      "links_to": [
+        "decision:4"
+      ]
+    },
+    {
+      "id": 6,
+      "question": "Quem commita (executor ou orchestrator) e qual estilo de merge-back das worktrees para a branch hspec principal?",
+      "decision": "α1 + β2: (α1) Executor commita dentro da sua própria worktree via commit-task.sh — a invariante atual 'executors do not commit' é revisada para 'executors commit only inside their isolated worktree; merge-back is the orchestrator's responsibility'. (β2) Orchestrator faz git cherry-pick dos commits da branch worktree-agent-<id> para a branch hspec principal. História permanece linear (paridade com a estética atual do hspec); mensagens de commit '[hspec/<slug>] T-XX — ...' preservadas verbatim.",
+      "rationale": "α1 reaproveita commit-task.sh inalterado (script já se resolve via find_hspec_root walking up — funciona dentro de qualquer worktree do mesmo repo). β2 diverge intencionalmente do GSD (que usa merge --no-ff): hspec tem dois requisitos que GSD não tem — (1) o PR final precisa ser um diff coeso e revisable; (2) história linear '[hspec/<slug>]' é uma marca visual do framework. Merge commits quebrariam ambos.",
+      "alternatives_considered": [
+        "α2 (orchestrator pega diff cross-worktree): complexidade desnecessária",
+        "perde garantias do git; β1 (merge --no-ff paridade GSD): polui história e PR com merge commits intercalados."
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T23:24:17Z",
+      "links_to": [
+        "decision:4",
+        "decision:5"
+      ]
+    },
+    {
+      "id": 7,
+      "question": "Quais redes de segurança pré-dispatch o hspec-implement-plan deve adotar para garantir cherry-pick sem conflito?",
+      "decision": "(6a) Intra-wave overlap: antes de spawnar a wave, ler files_to_touch de cada <task>. Se quaisquer duas tasks declararem o mesmo arquivo, rebaixar a wave INTEIRA para sequencial sem worktree. Mensagem informativa ao usuário (não bloqueia). Outras waves não são impactadas. (6b) Submódulos: computar SUBMODULE_PATHS uma vez parsing .gitmodules. Por task, se algum files_to_touch intersecta um submódulo, esse executor específico roda sequencial sem worktree na main tree. Outras tasks da mesma wave seguem com worktree. Paridade total com a lógica do GSD em per-plan-worktree-gate.md.",
+      "rationale": "Cherry-pick é o coração do merge-back (decision #6 β2) — ele só fica sem conflito se intra-wave overlap for prevenido. Rebaixar a wave (vs abortar) reduz fricção: o plan provavelmente foi escrito sem prever colisão e o fallback funcional permite progresso. Submódulos: protocolo de commit não funciona dentro de worktree para submódulos, conforme documentado pelo GSD.",
+      "alternatives_considered": [
+        "(6a) Abortar com erro de planejamento: mais rígido mas força usuário a refazer plan por casos que o fallback resolve trivialmente. (6a) Rebaixar só o par conflitante (wave mista paralela+sequencial): complexidade não justificada na escala hspec."
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T23:25:58Z",
+      "links_to": [
+        "decision:6"
+      ]
+    },
+    {
+      "id": 8,
+      "question": "Quando o orchestrator faz cleanup das worktrees (git worktree remove + branch -D)?",
+      "decision": "Auto-cleanup silencioso em dois caminhos: (a) sucesso — executor commitou, verifier passou, cherry-pick OK; (b) verifier major + usuário escolheu 'Reverter' ou 'Refazer'. Cleanup MANUAL com comando exato copiável em dois caminhos: (c) falha no spawn/executor — atualiza stage='failed' e na re-entrada mostra 'git worktree remove <path> --force && git branch -D worktree-agent-<id>'; (d) cherry-pick falhou — aborta a wave, preserva worktree, surfa diff inspection command + remoção manual. Comando manual sempre na forma única literal copiável: 'git worktree remove <path> --force && git branch -D <branch>'.",
+      "rationale": "Caminho feliz não tem valor inspecionável, automatizar reduz fricção. Falhas ou cherry-pick problems podem ter contexto que o usuário quer inspecionar — preservar a worktree é estado diagnóstico valioso. Comando único copiável atende explicitamente o pedido do usuário ('forneça o comando exato').",
+      "alternatives_considered": [
+        "Auto-remover em (c) após N horas de stale: arrisca apagar contexto diagnóstico; Pedir confirmação em (a)/(b): fricção desnecessária para caminhos esperados; Comando manual em (a)/(b) também: rebenta UX em waves grandes (N worktrees = N comandos)."
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T23:28:48Z",
+      "links_to": [
+        "decision:5",
+        "decision:6"
+      ]
+    },
+    {
+      "id": 9,
+      "question": "Pacote de portabilidade/escopo: runtime, toggle global e quais skills mudam.",
+      "decision": "(8a) Fail-closed em runtime não-Claude-Code: se Agent(isolation=\"worktree\") não estiver disponível, hspec-implement-plan aborta com mensagem clara orientando setar use_worktrees=false em .hspec/config.json. Protege apenas o caminho de execução; fluxos auxiliares (grill, plan, audit) podem usar qualquer agent/SDK no futuro. (8b) Toggle use_worktrees: true|false em .hspec/config.json, default true. Quando false, hspec-implement-plan pula a AskUserQuestion de modo (Q1) e roda sequencial-na-main como hoje. (8c) Escopo da implementação: alterações em plugins/engineering/skills/hspec-implement-plan/SKILL.md + novo plugins/engineering/scripts/worktree-helpers.sh (criação/spawn-via-Agent, cherry-pick merge-back, cleanup). hspec-new-task, hspec-grill, hspec-create-plan, hspec-audit, hspec-ship NÃO mudam. commit-task.sh NÃO muda (já funciona dentro de qualquer worktree via find_hspec_root).",
+      "rationale": "Agent(isolation=\"worktree\") é uma feature do Task tool da CC consumida via subscription, sem qualquer shell-out para claude -p — billing é o mesmo padrão que hspec já usa hoje em Step 2. Codex/outros agents podem ser plugados em fluxos auxiliares no futuro (busca, research) sem afetar o caminho de execução, que fica CC-only por requisito do usuário.",
+      "alternatives_considered": [
+        "Sem fail-closed (silenciosamente cai em main): contraria a doutrina hspec de aborto explícito; Sem toggle: remove escape hatch para repos que não podem usar worktree; Escopo amplo (mudar várias skills): viola princípio de minimal-blast-radius."
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T23:34:09Z",
+      "links_to": [
+        "decision:1",
+        "decision:4"
+      ]
+    }
+  ]
+}

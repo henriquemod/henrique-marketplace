@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "issues": [],
+  "summary": "Plan honors all 9 locked grill decisions, addresses every open-for-planner item, respects out-of-scope boundaries (no ~/.hspec layout, no edits to other skills/commit-task.sh), and covers the renegotiated Goal. T-05 explicitly defends the locked scope from decision #9 8c."
+}
