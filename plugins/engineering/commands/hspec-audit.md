@@ -8,10 +8,7 @@ User invoked with: `$ARGUMENTS` — usually empty.
 
 ## Step 1 — Validate state
 
-1. Read `.hspec/state.json` → require non-null `active_task`. Otherwise abort.
-2. Read `.hspec/tasks/<active>/state.json`. Status must be `implemented` OR `auditing` (re-entry).
-   - `audited` → abort: "Audit já concluído. Task pode ser arquivada com `/engineering:hspec-archive`."
-   - Any earlier status → abort with the appropriate next command.
+Run `plugins/engineering/scripts/hspec-state.sh assert --expect implemented,auditing`. If the script exits non-zero, propagate its stderr as-is to the user and abort. The script handles the active-task check and produces canonical pt-BR error messages; no prose validation is duplicated here.
 
 ## Step 2 — Invoke the skill
 
