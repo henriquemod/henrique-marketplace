@@ -20,7 +20,7 @@ At conclusion, asks via AskUserQuestion whether to archive the task immediately.
 2. Read `.hspec/tasks/<slug>/state.json`. Status must be `implemented` OR `auditing` (re-entry).
    - Anything else → abort with next valid command.
    - Re-entry → AskUserQuestion: "Continuar (regenera os dois docs) / Cancelar".
-3. Set status to `auditing`.
+3. Invoke `plugins/engineering/scripts/hspec-state.sh transition --to auditing` to set status. stderr é propagado as-is.
 
 ## Inputs to load
 
@@ -53,9 +53,13 @@ For attempt N in 1..3:
      - narrative-judge inputs: <document>, <decisions-json>, <findings-md>,
        <task-md>, <audit-md>, <verdict-schema>
   3. Save verdicts to debriefing-reviews/iter-N/{code.json, narrative.json}
-  4. If both PASS → exit ✓
-  5. If any BLOCK → halt, surface to user (regeneration won't fix structural fabrication)
-  6. Else regenerate with both verdicts' findings as input for next attempt
+  4. Before trusting any judge verdict JSON, run
+     `plugins/engineering/scripts/validate-verdict.sh <path-to-verdict.json>`
+     on each file. If validate-verdict exits non-zero, the audit fails — stderr
+     is propagated as-is (no swallowing, no retry on schema failure).
+  5. If both PASS (and both passed validate-verdict) → exit ✓
+  6. If any BLOCK → halt, surface to user (regeneration won't fix structural fabrication)
+  7. Else regenerate with both verdicts' findings as input for next attempt
 ```
 
 After 3 attempts without PASS → AskUserQuestion: "3 tentativas sem aprovação. Aceitar versão atual / Tentar mais um round / Pular DEBRIEFING.md (mantém AUDIT.md apenas)".
@@ -64,7 +68,7 @@ After 3 attempts without PASS → AskUserQuestion: "3 tentativas sem aprovação
 
 After both docs are written successfully:
 
-1. Update `.hspec/tasks/<slug>/state.json` → `{"status": "audited", "updated_at": "..."}`.
+1. Invoke `plugins/engineering/scripts/hspec-state.sh transition --to audited` to mark the task complete. stderr é propagado as-is.
 2. AskUserQuestion:
 
    > Audit completo. AUDIT.md e DEBRIEFING.md prontos na pasta da task. O que fazer?
