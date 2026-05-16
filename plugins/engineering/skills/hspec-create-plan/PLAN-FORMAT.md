@@ -2,92 +2,179 @@
 
 Canonical structure for `.hspec/tasks/<slug>/plan.md` (single-plan mode) or `.hspec/tasks/<slug>/phases/NN-<slug>/plan.md` (multi-phase mode). Produced by the `plan-builder` agent and audited by `plan-feasibility-judge` + `plan-alignment-judge`.
 
-## Structure
+> **Source of truth:** `plugins/engineering/scripts/extract-plan.sh`. Any plan.md that doesn't parse cleanly via that script is invalid by definition. Every rule below is enforced (or enforceable) against the JSON that script emits.
 
-```markdown
-# PLAN: <task or phase name>
+## File anatomy
 
-**Mode:** single-plan | multi-phase phase NN
-**Generated:** YYYY-MM-DD
-**Iteration:** N (of max 3)
+A plan.md is exactly two things, in this order:
 
-## Summary
+1. A **YAML frontmatter block** delimited by `---` on its own line at the top and another `---` line that closes it.
+2. A **body** containing one or more `<task id="T-NN">…</task>` XML blocks (typically under a `## Tasks` heading, though only the blocks themselves are parsed).
 
-<2-3 sentences: what this plan accomplishes and how it traces back to TASK.md goal.>
+Anything else (prose, headings, summaries) is allowed but ignored by the parser.
 
-## Pre-conditions
+## Frontmatter spec
 
-<Bullets. State of the codebase and prior phases this plan assumes.>
-
-## Tasks
-
-### T-01 — <short imperative name>
-
-- **Description:** <one paragraph: what to build and why>
-- **Files to touch:** `path/to/file1.ts`, `path/to/file2.ts`
-- **Depends on:** [] | [T-XX, T-YY]
-- **Verification criteria:** <one or more bullets describing how the verifier confirms this task is done correctly>
-- **Notes:** <optional — call out gotchas, link to decisions.json ids, etc>
-
-### T-02 — <next task>
-
-...
+```yaml
+---
+plan_id: <stable string, e.g. "2026-05-16-revisar-engineering-plugin/phase-02">
+task_slug: <slug used in .hspec/tasks/>
+mode: single-plan          # or: multi-phase
+phase: 02-scripts-utils    # REQUIRED when mode == multi-phase; OMIT when single-plan
+generated: 2026-05-16      # ISO date (YYYY-MM-DD)
+iteration: 1               # integer, 1..3 (revision loop cap)
+---
 ```
 
-## Hard rules (enforced by plan-feasibility-judge)
+Field reference:
 
-1. **Every task must have all six fields**: `id` (T-NN), `name`, `description`, `files_to_touch`, `depends_on`, `verification_criteria`. Missing any → REVISE.
+| Field        | Type    | Required                       | Notes                                                |
+|--------------|---------|--------------------------------|------------------------------------------------------|
+| `plan_id`    | string  | yes                            | Stable across iterations of the same plan.           |
+| `task_slug`  | string  | yes                            | Matches the directory name under `.hspec/tasks/`.    |
+| `mode`       | enum    | yes                            | `single-plan` or `multi-phase`.                      |
+| `phase`      | string  | only when `mode: multi-phase`  | Phase directory name (e.g. `02-scripts-utils`).      |
+| `generated`  | string  | yes                            | ISO date the plan was last generated.                |
+| `iteration`  | integer | yes                            | 1-based; capped at 3 by the revision loop.           |
 
-2. **`depends_on` is mandatory** (may be empty array). Without it, the wave-based executor cannot derive execution order. Missing `depends_on` → REVISE.
+## `## Tasks` section
 
-3. **`depends_on` references must exist** within the same plan. Forward references and references to nonexistent tasks → REVISE.
+The body should contain a `## Tasks` heading followed by one `<task>` block per unit of work. Each block looks like:
 
-4. **`files_to_touch` must be real paths** when referencing existing files, or new paths consistent with project conventions. Files claimed but not in the repo or in a sensible new-file location → REVISE.
+```xml
+<task id="T-NN">
+  <name>Short imperative name</name>
+  <description>One paragraph: what to build and why it traces to TASK.md / FINDINGS.md.</description>
+  <files_to_touch>
+- path/to/file_a.ts
+- path/to/file_b.ts
+  </files_to_touch>
+  <depends_on>T-01, T-02</depends_on>
+  <verification_criteria>
+- Concrete, mechanically checkable assertion #1
+- Concrete, mechanically checkable assertion #2
+  </verification_criteria>
+  <notes>Optional. Gotchas, decisions.json refs, ADR pointers, etc.</notes>
+</task>
+```
 
-5. **Task ids are sequential** (T-01, T-02, …). No gaps, no reuse across iterations.
+Required children: `<name>`, `<description>`, `<files_to_touch>`, `<depends_on>`, `<verification_criteria>`.
+Optional child: `<notes>`.
 
-6. **No circular dependencies** in the `depends_on` graph. Cycles → REVISE.
+`<files_to_touch>` and `<verification_criteria>` carry a markdown bullet list as text content (one `- item` per line). `<depends_on>` is a CSV of task ids (`T-01, T-02`) or empty (`<depends_on></depends_on>`) — never omitted.
 
-7. **Verification criteria are testable** — written so the `plan-vs-code-verifier` can mechanically check ("file X exports function Y", "command Z runs without error", "JSON schema includes field W"). Vague criteria ("works correctly") → REVISE.
+## Hard rules (audited by `plan-feasibility-judge`)
 
-## Alignment rules (enforced by plan-alignment-judge)
+These are **syntactic gates**. Violation → verdict `REVISE` (or `BLOCK` if it makes the file unparseable).
 
-1. **No contradictions with `decisions.json`** for the same task. Plan asserting an approach that contradicts a locked grill decision → BLOCK.
+1. **Frontmatter present and well-formed.** Two `---` delimiters; valid YAML mapping in between.
+2. **All required frontmatter fields present** with the right shapes (see table above).
+3. **`phase` field present iff `mode == multi-phase`.**
+4. **Every task id matches `^T-\d{2,}$`** (e.g. `T-01`, `T-12`).
+5. **Ids are unique and sequential** within the file (no gaps, no reuse).
+6. **All required `<task>` children present and non-empty** — except `<depends_on>`, which may be empty.
+7. **`<files_to_touch>` and `<verification_criteria>` are non-empty bullet lists.** Prose-only content fails (the parser extracts zero bullets → empty array → REVISE).
+8. **Every `depends_on` reference resolves** to another task id defined in the same plan.
+9. **No cyclical `depends_on`** in the dependency graph.
+10. **Plan parses successfully via `extract-plan.sh`** with exit code 0. If it doesn't parse, no further audit is possible.
 
-2. **No contradictions with ADRs** (`docs/adr/*.md`). Plan violating an architectural decision → BLOCK.
+## Alignment rules (audited by `plan-alignment-judge`)
 
-3. **Goal coverage** — every Goal item from TASK.md must be addressable by at least one task in the plan, or explicitly listed in `Pre-conditions` as already-done. Missing goal coverage → REVISE.
+These are **semantic gates**. Violation → verdict `REVISE` or `BLOCK` depending on severity.
 
-4. **Open-for-planner items from FINDINGS.md** must be either resolved by the plan (with rationale visible in task descriptions) or explicitly deferred in `Summary`. Silent omission → REVISE.
+1. **Goal coverage.** Every Goal item from TASK.md is addressed by at least one task, or explicitly listed as already-satisfied in the plan prose (e.g. a `## Pre-conditions` section).
+2. **Respect decisions.** No task contradicts an entry in `decisions.json`. Contradiction → `BLOCK`.
+3. **Respect ADRs.** No task violates an architectural decision in `docs/adr/*.md` (or wherever the project keeps them). Violation → `BLOCK`.
+4. **Scope discipline.** Tasks do not widen the scope beyond what was grilled in FINDINGS.md. New scope must be deferred or escalated, not silently absorbed.
+5. **Entry points honored.** Suggested entry points from FINDINGS.md appear in the relevant task's `<files_to_touch>` unless the plan documents a reason to diverge.
 
-5. **Suggested entry points from FINDINGS.md** should appear in `files_to_touch` for the relevant task, unless the plan has a documented reason to use different code paths.
+## Verdicts
+
+The revision loop and the judges speak a three-value vocabulary, consistent with `plugins/engineering/scripts/validate-verdict.sh`:
+
+- `PASS` — plan is accepted as-is; proceed to execute.
+- `REVISE` — fixable defects; `plan-builder` re-runs with feedback (up to 3 iterations).
+- `BLOCK` — irrecoverable conflict (typically alignment with decisions/ADRs); human must intervene before re-planning.
 
 ## Multi-phase variant
 
-When `hspec-create-plan` runs in multi-phase mode, an additional `ROADMAP.md` is written at task root:
+When the task is large enough that `plan-decomposer` chose multi-phase mode, the on-disk layout becomes:
 
-```markdown
-# ROADMAP: <task slug>
-
-**Mode:** multi-phase | **Phases:** N
-
-## Phase 01 — <name>
-
-- **Goal:** <one sentence>
-- **Depends on:** [] | [01, 02]
-- **Status:** pending | planned | implementing | done
-- **Plan file:** phases/01-<slug>/plan.md
-
-## Phase 02 — <name>
-
-...
+```
+.hspec/tasks/<slug>/
+  ROADMAP.md            # phase index, statuses, ordering
+  phases/
+    01-<slug>/plan.md   # frontmatter has mode: multi-phase, phase: 01-<slug>
+    02-<slug>/plan.md
+    ...
 ```
 
-Each phase's `plan.md` follows the structure above. Task ids restart at T-01 within each phase but are globally unique when prefixed (e.g., `phase-01:T-01`).
+Each phase has its own `plan.md` following the frontmatter + `<task>` schema above. `ROADMAP.md` tracks phase status (`pending` | `planned` | `implementing` | `done`) and the inter-phase dependency order. Task ids restart at `T-01` inside each phase; globally they are addressed as `<phase>:T-NN` (e.g. `02-scripts-utils:T-06`).
 
 ## Anti-patterns
 
-- ❌ Tasks that bundle "implement and test" into one — split or make verification criteria explicit.
-- ❌ Empty `depends_on` on every task when there are real dependencies — defeats parallelization.
-- ❌ Tasks that describe *behavior* without specifying *files* — verifier cannot anchor what to check.
-- ❌ Summary that paraphrases TASK.md instead of stating the plan's specific approach.
+- **Anti-pattern: prose-only `files_to_touch`.** Writing `Touch the executor file` inside `<files_to_touch>` yields zero parsed bullets → REVISE. Always use `- path/to/file` lines.
+- **Anti-pattern: vague verification criteria.** Bullets like `- works correctly` or `- looks good` are not mechanically checkable by `plan-vs-code-verifier`. Prefer `- grep -q 'foo' bar.md` or `- file X exports symbol Y`.
+- **Anti-pattern: cyclical `depends_on`.** `T-01 → T-02 → T-01` deadlocks the wave executor; rejected at parse-time logic.
+- **Anti-pattern: empty `depends_on` on every task** when real dependencies exist — defeats wave-based parallelization.
+- **Anti-pattern: bundling "implement and test" in one task** — split, or make verification criteria explicit per concern.
+- **Anti-pattern: summary that paraphrases TASK.md** instead of stating *this plan's* approach.
+- **Anti-pattern: `<task>` children with embedded XML/markup** that breaks `xml.etree.ElementTree`. Keep child content as plain text + bullet lines.
+
+## Complete copyable example
+
+The block below is a full valid plan with two tasks where `T-02` depends on `T-01`. It parses via `extract-plan.sh` and is the canonical reference any tooling can extract for self-test.
+
+```markdown
+---
+plan_id: example-plan/phase-01
+task_slug: example-plan
+mode: multi-phase
+phase: 01-example
+generated: 2026-05-16
+iteration: 1
+---
+
+# PLAN: Example phase
+
+## Summary
+
+Illustrative two-task plan showing the canonical frontmatter and task-block schema.
+
+## Tasks
+
+<task id="T-01">
+  <name>Create greeter module</name>
+  <description>Add a small module that exports a greet(name) function returning "Hello, name!". This is the foundation that T-02 will consume.</description>
+  <files_to_touch>
+- src/greeter.ts
+  </files_to_touch>
+  <depends_on></depends_on>
+  <verification_criteria>
+- File src/greeter.ts exists and exports a function named greet
+- Running the module's unit test prints "Hello, world!" for input "world"
+  </verification_criteria>
+  <notes>Keep the API surface minimal; no I/O.</notes>
+</task>
+
+<task id="T-02">
+  <name>Wire greeter into CLI entry point</name>
+  <description>Import greet from src/greeter.ts in the CLI bootstrap and call it with argv[2], printing the result to stdout. Depends on T-01 because the symbol must exist.</description>
+  <files_to_touch>
+- src/cli.ts
+  </files_to_touch>
+  <depends_on>T-01</depends_on>
+  <verification_criteria>
+- Running `node src/cli.ts hspec` prints "Hello, hspec!" to stdout
+- grep -q "from './greeter'" src/cli.ts
+  </verification_criteria>
+</task>
+```
+
+This single fenced ```` ```markdown ```` block is the one extracted by tooling via:
+
+```
+awk '/^```markdown$/,/^```$/' PLAN-FORMAT.md | sed '1d;$d'
+```
+
+There is exactly one ```` ```markdown ```` block in this file. Other inline examples above use untagged or non-`markdown` fences on purpose.
