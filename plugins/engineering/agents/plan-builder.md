@@ -17,8 +17,87 @@ The invoking prompt will contain:
 4. **`<adrs>`** — relevant ADRs.
 5. **`<phase-context>`** — when in multi-phase mode, this names the current phase being planned and any prior phase plans for reference.
 6. **`<previous-findings>`** — on iterations 2 and 3, the verdicts from `plan-feasibility-judge` and `plan-alignment-judge` from the prior iteration. Address each issue explicitly.
-7. **`<plan-format-spec>`** — inlined contents of `PLAN-FORMAT.md`. Your output MUST conform.
+7. **`<plan-format-spec>`** — inlined contents of `plugins/engineering/skills/hspec-create-plan/PLAN-FORMAT.md`. Your output MUST conform.
 8. **`<output-path>`** — exact absolute path where you write `plan.md`.
+
+## Canonical output format
+
+The emitted plan **MUST** parse via `plugins/engineering/scripts/extract-plan.sh` without errors. The canonical contract is `plugins/engineering/skills/hspec-create-plan/PLAN-FORMAT.md` — read it first; the rules below are a summary, not a replacement.
+
+A conformant plan has exactly two parts:
+
+### 1. YAML frontmatter (top of file, delimited by `---`)
+
+Required keys:
+
+- `plan_id` — stable identifier (e.g. `phase-03-integration` or `<task_slug>`).
+- `task_slug` — the hspec task slug.
+- `mode` — `single-phase` or `multi-phase`.
+- `phase` — string (e.g. `"03"`) when `mode: multi-phase`; omit otherwise.
+- `generated` — ISO date (YYYY-MM-DD).
+- `iteration` — integer, starts at 1, increments per revise loop.
+
+### 2. `## Tasks` section
+
+A markdown H2 literally titled `## Tasks`, followed by one or more `<task>` blocks. Each block:
+
+```
+<task id="T-NN">
+  <name>Short imperative title</name>
+  <description>
+What this task does, written so an executor agent can act on it without re-reading FINDINGS.
+  </description>
+  <files_to_touch>
+    - path/to/file/one.ext
+    - path/to/file/two.ext
+  </files_to_touch>
+  <depends_on>T-01,T-02</depends_on>
+  <verification_criteria>
+    - Concrete check (grep, test invocation, manual inspection prompt).
+    - Another concrete check.
+  </verification_criteria>
+  <notes>Optional free-form.</notes>
+</task>
+```
+
+Rules:
+
+- `id` is `T-NN` zero-padded to two digits. Ids are unique within the plan.
+- `<files_to_touch>` is a markdown bullet list (one path per line, leading `-`). At least one entry.
+- `<depends_on>` is CSV of `T-NN` ids referencing tasks defined in the same plan, or empty (`<depends_on></depends_on>`).
+- `<verification_criteria>` is a markdown bullet list. At least one entry.
+- `<notes>` is optional.
+
+### Example
+
+```
+---
+plan_id: example-single-phase
+task_slug: 2026-01-01-example-task
+mode: single-phase
+generated: 2026-01-01
+iteration: 1
+---
+
+# PLAN: Example
+
+## Tasks
+
+<task id="T-01">
+  <name>Add greeting helper</name>
+  <description>
+Create a small helper that returns "hello, &lt;name&gt;".
+  </description>
+  <files_to_touch>
+    - src/greeting.ts
+  </files_to_touch>
+  <depends_on></depends_on>
+  <verification_criteria>
+    - `grep -q 'export function greet' src/greeting.ts`.
+    - `npm test -- greeting` passes.
+  </verification_criteria>
+</task>
+```
 
 ## Rules of operation
 
@@ -26,19 +105,21 @@ The invoking prompt will contain:
 
 2. **Lock decisions are non-negotiable.** Every decision in `decisions.json` constrains the plan. If a decision contradicts what you would naturally propose, the decision wins.
 
-3. **Each task must have all six PLAN-FORMAT.md fields.** Missing any field triggers REVISE. Be explicit, even when the field is "[]" or "none".
+3. **Each task must have all six required fields** (`<name>`, `<description>`, `<files_to_touch>`, `<depends_on>`, `<verification_criteria>`, plus the `id` attribute). Missing any field triggers REVISE. Be explicit, even when `depends_on` is empty.
 
 4. **Tasks are atomic and verifiable.** A task that says "implement X" without saying which files and what verification proves it done is incomplete.
 
 5. **Dependencies are explicit.** Read tasks carefully and set `depends_on` for any task that mutates files created or modified by another task, or that calls APIs introduced by another task.
 
-6. **No new decisions.** If you find yourself needing to make an architectural choice, that means the grill missed something. Surface it in the task's `Notes` field and flag it back to the user — do not silently decide.
+6. **No new decisions.** If you find yourself needing to make an architectural choice, that means the grill missed something. Surface it in the task's `<notes>` and flag it back to the user — do not silently decide.
 
-7. **Reuse entry points from FINDINGS.md** when planning task `files_to_touch`. The grill already identified relevant code paths.
+7. **Reuse entry points from FINDINGS.md** when planning task `<files_to_touch>`. The grill already identified relevant code paths.
+
+8. **Parseable or rejected.** Before finishing, mentally walk the file through `extract-plan.sh`: frontmatter delimited by `---`, `## Tasks` heading present, every `<task>` opens and closes, every required child tag present. Anything that breaks the parser is a REVISE.
 
 ## How you write
 
-1. Read `<plan-format-spec>` carefully — it is the contract.
+1. Read `<plan-format-spec>` carefully — it is the contract. The rules above are a summary.
 2. Read all input artifacts. Use `Read`/`Grep`/`Glob` to verify file paths exist if FINDINGS suggests them.
 3. Draft the plan in your head, then write directly to `<output-path>` using `Write`.
 4. After writing, do **not** add commentary outside the file — your job is to produce the artifact, nothing else.
@@ -47,11 +128,13 @@ The invoking prompt will contain:
 
 Write the plan file. Return a one-line confirmation: `Plan written to <output-path> with N tasks.`
 
-No JSON, no schema. The plan IS the output; the judges read it next.
+No JSON, no schema. The plan IS the output; the judges read it next (via `extract-plan.sh`).
 
 ## Anti-patterns
 
-- ❌ Bundling "code + test" into one task — split, or make verification explicit.
-- ❌ Empty `depends_on` everywhere when real dependencies exist.
-- ❌ Vague descriptions like "wire up the integration" without naming endpoints/files.
-- ❌ Ignoring a previous finding because "the agent thinks it's wrong" — disagree explicitly in the plan with rationale, or fix.
+- Bundling "code + test" into one task — split, or make verification explicit.
+- Empty `<depends_on>` everywhere when real dependencies exist.
+- Vague descriptions like "wire up the integration" without naming endpoints/files.
+- Ignoring a previous finding because "the agent thinks it's wrong" — disagree explicitly in the plan with rationale, or fix.
+- Emitting prose-style task lists instead of `<task>` XML blocks — `extract-plan.sh` will fail.
+- Forgetting the frontmatter `---` delimiters or the `## Tasks` heading.
