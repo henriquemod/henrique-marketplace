@@ -27,3 +27,23 @@ Hook pós-ship determinístico. Traduz arquivos→capacidades do `DEBRIEFING.md`
 - Se `jira.updates` não contém nenhuma entrada `kind=comment`, pula o prompt e segue direto.
 
 **Política append-only — nunca editamos comentário existente** (D6). Cada execução que prossegue gera uma nova entrada em `jira.updates[]` e um novo comentário no Jira; comentários anteriores permanecem intactos no ticket e no audit log.
+
+## Step 2 — Construir draft do comentário (4 seções pt-BR)
+
+Template fixo, EXATAMENTE 4 seções na ordem: **Resumo**, **O que mudou**, **Como testar**, **Links**.
+
+Regras de síntese:
+
+- **Resumo** e **O que mudou**: sintetizados em runtime a partir de `.hspec/tasks/SLUG/DEBRIEFING.md`, traduzidos de arquivos/módulos/scripts/task IDs do plano para capacidades observáveis pelo negócio. É **proibido** mencionar: paths (ex. `plugins/...`, `.hspec/...`), nomes de scripts internos, IDs de task do plano (`T-NN`), nomes de funções/classes, ou qualquer referência ao framework hspec. O leitor é PM/QA — fala-se de comportamento entregue, não de implementação.
+- **Como testar**: sintetizado em runtime a partir de `TASK.md` (critérios de aceite originais / Goal) combinado com sinais de aceitação do plano (`plan.md` ou `phases/*/plan.md`). Linguagem instrutiva orientada a QA/gestão (passos verificáveis), sem comandos internos do dev.
+- **Links**: seção determinística — `state.pr_url` renderizado com rótulo "PR"; opcionalmente `state.jira.ticket` renderizado como `JIRA_URL/browse/TICKET` com rótulo "Ticket". Ambos são obrigatórios quando presentes no state. Se `pr_url` estiver ausente do state, **aborta** com erro pt-BR explícito sinalizando state shipped corrompido (o gancho exige um PR já criado).
+
+Após gerar o draft, exibir ao usuário via `AskUserQuestion` com três opções:
+
+- **Postar** — avança ao Step 3 e publica o comentário.
+- **Editar** — usuário fornece instrução em linguagem natural; regenera o draft respeitando as mesmas regras e reexibe.
+- **Cancelar** (default) — encerra sem postar e sem alterar state.
+
+Apenas a opção **Postar** prossegue para o Step 3.
+
+O corpo do comentário é texto pt-BR plano (Markdown leve aceito: headings, listas, links). A conversão para ADF é responsabilidade exclusiva do script de postagem; esta etapa entrega Markdown.
