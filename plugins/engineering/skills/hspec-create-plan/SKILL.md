@@ -7,7 +7,7 @@ description: Use when an hspec task is in 'grilled' state and needs an executabl
 
 ## Overview
 
-This skill is the orchestrator for the planning phase. It does not write plans itself — it dispatches subagents and runs the revision loop. The output is one of:
+This skill is the orchestrator for the planning phase. It does not write plans itself — it dispatches subagents and runs the revision loop. Plans are emitted in the canonical format documented in [PLAN-FORMAT.md](./PLAN-FORMAT.md) (YAML frontmatter at the top + `<task>` XML blocks under `## Tasks`). The output is one of:
 
 - **Single-plan mode:** `.hspec/tasks/<slug>/plan.md` plus `plan-reviews/iter-N/`.
 - **Multi-phase mode:** `.hspec/tasks/<slug>/ROADMAP.md` plus `phases/NN-<slug>/plan.md` and `phases/NN-<slug>/plan-reviews/iter-N/` per phase.
@@ -15,10 +15,15 @@ This skill is the orchestrator for the planning phase. It does not write plans i
 ## Pre-conditions
 
 1. Read `.hspec/state.json` → `active_task` must be non-null.
-2. Read `.hspec/tasks/<slug>/state.json`. Status must be `grilled` OR `planning` (re-entry).
-   - If anything else → abort with the next valid command.
-   - If re-entry on `grilled` with existing `plan.md` → AskUserQuestion: "Continuar (aditivo) / Recomeçar do zero (arquiva plan.md atual em plan-reviews/iter-0-pre-rerun.md) / Cancelar".
-3. Set status to `planning`.
+2. The command (`/engineering:hspec-create-plan`) already ran `plugins/engineering/scripts/hspec-state.sh assert --expect grilled,planning` at Step 1; if you arrive here the gate has passed. stderr from the script is propagated as-is to the user on failure (no manual whitelist enumeration).
+3. If re-entry on `grilled` with existing `plan.md` → AskUserQuestion: "Continuar (aditivo) / Recomeçar do zero (arquiva plan.md atual em plan-reviews/iter-0-pre-rerun.md) / Cancelar".
+4. **Transition the task state to `planning` at skill start** by invoking:
+
+   ```bash
+   plugins/engineering/scripts/hspec-state.sh transition --to planning
+   ```
+
+   stderr from the script is propagated as-is; abort the skill on non-zero exit.
 
 ## Inputs to load
 
@@ -55,13 +60,20 @@ If multi-phase confirmed: write `ROADMAP.md` per the multi-phase variant in [PLA
 For single-plan mode, this loop runs once on `plan.md`.
 For multi-phase mode, this loop runs once per phase, writing to `phases/NN-<slug>/plan.md`.
 
+Each plan emitted by `plan-builder` MUST conform to [PLAN-FORMAT.md](./PLAN-FORMAT.md): a YAML frontmatter block (`plan_id`, `task_slug`, `mode`, `phase` when applicable, `generated`, `iteration`) followed by `## Tasks` containing one `<task id="T-NN">` block per task with `<name>`, `<description>`, `<files_to_touch>`, `<depends_on>`, `<verification_criteria>`, and optional `<notes>`.
+
 ```
 For iteration N in 1..3:
   1. Dispatch plan-builder with all inputs + previous-findings (if N > 1)
   2. Save the plan to <output-path>
   3. Dispatch plan-feasibility-judge + plan-alignment-judge IN PARALLEL
   4. Save both verdicts to plan-reviews/iter-N/{feasibility.json, alignment.json}
-  5. Inspect verdicts:
+  5. For EACH verdict JSON received, validate it BEFORE trusting it:
+       plugins/engineering/scripts/validate-verdict.sh plan-reviews/iter-N/feasibility.json
+       plugins/engineering/scripts/validate-verdict.sh plan-reviews/iter-N/alignment.json
+     If validate-verdict.sh exits non-zero, propagate its stderr as-is and treat that
+     judge's verdict as REVISE for the purposes of loop control (do NOT trust the raw JSON).
+  6. Inspect validated verdicts:
        - If both PASS → exit loop ✓
        - If any BLOCK → exit loop ✗ (surface to user)
        - Else (some REVISE) → next iteration
@@ -77,6 +89,14 @@ AskUserQuestion:
 > - Abortar planejamento (estado volta para `grilled`)
 > - Fazer mais 1 round manual (eu te conto o que ajustar)
 
+If the user picks "Abortar planejamento", run:
+
+```bash
+plugins/engineering/scripts/hspec-state.sh transition --to grilled
+```
+
+This is the **only legal backward edge** from `planning`. stderr is propagated as-is.
+
 ### After BLOCK
 
 Surface the blocker to the user with the verdict's evidence. AskUserQuestion:
@@ -87,11 +107,25 @@ Surface the blocker to the user with the verdict's evidence. AskUserQuestion:
 > - Aceitar mesmo assim (registra como override em decisions.json)
 > - Cancelar planejamento
 
+If the user picks "Voltar para grill" or "Cancelar planejamento", run:
+
+```bash
+plugins/engineering/scripts/hspec-state.sh transition --to grilled
+```
+
+(Same backward edge as above; the only legal one out of `planning`.)
+
 ## Step 3 — Conclusion
 
 When the loop ends with PASS (or user-forced acceptance):
 
-1. Update `.hspec/tasks/<slug>/state.json` → `{"status": "planned", "updated_at": "..."}`.
+1. Transition the task state to `planned`:
+
+   ```bash
+   plugins/engineering/scripts/hspec-state.sh transition --to planned
+   ```
+
+   stderr propagated as-is on failure.
 2. Show one-line summary: `Plano aprovado na iteração N. Ajustes: [comma-separated findings addressed]. M tasks no plano.`
 3. Suggest: `Próximo passo: /engineering:hspec-implement-plan`.
 
@@ -101,13 +135,17 @@ When the loop ends with PASS (or user-forced acceptance):
 
 2. **Plan-builder reads previous findings.** On iterations 2 and 3, you MUST pass the prior verdict JSONs to plan-builder as `<previous-findings>`. Otherwise it has no way to know what to fix.
 
-3. **Cap at 3 iterations.** No silent 4th attempt. If iteration 3 fails, surface to user.
+3. **Cap at 3 iterations per judge.** No silent 4th attempt. If iteration 3 fails, surface to user.
 
 4. **BLOCK exits immediately.** Don't try one more iteration "just in case" — BLOCK means the issue is structural, another round won't fix it.
 
-5. **Multi-phase iteration is per-phase.** A phase failing iteration 3 does not stop other phases that already passed — but it does block their downstream phases if `depends_on` chains exist.
+5. **Always validate verdict JSONs.** Every verdict produced by `plan-feasibility-judge` and `plan-alignment-judge` MUST pass `validate-verdict.sh` before the loop trusts its `verdict` field. An invalid JSON is treated as REVISE (never as PASS).
 
-6. **No code edits.** The planner produces `plan.md` only. Touching real source files is `hspec-implement-plan`'s job.
+6. **Multi-phase iteration is per-phase.** A phase failing iteration 3 does not stop other phases that already passed — but it does block their downstream phases if `depends_on` chains exist.
+
+7. **No code edits.** The planner produces `plan.md` only. Touching real source files is `hspec-implement-plan`'s job. Parsing the plan into a JSON shape or ordering tasks into waves is also `hspec-implement-plan`'s responsibility — this skill never inspects task ordering.
+
+8. **Only one backward state edge.** From `planning`, the only legal regression is `transition --to grilled` (on user abort or BLOCK acceptance to re-grill). Forward edge is `planning → planned` after both judges PASS.
 
 ## File outputs
 
@@ -141,5 +179,7 @@ Multi-phase mode:
 
 - ❌ Skipping the decomposer step and writing a multi-phase plan directly — the user must confirm the shape.
 - ❌ Running judges sequentially — wastes time, no correctness benefit.
+- ❌ Trusting a verdict JSON without running `validate-verdict.sh` on it first.
 - ❌ Ignoring BLOCK and looping anyway — wastes tokens, doesn't fix anything.
 - ❌ Writing the plan yourself instead of dispatching `plan-builder` — defeats the purpose of having a planner subagent.
+- ❌ Parsing `plan.md` here or ordering tasks by dependencies — that lives in `hspec-implement-plan` via `extract-plan.sh` + `compute-waves.sh`.
