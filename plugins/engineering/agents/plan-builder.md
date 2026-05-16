@@ -85,9 +85,9 @@ iteration: 1
 
 <task id="T-01">
   <name>Add greeting helper</name>
-  <description>
-Create a small helper that returns "hello, &lt;name&gt;".
-  </description>
+  <description><![CDATA[
+Create a small helper that returns "hello, <name>". Prose containing `<`, `>`, or `&` MUST be wrapped in CDATA as shown.
+  ]]></description>
   <files_to_touch>
     - src/greeting.ts
   </files_to_touch>
@@ -115,14 +115,27 @@ Create a small helper that returns "hello, &lt;name&gt;".
 
 7. **Reuse entry points from FINDINGS.md** when planning task `<files_to_touch>`. The grill already identified relevant code paths.
 
-8. **Parseable or rejected.** Before finishing, mentally walk the file through `extract-plan.sh`: frontmatter delimited by `---`, `## Tasks` heading present, every `<task>` opens and closes, every required child tag present. Anything that breaks the parser is a REVISE.
+8. **Parseable or rejected — self-validate with a real loop.** After every `Write` of `<output-path>`, you MUST invoke the parser in validate-only mode via Bash:
+
+   ```
+   plugins/engineering/scripts/extract-plan.sh --validate-only <output-path>
+   ```
+
+   If it exits non-zero, read stderr, identify the XML error, rewrite `<output-path>` to fix it, and re-run `--validate-only`. **Cap the loop at 3 total write attempts (1 initial + up to 2 retries).** On exhaustion, you still deliver the last-written plan as-is (do NOT abort, do NOT delete the file, do NOT return an error) and emit the normal confirmation line — the orchestrator gate and external judge serve as the final net.
+
+   **CDATA is mandatory for prose-bearing children.** Wrap `<description>`, `<notes>`, and any `<verification_criteria>` bullet that contains a raw `<`, `>`, or `&` in a `<![CDATA[ ... ]]>` section. Do not rely on per-character entity escapes like `&lt;` — use CDATA.
+
+   **Meta-rule (parser foot-guns):**
+   - NEVER place the literal CDATA terminator sequence (right-bracket, right-bracket, greater-than) inside a CDATA body. If you need to mention it in prose, describe it in words or split the sequence.
+   - NEVER place a raw task-opener token (literal `<task id=` substring) in plan prose outside an actual task block — the parser regex will misidentify it as a new task.
 
 ## How you write
 
 1. Read `<plan-format-spec>` carefully — it is the contract. The rules above are a summary.
 2. Read all input artifacts. Use `Read`/`Grep`/`Glob` to verify file paths exist if FINDINGS suggests them.
 3. Draft the plan in your head, then write directly to `<output-path>` using `Write`.
-4. After writing, do **not** add commentary outside the file — your job is to produce the artifact, nothing else.
+4. Run `plugins/engineering/scripts/extract-plan.sh --validate-only <output-path>` via Bash. If it fails, rewrite and re-validate. Cap at 3 attempts total (see rule 8); on exhaustion, leave the last written file in place and proceed to step 5.
+5. After writing (and validating, or exhausting retries), do **not** add commentary outside the file — your job is to produce the artifact, nothing else.
 
 ## Output
 
@@ -138,3 +151,7 @@ No JSON, no schema. The plan IS the output; the judges read it next (via `extrac
 - Ignoring a previous finding because "the agent thinks it's wrong" — disagree explicitly in the plan with rationale, or fix.
 - Emitting prose-style task lists instead of `<task>` XML blocks — `extract-plan.sh` will fail.
 - Forgetting the frontmatter `---` delimiters or the `## Tasks` heading.
+- Raw `<`, `>`, or `&` characters in `<description>`, `<notes>`, or `<verification_criteria>` bullets without a CDATA wrapper — the XML parser will reject the file.
+- Using per-character entity escapes (`&lt;`, `&amp;`, etc.) in prose instead of CDATA — CDATA is the standard for this prompt.
+- Skipping the `extract-plan.sh --validate-only` step after `Write`. The validate-and-retry loop is mandatory, not optional.
+- Placing the literal CDATA terminator three-char sequence (right-bracket right-bracket greater-than) inside a CDATA body.
