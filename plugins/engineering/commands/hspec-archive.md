@@ -61,9 +61,20 @@ Em sucesso do script, emita:
 
 Encerre a orquestração.
 
+## Entry states — `shipped` e `audited` (ambos válidos)
+
+Archive aceita **dois entry states canônicos** como ponto de entrada do fluxo "happy path":
+
+- **`shipped`** — caminho normal pós-PR. A task passou por audit → ship (PR aberto, ticket vinculado). Transição: `shipped → archived`. O archive **preserva `pr_url` e `ticket`** no state.json arquivado, pra rastreabilidade histórica do PR/ticket que originaram a task.
+- **`audited`** — **escape hatch documentado** para arquivamentos sem PR. Casos típicos: spike tasks exploratórias que não viram entrega, experimentos descartados, ou tasks cujo audit concluiu "não vale shippar". Transição: `audited → archived`. Não exige `pr_url`; campos ausentes ficam ausentes no arquivo.
+
+Por que dois entry points? Nem toda task auditada vira PR. Forçar `shipped` como único caminho criaria fricção em fluxos legítimos de descarte pós-audit. Manter `audited` como entrada paralela preserva o archive como saída limpa pra spikes e abortos tardios, sem confundir com o escape hatch de emergência (que continua valendo de qualquer estado — ver abaixo).
+
+Quando `pr_url` e `ticket` estão presentes no state.json da task (qualquer entry state), o archive **preserva esses campos** no destino arquivado.
+
 ## Notes
 
-- Este command roda em qualquer estado da task (`initialized` … `audited`). Não há gate de state machine — archive é a saída de emergência.
+- Este command roda em qualquer estado da task (`initialized` … `audited` … `shipped`). Não há gate de state machine — archive é a saída de emergência, e `shipped`/`audited` são os entry states canônicos do happy path.
 - Este command NÃO gera AUDIT.md nem DEBRIEFING.md. Pra esses artefatos, rode `/engineering:hspec-audit` antes (requer estado `implemented`).
 - Tasks arquivadas ficam para referência histórica. Não há garbage collection automática — limpeza manual é escolha do usuário.
 - Este command **não** dispatcha agents nem skills LLM — toda a lógica é determinística em `archive-task.sh`.

@@ -86,6 +86,26 @@
       "links_to": [
         "decision:4"
       ]
+    },
+    {
+      "id": 7,
+      "question": "T-08 verification (1) says title for active slug should not contain 'hspec', but TASK.md Goal paragraph contains the literal word 'hspec' (and 'framework')",
+      "decision": "Keep strict guard in build-pr-title.sh; the script correctly rejects (rule d takes precedence over verification scenario 1 for this slug). Users with framework-flavored Goal text must sanitize TASK.md or override title manually",
+      "rationale": "Rule d is a content-safety invariant for end-user PRs — bypassing it for self-referential slugs would defeat the purpose. The verification expectation was unachievable for this meta-task that literally implements the ship surface.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-16T15:58:44Z",
+      "links_to": []
+    },
+    {
+      "id": 8,
+      "question": "T-12 plan path mismatch: plan listed plugins/engineering/skills/hspec-archive/SKILL.md but archive lives at plugins/engineering/commands/hspec-archive.md",
+      "decision": "Edit the actual existing file at commands/hspec-archive.md — same semantic intent, correct path per the recent cleanup commit 7e63d86",
+      "rationale": "Plan was authored before/around the 'delete five hspec command-wrappers (keep hspec-archive)' commit. The archive surface is a command, not a skill. The correct path satisfies the spirit of T-12 (document shipped as valid entry state, preserve pr_url/ticket)",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-16T15:58:44Z",
+      "links_to": []
     }
   ]
 }
