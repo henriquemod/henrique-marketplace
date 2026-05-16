@@ -1,0 +1,18 @@
+{
+  "verdict": "PASS",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "global",
+      "problem": "The claim that validate-verdict.sh rejects with exit 14 on a non-problem field is unverifiable from the diff — that script was not touched in this task.",
+      "evidence": "DEBRIEFING.md: 'o validate-verdict.sh exige issues[].problem (rejeita com exit 14 qualquer outra coisa)'; validate-verdict.sh does not appear in the diff."
+    },
+    {
+      "severity": "minor",
+      "location": "O que pode pegar",
+      "problem": "The claim that grep returned zero hits across plugins/engineering/ is stated as fact but is only an in-flight runtime assertion, not verifiable from the diff alone.",
+      "evidence": "DEBRIEFING.md: 'a varredura final do plano é um grep -rn '\"message\"' plugins/engineering/, e voltou zero hit em contexto de verdict.' No grep output is captured in any committed artifact."
+    }
+  ],
+  "summary": "All structural and behavioural claims in DEBRIEFING.md are supported by the diff: two one-line renames in SKILL.md and plan-feasibility-judge.md, plan-builder.md left untouched, and T-03 as an empty audit-trail commit. Two minor unverifiable runtime assertions noted but neither contradicts the diff."
+}
