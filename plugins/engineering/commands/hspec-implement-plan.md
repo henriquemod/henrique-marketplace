@@ -33,13 +33,13 @@ Dispatch the `hspec-implement-plan` skill via the Skill tool. The skill is respo
 - For each wave: dispatching executor subagents in parallel, then `plan-vs-code-verifier` per task.
 - Applying the hybrid deviation policy (minor → auto-record; major → AskUserQuestion).
 - Committing per task with `[hspec/<slug>] <task-name>` prefix.
-- Writing `implementation.md` and updating state to `implemented`.
+- Writing `IMPLEMENTATION.md` and updating state to `implemented`.
 
 ## Step 4 — Confirm
 
 After the skill returns:
 
-1. Verify `implementation.md` exists with wave summary.
+1. Verify `IMPLEMENTATION.md` exists with wave summary.
 2. Verify `.hspec/tasks/<active>/state.json` is `{"status": "implemented", ...}`.
 3. Verify at least one commit with `[hspec/<slug>]` prefix exists in `git log`.
 

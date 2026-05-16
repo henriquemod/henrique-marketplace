@@ -61,6 +61,19 @@ Omit this entire section if everything in the diff was discussed.>
 
 8. **Implementation-phase decisions (deviations) deserve mention.** Find them in `decisions.json` filtered by `phase=implementation`. They become "**O agente decidiu sozinho**" items when minor and auto-recorded, or "**O que pode pegar**" items when major and user-approved.
 
+## Proibido (deny-list)
+
+DEBRIEFING é **defesa de PR**: comportamento mudado, design escolhido + alternativas consideradas, riscos remanescentes, FAQ antecipado. Não é log de processo, não é changelog, não é telemetria de execução do hspec. A seção **"Se perguntarem"** PERMANECE — ela é parte central do formato e deve aparecer em cada decisão de "O que pode pegar".
+
+Os itens abaixo são **proibidos** no DEBRIEFING — a narrative-judge deve rejeitar o documento se aparecerem:
+
+- **Contagem de commits, phases, arquivos editados, iterações de judges.** Nada de "foram 12 commits", "tocamos 7 arquivos", "rodou 3 phases", "o judge aprovou na segunda iteração". O leitor da PR não se importa com volumetria do processo.
+- **Narrativa cronológica do desenvolvimento** ("primeiro fiz X, depois Y", "comecei por A e depois parti pra B"). A cronologia relevante é a do *código* (ver Hard rule 3), não a do agente trabalhando.
+- **Menção a iterações REVISE de qualquer judge** (plan-feasibility-judge, plan-alignment-judge, narrative-judge, etc.). Quem lê a PR não precisa saber que houve revisão interna — só o resultado importa.
+- **Qualquer telemetria do hspec** — estados (`initialized`, `grilled`, `planned`, `implemented`), transições entre estados, tempo gasto em cada fase, número de decisões capturadas em `decisions.json`, contagem de open questions resolvidas. O hspec é andaime; sumiu antes do PR sair.
+
+Em vez disso: fale do que o código *faz agora* que antes não fazia, do design escolhido, do que ficou de fora, e do que o revisor provavelmente vai perguntar.
+
 ## Voice rules
 
 - **First-person plural.** "A gente decidiu", "nós optamos por", "fomos com". Never "o autor", "foi decidido por X", "this PR adds". Occasional "eu" is acceptable for personal preference, but plural is the default.
@@ -74,7 +87,7 @@ Omit this entire section if everything in the diff was discussed.>
 
 - **Dev-to-dev register.** Coffee-talk with a colleague, not a release note. Contractions are fine ("tá", "pra", "tava"). Sentence fragments are fine when natural. Avoid corporate hedging ("é importante notar que", "vale ressaltar que").
 
-- **No invented decisions.** Every decision in the document must trace to an entry in `decisions.json` or a deviation in `implementation.md`. The narrative-judge will reject fabrications.
+- **No invented decisions.** Every decision in the document must trace to an entry in `decisions.json` or a deviation in `IMPLEMENTATION.md`. The narrative-judge will reject fabrications.
 
 - **No fake confidence on agent-decided items.** Inside "O agente decidiu sozinho", say so plainly: "isso aqui o agente fez sem a gente discutir, o racional que dá pra inferir do código é…".
 
