@@ -116,7 +116,7 @@ For iteration N in 1..3:
            "issues": [
              {
                "severity": "major",
-               "message": "<full stderr>\n\nSuggestion: wrap prose fields (description, notes, verification_criteria) in CDATA sections (e.g. <description><![CDATA[ ... ]]></description>) so raw &, <, > characters do not break XML parsing."
+               "problem": "<full stderr>\n\nSuggestion: wrap prose fields (description, notes, verification_criteria) in CDATA sections (e.g. <description><![CDATA[ ... ]]></description>) so raw &, <, > characters do not break XML parsing."
              }
            ]
          }
