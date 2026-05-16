@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "extract-plan.sh produced well-formed JSON for all 8 tasks (T-01 through T-08). Every task has a unique T-NN id, non-empty name and description, non-empty files_to_touch array, a depends_on array referencing only existing ids (T-07 -> T-01..T-05; T-08 -> T-07), and a non-empty verification_criteria array. No duplicate ids and no circular dependencies were detected. The plan is mechanically executable by the wave-based dispatcher.",
+  "issues": []
+}

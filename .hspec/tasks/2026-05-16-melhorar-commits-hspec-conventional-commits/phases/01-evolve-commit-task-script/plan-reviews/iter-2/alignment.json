@@ -1,0 +1,19 @@
+{
+  "verdict": "PASS",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "task:T-01",
+      "problem": "hspec_validate_subject collapses the 72..100 soft-warning band defined by decision #11 into 'no warning'. Decision #11 calls for a warning between 72 and 100, error above 200; plan only emits a warn for >100 and <=200.",
+      "evidence": "plan.md T-01: 'returns 0 if length is 1..100 (no warning), 10 to signal soft-warn range (>100, <=200), 11 if >200 (hard fail)'; decisions.json #11: 'warning entre 72 e 100, erro acima de 200'",
+      "suggested_fix": "Split the 0 return into a 1..72 silent band and a 73..100 soft warn, or document explicitly why the 72..100 warning is being elided."
+    },
+    {
+      "severity": "minor",
+      "location": "task:T-02",
+      "problem": "Plan caps soft-warn at 'between 101 and 200' which is consistent with T-01 but again silently drops the 72..100 warning channel from decision #11; same root cause as the T-01 finding.",
+      "evidence": "plan.md T-02: 'warns on stderr but continues if subject between 101 and 200'; decisions.json #11"
+    }
+  ],
+  "summary": "Plan honors all 11 grill decisions, addresses every Open-for-planner item (with the body-template item explicitly deferred to phase 02 in Summary), respects the Out-of-scope list, and stays within the suggested entry points. Only minor deviation: the 72..100 soft-warn band from decision #11 is collapsed by hspec_validate_subject."
+}

@@ -1,0 +1,20 @@
+{
+  "verdict": "PASS",
+  "summary": "Plan honors all 11 grill decisions and the phase-01 contract from ROADMAP. Conventional Commits format, Spec-* trailers, --stage/--type/--subject/--body-file/--plan-task API, soft enforcement, pedagogical pt-BR errors, post-commit porcelain check, cliff-edge migration, subject length rules, and the assert-clean-tree.sh helper all map directly to tasks T-01..T-06. Open-for-planner items resolved: full valid-types set fixed in T-01; stage enum + defaults fixed in T-01/T-02; legacy -m/-F + --no-task behavior fixed in T-02; tests catalogue in T-04; pedagogical stderr in T-01/T-03. Suggested entry points covered (commit-task.sh, lib, assert-clean-tree.sh, tests/). Skills wiring correctly deferred to phase 02 per ROADMAP scope.",
+  "blockers": [],
+  "majors": [],
+  "minors": [
+    {
+      "id": "M-01",
+      "kind": "minor",
+      "issue": "Open-for-planner item 'conteúdo exato do body por etapa' (FINDINGS section 3, bullet 1) is not explicitly addressed in plan Summary as deferred. The phase contract implicitly assigns body authoring to skills (phase 02), and the plan documents the .commit-bodies/<step>.md convention, but a one-line note in Summary stating 'body content templates are phase 02 scope' would close the loop.",
+      "location": "plan.md Summary"
+    }
+  ],
+  "contradictions_with_decisions": [],
+  "contradictions_with_adrs": [],
+  "goal_coverage": "complete",
+  "open_for_planner_handling": "all_resolved_or_correctly_deferred",
+  "out_of_scope_respected": true,
+  "entry_points_used": true
+}

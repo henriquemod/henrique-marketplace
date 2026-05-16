@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "extract-plan.sh produced well-formed JSON with 6 tasks (T-01..T-06). Every task has a unique id matching T-NN, non-empty name and description, non-empty files_to_touch array, an array depends_on whose references (T-01, T-02, T-03) all resolve to existing task ids, and a non-empty verification_criteria array. The dependency graph is acyclic (T-01 is a root; T-02, T-06 depend on T-01; T-03 is a root; T-04 depends on T-02; T-05 depends on T-03). All hard structural rules pass.",
+  "issues": []
+}
