@@ -1,6 +1,7 @@
 ---
 name: hspec-new-task
 description: Use when starting a new engineering task with the hspec framework — no active task exists in .hspec/state.json and the user has a goal to spec out. Captures raw intent verbatim, agent-interpreted goal, scope hints, and open questions into TASK.md so the next command (hspec-grill) starts with a well-formed point of departure.
+model_tier: haiku
 ---
 
 # hspec-new-task
@@ -63,7 +64,7 @@ After capturing inputs and confirming the slug:
 ```markdown
 # TASK: <slug>
 
-**Created:** YYYY-MM-DD | **Status:** initialized
+**Created:** YYYY-MM-DD
 
 ## Raw Intent
 
@@ -85,6 +86,10 @@ After capturing inputs and confirming the slug:
 
 - <bullets or *Nenhuma identificada de cara — o grill vai descobrir.*>
 ```
+
+## State oracle
+
+`TASK.md` does **not** carry a `Status:` field. The single source of truth for task status is `.hspec/tasks/<slug>/state.json`, managed exclusively by `plugins/engineering/scripts/hspec-state.sh`. To read the current status, call `hspec-state.sh get` — never infer it from `TASK.md` or any other document.
 
 ## Hard rules
 
