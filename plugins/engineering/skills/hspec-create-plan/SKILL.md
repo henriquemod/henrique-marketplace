@@ -1,7 +1,43 @@
 ---
 name: hspec-create-plan
-description: Use when an hspec task is in 'grilled' state and needs an executable plan. Orchestrates plan-decomposer (single vs multi-phase detection), plan-builder, and a 3-iteration revision loop with parallel feasibility + alignment judges.
+description: Generate an executable plan for a grilled hspec task. Auto-detects single vs multi-phase; runs a 3-iteration revision loop with parallel feasibility + alignment judges. Requires an active task in 'grilled' state.
 ---
+
+## Pre-conditions and state transitions
+
+Before doing any planning work, validate state and transition into `planning`:
+
+1. **Assert the gate.** Invoke:
+
+   ```bash
+   plugins/engineering/scripts/hspec-state.sh assert --expect grilled,planning
+   ```
+
+   The script reads `.hspec/state.json` to locate the active task and validates its status; re-entry from a prior `planning` session is allowed. If no task is active or status is unexpected, it exits non-zero. Propagate its stderr to the user as-is (pt-BR messages are canonical inside the script) and abort.
+
+2. **Transition the task state to `planning` at skill start** by invoking:
+
+   ```bash
+   plugins/engineering/scripts/hspec-state.sh transition --to planning
+   ```
+
+   stderr from the script is propagated as-is; abort the skill on non-zero exit.
+
+3. **Re-entry on `grilled` with existing `plan.md`** → AskUserQuestion: "Continuar (aditivo) / Recomeçar do zero (arquiva plan.md atual em plan-reviews/iter-0-pre-rerun.md) / Cancelar".
+
+4. **Backward edge.** The only legal regression from `planning` is `transition --to grilled` (on user abort or BLOCK acceptance to re-grill):
+
+   ```bash
+   plugins/engineering/scripts/hspec-state.sh transition --to grilled
+   ```
+
+5. **Forward edge.** On success (both judges PASS or user-forced acceptance), transition to `planned`:
+
+   ```bash
+   plugins/engineering/scripts/hspec-state.sh transition --to planned
+   ```
+
+   stderr propagated as-is on failure.
 
 # hspec-create-plan
 
