@@ -60,6 +60,28 @@ Output:
 
 > Grill concluído. N decisões registradas. Próximo passo: `/engineering:hspec-create-plan`.
 
+#### Conditional Jira ticket suggestion (additive)
+
+After emitting the line above, read the per-task `state.json` and check the Jira hints:
+
+```bash
+TASK_SLUG=$(jq -r '.active_task' .hspec/state.json)
+STATE_FILE=".hspec/tasks/${TASK_SLUG}/state.json"
+ORIGIN=$(jq -r '.jira.origin' "$STATE_FILE")
+SUGGEST=$(jq -r '.jira.suggest_open_after_grill' "$STATE_FILE")
+```
+
+The additional suggestion line is **conditional** and only fires when BOTH of these hold:
+
+1. `.jira.origin == null` — the task was NOT bootstrapped from an existing Jira ticket (no `--ticket` was passed to `hspec-new-task`).
+2. `.jira.suggest_open_after_grill == true` — `hspec-new-task` flagged this task as a candidate to open a ticket post-grill.
+
+If both conditions hold, emit (in addition to, NOT replacing, the `Grill concluído` line):
+
+> Você também pode abrir o ticket Jira agora com `/engineering:hspec-open-ticket --project KEY`.
+
+This step only READS `state.json`. It does NOT mutate `jira.origin` or any other field — that mutation belongs to `hspec-open-ticket`. If either condition is false, skip the suggestion silently.
+
 End the orchestration.
 
 # hspec-grill
