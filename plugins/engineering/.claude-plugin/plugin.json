@@ -1,6 +1,6 @@
 {
   "name": "engineering",
-  "version": "0.3.0",
+  "version": "0.2.0",
   "description": "hspec — spec-driven engineering workflow: new-task → grill → create-plan → implement-plan → audit",
   "author": {
     "name": "Henrique Souza"
