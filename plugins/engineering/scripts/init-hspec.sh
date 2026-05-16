@@ -54,3 +54,11 @@ fi
 
 # Escrita atômica: grava em .tmp e renomeia com mv.
 printf '%s\n' '{"active_task": null, "version": 1}' > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE"
+
+# Template de config.json — inclui toggle use_worktrees explícito (default true).
+# use_worktrees controla se hspec-implement-plan dispara executores em git worktrees
+# isolados (true) ou roda sequencial na branch atual (false). Default: true.
+CONFIG_FILE="$ROOT/.hspec/config.json"
+if [[ ! -e "$CONFIG_FILE" ]]; then
+  printf '%s\n' '{"use_worktrees": true}' > "$CONFIG_FILE.tmp" && mv "$CONFIG_FILE.tmp" "$CONFIG_FILE"
+fi

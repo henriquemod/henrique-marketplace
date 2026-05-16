@@ -7,6 +7,7 @@
 # Getters:
 #   get_pr_language             — reads .pr.language
 #   get_ticket_prefix_template  — reads .pr.ticket_prefix
+#   get use_worktrees           — reads .use_worktrees (boolean), default `true` when absent
 #
 # Behavior:
 #   - Locates .hspec/ by walking up from CWD.
@@ -22,6 +23,7 @@ if [[ $# -lt 1 ]]; then
 fi
 
 GETTER="$1"
+SUBKEY="${2:-}"
 
 if ! command -v jq >/dev/null 2>&1; then
   echo "Error: jq is required" >&2
@@ -52,6 +54,27 @@ case "$GETTER" in
     ;;
   get_ticket_prefix_template)
     jq -r '.pr.ticket_prefix // ""' "$CONFIG_FILE"
+    ;;
+  get)
+    case "$SUBKEY" in
+      use_worktrees)
+        # Boolean toggle; default `true` when key absent.
+        # Stored value of true/false is echoed verbatim; any other value falls back to default.
+        VAL="$(jq -r 'if has("use_worktrees") then (.use_worktrees | tostring) else "true" end' "$CONFIG_FILE")"
+        case "$VAL" in
+          true|false) echo "$VAL" ;;
+          *) echo "true" ;;
+        esac
+        ;;
+      "")
+        echo "Error: 'get' requires a subkey (e.g., 'get use_worktrees')" >&2
+        exit 2
+        ;;
+      *)
+        echo "Error: unknown get subkey '$SUBKEY'" >&2
+        exit 2
+        ;;
+    esac
     ;;
   *)
     echo "Error: unknown getter '$GETTER'" >&2
