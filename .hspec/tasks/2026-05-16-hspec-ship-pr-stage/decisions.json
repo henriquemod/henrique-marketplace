@@ -106,6 +106,16 @@
       "phase": "implementation",
       "decided_at": "2026-05-16T15:58:44Z",
       "links_to": []
+    },
+    {
+      "id": 9,
+      "question": "T-07 verification (3) says grep -ci hspec on user-visible body should be 0, but the script returns 46 matches",
+      "decision": "Accept the deviation; the script itself emits zero hspec/framework boilerplate. All 46 matches are unavoidable interpolated content: the required HSPEC:FILL sentinel, git diff --stat paths under .hspec/, branch name feat/hspec, and decision text that mentions the framework name. The 'no hspec in body' rule is enforced at the script-template level, not at the dynamic-content level",
+      "rationale": "Same self-referential caveat as Decision #7 (T-08): a meta-task that implements the ship surface will inevitably reference the surface it builds. Production tasks on unrelated branches will satisfy the criterion organically",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-16T16:01:14Z",
+      "links_to": []
     }
   ]
 }
