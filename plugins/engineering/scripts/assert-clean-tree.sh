@@ -16,7 +16,7 @@ source "$SCRIPT_DIR/lib/hspec_common.sh"
 
 # Verifica se estamos dentro de um git work tree.
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  die "este script precisa rodar dentro de um git work tree" 7
+  die "este script precisa rodar dentro de um repositório git (git work tree)" 7
 fi
 
 # Coleta o status porcelain.

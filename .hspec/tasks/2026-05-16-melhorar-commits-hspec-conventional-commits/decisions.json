@@ -167,6 +167,16 @@
         "decision:2",
         "decision:7"
       ]
+    },
+    {
+      "id": 12,
+      "question": "Wording in assert-clean-tree.sh exit-7 message",
+      "decision": "Include both 'repositório git' and 'git work tree' in the not-in-repo error message",
+      "rationale": "T-03 spec only said 'pt-BR message'; T-05 assertions required the word 'repositório|repositorio'. Minor wording deviation surfaced post-T-05 implementation. Patched to satisfy both contracts.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-16T21:26:26Z",
+      "links_to": []
     }
   ]
 }
