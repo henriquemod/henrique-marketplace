@@ -47,3 +47,54 @@ Após gerar o draft, exibir ao usuário via `AskUserQuestion` com três opções
 Apenas a opção **Postar** prossegue para o Step 3.
 
 O corpo do comentário é texto pt-BR plano (Markdown leve aceito: headings, listas, links). A conversão para ADF é responsabilidade exclusiva do script de postagem; esta etapa entrega Markdown.
+
+## Step 3 — Postar comentário e registrar update
+
+Esta etapa só executa quando o usuário aprovou **Postar** no Step 2.
+
+### 3.1 — POST via script
+
+Invoca:
+
+```
+python3 plugins/engineering/scripts/jira-add-comment.py --ticket KEY --body-file TEMPFILE
+```
+
+O draft aprovado é passado via tempfile em `.hspec/tasks/SLUG/.update-ticket-comment.txt` — arquivo throwaway, overwrite a cada rerun, **NÃO commitar** (já coberto por `.gitignore` do `.hspec/`).
+
+Parseia stdout como JSON no contrato D10: `{ok, comment_id}`.
+
+- Em `ok:false` ou exit code não-zero: surface stderr JSON verbatim ao usuário e **aborta** a skill. NÃO acrescenta nada à `jira.updates` array.
+- Em sucesso (`ok:true` + `comment_id` presente): prossegue para 3.2.
+
+### 3.2 — Registrar update em state.json (append-only)
+
+Em sucesso, append uma nova entrada em `.hspec/tasks/SLUG/state.json` no path `jira.updates[]` com shape literal:
+
+```
+{
+  "ts": "<ISO8601 UTC now>",
+  "kind": "comment",
+  "comment_id": "<id retornado pelo script>",
+  "triggered_by": "hspec-update-ticket",
+  "sha": "<git rev-parse HEAD>"
+}
+```
+
+Campos obrigatórios:
+
+- `"ts"` — timestamp ISO8601 UTC do momento do POST bem-sucedido.
+- `"kind"` — sempre o literal `"comment"` nesta skill (futuras skills poderão emitir outros kinds).
+- `"comment_id"` — id retornado pelo script.
+- `"triggered_by"` — sempre `"hspec-update-ticket"`.
+- `"sha"` — saída de `git rev-parse HEAD` no momento do POST.
+
+A mutação é feita via `jq` de forma atômica (read → mutate → write to temp → `mv`), espelhando o padrão usado em `hspec-state.sh set-ship-fields`. Esta operação é **append-only** — nunca editar nem remover entradas existentes em `jira.updates[]`.
+
+### 3.3 — Falha de state-write após POST bem-sucedido
+
+Se o POST retornou `ok:true` mas a mutação do `state.json` falhar (jq error, disco cheio, permissão, etc.):
+
+- Surface um warning pt-BR **ALTO e visível** nomeando explicitamente o `comment_id` órfão (orphan) que ficou no Jira sem registro local.
+- Instruir o usuário a reconciliar manualmente — adicionar a entrada à mão em `jira.updates[]` usando o `comment_id` reportado.
+- **NÃO retentar o POST** sob nenhuma circunstância (evita comentário duplicado no ticket).
