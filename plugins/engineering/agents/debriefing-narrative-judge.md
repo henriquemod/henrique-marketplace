@@ -47,6 +47,14 @@ For each decision the doc highlights, check the rationale field against the doc'
 - **"Ficou em aberto"** should reflect actual deferred items in `FINDINGS.md` or "not-do" decisions. Inventing deferrals → `blocker`.
 - **"O agente decidiu sozinho"** should map to `decisions.json` entries with `phase=implementation` (the verifier auto-recorded these). If the doc populates this section with items that have `phase=grill` or `phase=planning`, those were discussed and should not be in the agent-decided section → `blocker`.
 
+### Process telemetry (deny-list from `DEBRIEFING-FORMAT.md`)
+
+The contract `plugins/engineering/skills/hspec-audit/DEBRIEFING-FORMAT.md` defines a **deny-list** under the section "Proibido (deny-list)" — process volumetry, dev-side chronology, judge-iteration mentions, and hspec state telemetry are all forbidden inside a DEBRIEFING. That document is the source of truth for the contract; do **not** duplicate the list here — read it directly and apply it.
+
+- Any item from that deny-list appearing in the document → `major`. If multiple deny-list items appear, or the entire document reads as process log instead of PR defense → `blocker`.
+
+Short example of a typical violation: the DEBRIEFING contains a phrase like "foram 25 commits em 3 phases" or "o judge aprovou na segunda iteração". Expected verdict: **`major`** (process-telemetry leak — refer reviewer to `DEBRIEFING-FORMAT.md` deny-list).
+
 ### Chain-break callouts
 
 `AUDIT.md` section 5 lists chain breaks (intent unfulfilled, code without decision, etc.). The most user-credibility-damaging chain breaks should be reflected in either "Ficou em aberto" or "O agente decidiu sozinho":
