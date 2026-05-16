@@ -159,3 +159,23 @@ Restrict every `git log` invocation below to those K commits (e.g. `git log -n K
 - The wave summary lives in the body of the **last** per-task commit (`Wave summary` section). **NO separate wave-summary commit** exists.
 - Every commit body contains `Spec-Task: <slug>` and a stage- or plan-task-specific trailer (`Spec-Stage:` or `Spec-Plan-Task:`).
 - Every commit-body source lives under `.hspec/tasks/<slug>/.commit-bodies/` (or `.hspec/tasks/archived/<slug>/.commit-bodies/` after Step 5).
+
+---
+
+## Out-of-scope skills (audited)
+
+T-08 audit of the three skills explicitly excluded from phase-02 wiring. Criterion per T-08: does the skill mutate the working tree in a way that would leave it **dirty at the end**?
+
+- **hspec-nuke**: mutates the tree (`git rm -rf .hspec/tasks/<slug>/` + atomic rewrite of `.hspec/state.json`), but lands its own **single dedicated commit** with subject `[hspec/<slug>] nuke` before exiting. Working tree ends clean. By the literal T-08 criterion: **no tree mutation left dirty, no commit wiring needed.**
+- **hspec-ship**: does not mutate tracked source files. It may write `.hspec/tasks/<slug>/.ship-preview.md` (throwaway, explicitly not committed) and updates `.hspec/tasks/<slug>/state.json` (via `hspec-state.sh set-ship-fields` / `transition`). State writes are not commit operations of this skill — `gh pr create` is the side effect. Working tree may carry the `.ship-preview.md` artifact, but it's classified as throwaway by the SKILL.md. **No commit wiring needed.**
+- **hspec-open-ticket**: mutates the tree (`git mv` of the task folder + atomic rewrite of `.hspec/state.json` + write of task `state.json` `jira` block), but lands its own **single dedicated commit** with subject `[hspec/<NEW>] rename folder to ticket key` before exiting. Working tree ends clean. **No tree mutation left dirty, no commit wiring needed.**
+
+### Scope gaps to escalate
+
+All three skills generate commits (or in ship's case, a PR) whose subjects use the legacy `[hspec/<slug>] <verb>` format and bypass the conventional-commits standard this milestone is establishing. The literal T-08 criterion ("dirty tree at the end") is satisfied — they self-commit — but the **subject-format gap** is real:
+
+- `hspec-nuke` → commit subject `[hspec/<slug>] nuke` (not conventional-commits).
+- `hspec-open-ticket` → commit subject `[hspec/<NEW>] rename folder to ticket key` (not conventional-commits).
+- `hspec-ship` → does not commit, but the PR title flow (`build-pr-title.sh`) and any future body-edit path are adjacent and should be audited for consistency.
+
+**Recommendation:** open a follow-up task (post-phase-02) to align these three self-contained commit/PR subjects with the conventional-commits standard, or to explicitly decide they remain exempt with rationale recorded. Do NOT widen phase-02 scope to wire them now — per T-08 notes, that anti-pattern is exactly what this audit guards against.
