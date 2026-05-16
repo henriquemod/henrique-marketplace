@@ -9,10 +9,10 @@ description: Use when an hspec task is in 'planned' state and ready for executio
 
 This skill is the executor orchestrator. It does NOT write code itself — it dispatches subagents wave by wave. The critical invariants:
 
-- **Wave-based parallelism** — independent tasks run together.
+- **Wave-based parallelism** — independent tasks run together, computed by `compute-waves.sh`.
 - **Verifier inline** — each task is checked against its plan spec immediately after the executor finishes.
 - **Hybrid deviation policy** — `minor` deviations auto-record as decisions; `major` deviations pause for user.
-- **Atomic commits per task** — `[hspec/<task-slug>] <task-name>`.
+- **Atomic commits per task** — performed exclusively via `plugins/engineering/scripts/commit-task.sh`.
 
 ## Pre-conditions
 
@@ -20,7 +20,11 @@ This skill is the executor orchestrator. It does NOT write code itself — it di
 2. Read `.hspec/tasks/<slug>/state.json`. Status must be `planned` OR `implementing` (re-entry).
    - Anything else → abort with next valid command.
    - Re-entry on `planned` with existing `implementation.md` → AskUserQuestion: "Continuar (retoma waves não executadas) / Recomeçar do zero / Cancelar".
-3. Set status to `implementing`.
+3. Transition state machine:
+   ```
+   plugins/engineering/scripts/hspec-state.sh transition --to implementing
+   ```
+   stderr from this script is propagated as-is and aborts the skill on non-zero exit.
 
 ## Inputs to load
 
@@ -29,21 +33,34 @@ This skill is the executor orchestrator. It does NOT write code itself — it di
 
 ## Step 1 — Build wave plan
 
-For each plan (single or per phase):
+The skill MUST NOT parse `plan.md` itself — no regex, no manual frontmatter/XML reading. The canonical sequence is:
 
-1. Parse tasks and their `depends_on` arrays.
-2. Verify no cycles. If a cycle exists → abort with error.
-3. Compute waves topologically: wave 1 = all tasks with `depends_on: []`. Wave N+1 = all tasks whose `depends_on` are all in waves 1..N.
+1. Run:
+   ```
+   plugins/engineering/scripts/extract-plan.sh <plan.md>
+   ```
+   This emits canonical JSON to stdout. Pipe it into:
+   ```
+   plugins/engineering/scripts/compute-waves.sh
+   ```
+   which prints the wave-ordered task plan as JSON.
 
-For multi-phase: phases also have `depends_on`. Process phases in order; within a phase, run the wave plan above. Cross-phase parallelism is allowed only when phases declare no `depends_on` between them.
+2. Single-call shortcut (equivalent, preferred when no intermediate JSON is needed):
+   ```
+   plugins/engineering/scripts/compute-waves.sh --from-plan <plan.md>
+   ```
+
+3. **Error propagation.** stderr from `extract-plan.sh` and `compute-waves.sh` — including cycle detection, invalid `depends_on` reference, broken YAML frontmatter, malformed `<task>` blocks — is propagated as-is to the user and aborts implementation. The skill never attempts to recover or re-parse.
+
+For multi-phase: phases also have `depends_on`. Process phases in order; within a phase, run the canonical sequence above. Cross-phase parallelism is allowed only when phases declare no `depends_on` between them.
 
 ## Step 2 — Execute waves
 
-For each wave:
+For each wave returned by `compute-waves.sh`:
 
 1. **Dispatch executor subagents in parallel** — one per task in the wave. Each executor receives the task spec and the path to the plan file.
 2. **Wait for all executors in the wave to finish.**
-3. **For each completed task, dispatch `plan-vs-code-verifier`** with the task spec and the executor's commit SHA. Verifier returns severity.
+3. **For each completed task, dispatch `plan-vs-code-verifier`** with the task spec and the executor's working tree. Verifier returns severity.
 4. **Apply hybrid policy:**
    - **`severity: "none"`** → continue to commit step.
    - **`severity: "minor"`** → call `add-decision.sh` with the deviation as a planning-phase note (script auto-sets `phase: implementation` from state), then commit.
@@ -55,7 +72,11 @@ For each wave:
      > - Reverter task (faz `git revert`, re-dispatcha executor)
      > - Refazer task (descarta commit, dispatcha executor de novo com hint)
 
-5. **Commit per task** with message `[hspec/<task-slug>] <task-name>`. The executor should NOT commit — the orchestrator does, after the verifier passes/decisions are recorded.
+5. **Commit per task** via:
+   ```
+   plugins/engineering/scripts/commit-task.sh -m "<task-name>"
+   ```
+   The script owns the canonical commit-message prefix and slug resolution — the skill MUST NOT format the prefix itself. The executor does NOT commit — the orchestrator invokes `commit-task.sh` only after the verifier passes (or deviations are recorded).
 
 ### Executor subagent
 
@@ -64,8 +85,9 @@ Executors are NOT specialized hspec agents — use the generic `general-purpose`
 ```
 You are implementing one task from an hspec plan. Read the task spec
 inlined below, implement exactly what it specifies, and stop. Do NOT
-commit — the orchestrator handles commits. Do NOT touch files outside
-files_to_touch unless the task description explicitly requires it.
+commit — the orchestrator handles commits via commit-task.sh. Do NOT
+touch files outside files_to_touch unless the task description explicitly
+requires it.
 
 <task-spec>...</task-spec>
 <context>plan.md path: ..., decisions.json path: ..., adrs: ...</context>
@@ -73,29 +95,35 @@ files_to_touch unless the task description explicitly requires it.
 
 ## Step 3 — Conclusion
 
-After all waves complete:
+After the last wave completes:
 
 1. Write `implementation.md` summarizing:
    - Number of waves and tasks executed.
    - Per-wave timing (optional).
    - All deviations recorded (with link to decisions.json ids).
    - Final commit range (`<first-sha>..<last-sha>`).
-2. Update `.hspec/tasks/<slug>/state.json` → `{"status": "implemented", "updated_at": "..."}`.
+2. Transition state machine:
+   ```
+   plugins/engineering/scripts/hspec-state.sh transition --to implemented
+   ```
+   stderr is propagated as-is.
 3. Suggest: `Próximo passo: /engineering:hspec-audit`.
 
 ## Hard rules
 
-1. **Executors do not commit.** The orchestrator commits after verifier approval. This guarantees no "broken" commits land in the history when a verifier catches a major deviation.
+1. **Executors do not commit.** The orchestrator commits via `commit-task.sh` after verifier approval. This guarantees no "broken" commits land in the history when a verifier catches a major deviation.
 
 2. **Verifier runs inline.** Never batch all verifications at the end — the whole point of inline verification is catching deviations before they cascade.
 
 3. **`major` deviation halts the wave.** Other tasks in the wave continue to completion (they were already dispatched), but the next wave does not start until the user resolves the deviation.
 
-4. **Wave boundaries respect `depends_on`.** Never dispatch a task whose dependencies are not yet committed — even if the executors of the previous wave are mid-flight.
+4. **Wave boundaries respect `depends_on`.** Trust the output of `compute-waves.sh` — never dispatch a task whose dependencies are not yet committed.
 
-5. **`hspec/` commit prefix is literal.** Use the exact format `[hspec/<task-slug>] <task-name>`. The audit's `git log` filter relies on this.
+5. **Commit prefix is owned by `commit-task.sh`.** Do not hand-craft commit messages with literal prefixes; always go through the script.
 
 6. **No silent file modifications outside `files_to_touch`.** The executor prompt enforces this; the verifier flags violations.
+
+7. **No manual plan parsing.** Only `extract-plan.sh` / `compute-waves.sh` may read `plan.md`. Their stderr aborts the skill.
 
 ## File outputs
 
@@ -109,12 +137,15 @@ After execution:
 └── state.json (status: implemented)
 ```
 
-Git history has N commits with `[hspec/<slug>] *` prefix.
+Git history has N commits produced by `commit-task.sh`, one per task.
 
 ## Anti-patterns
 
+- ❌ Parsing `plan.md` with regex/grep inside the skill — use `extract-plan.sh`.
+- ❌ Recomputing wave ordering by hand — use `compute-waves.sh`.
 - ❌ Running all tasks in sequence even when `depends_on` is empty — wastes parallelism.
 - ❌ Letting executors commit — breaks the verifier gate.
+- ❌ Hand-formatting commit prefixes — bypasses `commit-task.sh` and breaks audit's `git log` filter.
 - ❌ Skipping the verifier on "obvious" tasks — that's exactly where bugs hide.
 - ❌ Auto-accepting `major` deviations to "keep things moving" — destroys the audit trail.
 - ❌ Cross-wave parallelism — violates dependency contract.
