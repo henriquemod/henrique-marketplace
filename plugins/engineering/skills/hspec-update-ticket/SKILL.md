@@ -168,3 +168,49 @@ Parseia stdout JSON: `{ok, transition_id, from, to}`.
 - **Sucesso (`ok:true`):** persiste `state.jira.transitioned_to = <to>` via `jq` atomic. Segue para Step 5.
 - **Falha (`ok:false` ou exit não-zero):** surface stderr **verbatim** ao usuário e **aborta o step**. O comentário do Step 3 **já foi postado** no Jira e permanece intacto; **NÃO retentar** a transição automaticamente (evita estados inconsistentes). O usuário pode rerun manualmente ou transicionar via UI do Jira.
 
+
+## Step 5 — Output final
+
+Emite uma única linha pt-BR de sucesso, no estilo terse de `hspec-ship` (ex.: `PR aberto: <URL>`).
+
+Formato:
+
+```
+Ticket <KEY> atualizado: comentário <comment_id> postado, transição aplicada → <to_status>
+```
+
+Quando `--no-transition` foi passado, substituir o sufixo de transição pelo texto literal `(transição pulada)`:
+
+```
+Ticket <KEY> atualizado: comentário <comment_id> postado (transição pulada)
+```
+
+Sem markdown, sem múltiplas linhas, sem mencionar paths internos, scripts, ou IDs de task hspec. Apenas: ticket key, `comment_id` retornado pelo Step 3, e status final (ou marcador de skip).
+
+## Hard rules
+
+1. **Status DEVE ser `shipped`** antes de executar qualquer step (gate D9). Se `state.status != "shipped"`, abortar com erro claro antes do Step 1.
+2. **`jira.ticket` é obrigatório** em `state.json`. Sem ticket key, abortar — esta skill não infere nem prompta por ticket.
+3. **Append-only**: nunca editar (`PUT`/`PATCH`) um comentário Jira existente. Sempre `POST` novo comentário (D6).
+4. **`state.jira.updates[]` é a única fonte de verdade da idempotência**. Decisões de "já postado?" / "qual foi o último comment_id?" leem dessa lista — nunca consultar Jira como fonte primária.
+5. **Inferência semântica de transição é o ÚNICO passo gerativo** desta skill. Geração do corpo do comentário segue template fixo de 4 seções; tudo mais é determinístico.
+6. **`--no-transition` desliga APENAS o Step 4** — Steps 1, 2 e 3 (resolve, draft, post) executam normalmente.
+7. **stderr dos scripts Python é propagado verbatim** ao usuário. Não reformatar, não resumir, não engolir.
+
+## File outputs
+
+- `.hspec/tasks/<SLUG>/state.json` — mutado atomicamente via `jq`:
+  - `jira.updates[]` ganha nova entrada `{comment_id, posted_at, transition_applied, transitioned_to}` (append-only).
+  - `jira.transitions_resolved` pode ganhar nova entrada `{<status_name>: <transition_id>}` (cache de resolução).
+  - `jira.transitioned_to` é atualizado para o status final aplicado (quando Step 4 executou com sucesso).
+- `.hspec/tasks/<SLUG>/.update-ticket-comment.txt` — tempfile throwaway com o corpo do comentário rascunhado no Step 2 e consumido pelo Step 3. **NÃO commitar** (deve estar coberto por `.gitignore` ou removido após o post).
+
+## Anti-patterns
+
+- **Editar comentário existente** em vez de adicionar novo (viola append-only / D6).
+- **Pular `AskUserQuestion` antes do draft** quando `jira.updates[]` já tem entradas — usuário precisa confirmar contexto incremental antes de postar.
+- **Inventar conteúdo** fora do template fixo de 4 seções (resumo, mudanças, decisões, próximos passos).
+- **Mencionar paths internos, nomes de scripts, ou task IDs hspec** no corpo do comentário Jira — comentário é voltado a stakeholders, não a engenheiros do plugin.
+- **Transicionar sem postar comentário primeiro** — Step 4 depende do `comment_id` do Step 3 já estar persistido em `state.json`.
+- **Hardcode de `transition_id`** sem usar/popular o cache em `jira.transitions_resolved` — quebra portabilidade entre projetos Jira.
+- **Retentar transição automaticamente** após falha do Step 4 — pode duplicar transições ou mascarar erro de configuração.
