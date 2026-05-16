@@ -4,46 +4,65 @@ description: Archive an active hspec task — moves .hspec/tasks/<slug>/ to .hsp
 
 You are orchestrating the archive step of the hspec framework. This command is the escape hatch — it can be invoked at any state to fold a task into the archive, freeing the slot for a new task.
 
-User invoked with: `$ARGUMENTS` — usually empty.
+User invoked with: `$ARGUMENTS` — usually empty, may contain an explicit `<slug>`.
 
-## Step 1 — Validate state
+Archive é ortogonal à state machine — este command NÃO consulta nem transiciona via state machine. Toda a lógica determinística (mover diretório, zerar `active_task`, lidar com colisão de slug já existente em `archived/`) vive em `plugins/engineering/scripts/archive-task.sh`.
 
-1. Read `.hspec/state.json`. If `active_task` is null → abort with:
+## Step 1 — Resolver slug e confirmar com o usuário
 
-   > Nenhuma task ativa para arquivar.
+1. Se `$ARGUMENTS` traz um slug explícito, use-o. Caso contrário, leia `.hspec/state.json` e pegue `active_task`. Se ambos vazios → aborte:
 
-2. Read `.hspec/tasks/<active>/state.json` to get current status.
+   > Nenhuma task ativa para arquivar e nenhum slug informado.
 
-## Step 2 — Confirm with the user
+2. Leia `.hspec/tasks/<slug>/state.json` (se existir) para mostrar o status atual ao usuário.
 
-AskUserQuestion:
+3. AskUserQuestion:
 
-> Arquivar task `<slug>` (estado atual: `<status>`)?
->
-> Os artefatos vão para `.hspec/tasks/archived/<slug>/`. Esta ação é irreversível para reabrir a task no fluxo normal. O slot fica livre para iniciar uma nova task com `/engineering:hspec-new-task`.
->
-> - Confirmar arquivamento
-> - Cancelar
-
-If "Cancelar": output "Arquivamento cancelado. Task `<slug>` permanece ativa." and end.
-
-## Step 3 — Archive
-
-If "Confirmar":
-
-1. Ensure `.hspec/tasks/archived/` exists (create if needed).
-2. Move `.hspec/tasks/<slug>/` → `.hspec/tasks/archived/<slug>/`.
-3. Update `.hspec/state.json` → `{"active_task": null}`.
-4. Output:
-
-   > Task `<slug>` arquivada em `.hspec/tasks/archived/<slug>/`. Slot liberado.
+   > Arquivar task `<slug>` (estado atual: `<status>`)?
    >
-   > Pra iniciar uma nova task: `/engineering:hspec-new-task`.
+   > Os artefatos vão para `.hspec/tasks/archived/<slug>/`. Esta ação é irreversível para reabrir a task no fluxo normal. O slot fica livre para iniciar uma nova task com `/engineering:hspec-new-task`.
+   >
+   > - Confirmar arquivamento
+   > - Cancelar
 
-End the orchestration.
+Se "Cancelar": emita "Arquivamento cancelado. Task `<slug>` permanece ativa." e encerre.
+
+## Step 2 — Invocar archive-task.sh
+
+Em "Confirmar", execute:
+
+```
+plugins/engineering/scripts/archive-task.sh [<slug>]
+```
+
+- Sem argumento: o script resolve o slug a partir de `.hspec/state.json` (`active_task`).
+- Com argumento: arquiva o slug informado (não precisa coincidir com `active_task`).
+
+### Flags de colisão (passe diretamente ao script quando aplicável)
+
+Se já existir `.hspec/tasks/archived/<slug>/` (colisão de slug arquivado), o script aborta por padrão. Use uma das flags:
+
+- `--suffix=ts` — anexa um timestamp ao destino (ex: `archived/<slug>-2026-05-16T12-30-00/`), preservando o arquivo anterior.
+- `--force` — sobrescreve o destino existente em `archived/`. Destrutivo; use só quando o conteúdo prévio for descartável.
+
+Sem flag, em colisão o script falha e o command propaga a stderr ao usuário sem mascarar.
+
+### Propagação de erros
+
+stderr de `archive-task.sh` é propagada as-is ao usuário (mesmas mensagens canônicas pt-BR do próprio script). Não reescreva nem traduza.
+
+## Step 3 — Confirmar ao usuário
+
+Em sucesso do script, emita:
+
+> Task `<slug>` arquivada em `.hspec/tasks/archived/<slug>/`. Slot liberado.
+>
+> Pra iniciar uma nova task: `/engineering:hspec-new-task`.
+
+Encerre a orquestração.
 
 ## Notes
 
-- This command does NOT require any specific state. A task in `initialized` can be archived (abort path), as can `audited` (post-audit confirmation), and anything in between (emergency exit).
-- This command does NOT generate AUDIT.md or DEBRIEFING.md. If you want those, run `/engineering:hspec-audit` first (requires state `implemented`).
-- Archived tasks are kept for historical reference. They are not garbage-collected by this command — manual cleanup is the user's choice.
+- Este command roda em qualquer estado da task (`initialized` … `audited`). Não há gate de state machine — archive é a saída de emergência.
+- Este command NÃO gera AUDIT.md nem DEBRIEFING.md. Pra esses artefatos, rode `/engineering:hspec-audit` antes (requer estado `implemented`).
+- Tasks arquivadas ficam para referência histórica. Não há garbage collection automática — limpeza manual é escolha do usuário.
