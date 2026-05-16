@@ -1,0 +1,108 @@
+{
+  "task_slug": "2026-05-16-revisar-engineering-plugin",
+  "decisions": [
+    {
+      "id": 1,
+      "question": "Como o plano hspec representa campos estruturados (id, depends_on, files_to_touch, verification_criteria) de forma extraível deterministicamente?",
+      "decision": "plan.md único, com YAML frontmatter para metadata do plano e blocos <task id='T-NN'>...</task> XML-like para cada task (filhos: name, description, files_to_touch, depends_on, verification_criteria, notes). Script plugins/engineering/scripts/extract-plan.sh converte plan.md em JSON canônico consumido pelo orchestrator (computação de waves) e pelos judges (validação de schema).",
+      "rationale": "Espelha o padrão validado do GSD (PLAN.md com YAML frontmatter + blocos <task> XML). Mantém um único arquivo (decisão do usuário: 'eu nao vejo o GSD criando 2 arquivos'). Move campos críticos de prosa markdown para sintaxe formal, eliminando regex frágil. Centraliza a extração em um script — orchestrator e judges leem do mesmo lugar, sem drift.",
+      "alternatives_considered": [
+        "plan.json espelho de plan.md",
+        "plan.json puro sem markdown",
+        "YAML-only sem XML",
+        "JSON inline em fenced code blocks",
+        "manter prosa markdown atual"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T05:07:14Z",
+      "links_to": [
+        "task:scope",
+        "observation:plan-format-prose-fragility"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "Como centralizar validação de estado e transições da máquina de estado hspec, hoje replicadas em prosa em 6 commands?",
+      "decision": "Um único script plugins/engineering/scripts/hspec-state.sh com subcomandos: 'get' (imprime status atual da task ativa), 'assert --expect <status1[,status2,...]>' (exit 0 se bate, non-zero com mensagem pt-BR canônica se não), 'transition --to <status>' (valida legalidade da transição from→to, atualiza state.json com updated_at). Tabela de transições legais embutida no próprio script. Os 6 commands passam a chamar o script em vez de raciocinar sobre status.",
+      "rationale": "Estado vive em um único domínio (status + transições legais + mapeamento status→próximo-comando). Manter em 3 scripts ou em arquivo de dados separado replica/desacopla a mesma tabela e arrisca drift. Padrão git-like (um binário com subcomandos) é familiar. Embutir tabela elimina necessidade de manter dois arquivos sincronizados.",
+      "alternatives_considered": [
+        "três scripts separados (get/assert/transition)",
+        "dois scripts (query/mutate)",
+        "tabela em state-machine.json externo"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T05:09:37Z",
+      "links_to": [
+        "decision:1",
+        "observation:state-validation-repeated-6x"
+      ]
+    },
+    {
+      "id": 3,
+      "question": "Quando hspec-state.sh assert/transition falha, quem escreve a mensagem pt-BR de erro pro usuário?",
+      "decision": "O próprio script. hspec-state.sh embute a tabela status→próximo-comando e emite mensagem canônica em pt-BR no stderr (formato: 'Estado atual: X. Esperado: Y. Próximo passo: /engineering:Z' ou variantes). Skills/commands apenas propagam o stderr do script para o usuário. Wording vive em um único lugar.",
+      "rationale": "O template das mensagens hoje é praticamente idêntico em 6 commands. Centralizar no script elimina replicação, garante consistência e fica alinhado com a meta da task (mais determinismo). Vai além do padrão GSD (que usa workflow markdown e replica template) — decisão consciente do usuário: 'estamos indo além'.",
+      "alternatives_considered": [
+        "script só com exit code (command formata)",
+        "híbrido com message-template override"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T05:12:12Z",
+      "links_to": [
+        "decision:2"
+      ]
+    },
+    {
+      "id": 4,
+      "question": "Qual a matriz de transições legais da máquina de estado hspec?",
+      "decision": "Forward linear: initialized→grilling→grilled→planning→planned→implementing→implemented→auditing→audited. Um único backward: planning→grilled (acionado por BLOCK ou abortar planejamento na create-plan). Archive NÃO é transição da máquina — vira script separado (archive-task.sh) que move folder e zera active_task, podendo rodar de qualquer estado. transition --to X é estrita (sempre muda estado, nunca idempotente); re-entry é detectado por assert --expect com múltiplos valores (ex: --expect initialized,grilling).",
+      "rationale": "Matriz reflete o que as skills já fazem hoje. Backward planning→grilled documentado explicitamente no SKILL.md de hspec-create-plan (BLOCK e abortar planejamento). Archive é escape hatch ortogonal à máquina (decisão prévia no hspec-archive command). Transição estrita evita esconder bugs de skill chamando transition errado (idempotência mascararia chamadas que não deveriam acontecer).",
+      "alternatives_considered": [
+        "permitir transição idempotente (no-op silencioso)",
+        "modelar archive como estado da máquina",
+        "backward adicional (ex: implementing→planned)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T05:13:23Z",
+      "links_to": [
+        "decision:2",
+        "decision:3"
+      ]
+    },
+    {
+      "id": 5,
+      "question": "Quais scripts determinísticos novos entram no escopo desta task (além de add-decision.sh já existente)?",
+      "decision": "Oito scripts: (1) extract-plan.sh — plan.md → JSON canônico; (2) compute-waves.sh — topo-sort de tasks + detecção de ciclos; (3) hspec-state.sh — get/assert/transition (decisões #2-4); (4) archive-task.sh — move task pra archived/ e zera active_task, lida com colisão; (5) init-hspec.sh — bootstrap .hspec/ se ausente; (6) gen-slug.sh — slug determinístico YYYY-MM-DD-<kebab> + desambiguação; (7) validate-verdict.sh — schema check em verdict JSON dos judges; (8) commit-task.sh — garante prefixo [hspec/<slug>] <task-name>. Fora do escopo: new-adr.sh (baixa frequência, raciocínio do agente é aceitável).",
+      "rationale": "Os dois críticos (extract-plan, compute-waves) destravam determinismo do hspec-implement-plan e dos judges. Os seis úteis são pequenos individualmente, mas cada um elimina uma fonte real de raciocínio frágil mapeada na auditoria. new-adr.sh fica fora porque ADRs são raros (offer sparingly per skill) e a fragilidade marginal não justifica mais um script.",
+      "alternatives_considered": [
+        "implementar só os críticos",
+        "implementar tudo incluindo new-adr.sh",
+        "implementar incrementalmente em phases separadas"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T05:15:28Z",
+      "links_to": [
+        "decision:1",
+        "decision:2",
+        "decision:3",
+        "decision:4"
+      ]
+    },
+    {
+      "id": 6,
+      "question": "Qual linguagem cada script novo usa?",
+      "decision": "Híbrido. Bash+jq para os 6 simples: hspec-state.sh, archive-task.sh, init-hspec.sh, gen-slug.sh, validate-verdict.sh, commit-task.sh. Python (stdlib + PyYAML) para os 2 pesados: extract-plan.sh (parsing YAML frontmatter + blocos XML embutidos em markdown) e compute-waves.sh (topo-sort + detecção de ciclos). Dependências externas declaradas: jq (já requerido), yq (não, será Python), xmlstarlet (não, será Python), python3 + PyYAML.",
+      "rationale": "extract-plan.sh e compute-waves.sh em bash exigiriam yq + xmlstarlet + regex frágil — virariam pesadelo de manutenção. Python stdlib (xml.etree, json, sys) + PyYAML cobre tudo em poucas linhas e Python3 é universal em macOS/Linux. Os 6 simples são jq+bash naturais e mantêm precedente do add-decision.sh. Custo de duas linguagens é aceitável quando cada uma fica no seu terreno.",
+      "alternatives_considered": [
+        "bash+jq+yq+xmlstarlet pra tudo",
+        "Python pra tudo",
+        "Node/JS pra tudo"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-16T05:16:23Z",
+      "links_to": [
+        "decision:5"
+      ]
+    }
+  ]
+}
