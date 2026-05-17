@@ -120,8 +120,6 @@ If `research-dispatch.sh` exits non-zero, the script writes a backend-specific d
 
 On `Tentar com Claude interno`, re-invoke the dispatcher with `backend=claude` and the same `$briefing_path`. On `Cancelar busca`, abort the research step and return control to the consumer skill with no artifact.
 
-**sem cascata automatica entre CLIs externas** (Sem cascata automatica entre CLIs externas). If gemini fails, we do not silently try codex; the user must explicitly opt into the internal fallback. This preserves user agency over which model sees the briefing and avoids burning quota on a second external backend the user did not authorize.
-
 ### Surfacing the result to the user
 
 After the dispatcher returns a path, read the persisted JSON and surface **only** the `summary` and `gaps` fields to the conversation, in pt-BR. Example phrasing:
