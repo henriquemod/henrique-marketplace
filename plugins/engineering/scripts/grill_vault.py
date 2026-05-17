@@ -29,8 +29,104 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
+import subprocess
 import sys
 from typing import Any
+
+
+# ---------------------------------------------------------------------------
+# Pure helpers — owner/repo detection and path layout (D5, D6)
+# ---------------------------------------------------------------------------
+
+_SSH_REMOTE_RE = re.compile(r"^git@github\.com:([^/]+)/(.+?)(?:\.git)?$")
+_HTTPS_REMOTE_RE = re.compile(r"^https://github\.com/([^/]+)/(.+?)(?:\.git)?$")
+
+
+def detect_owner_repo(cwd: str) -> tuple[str, str]:
+    """Detect (owner, repo) from `git -C <cwd> remote get-url origin`.
+
+    Supports SSH (`git@github.com:OWNER/REPO(.git)?`) and HTTPS
+    (`https://github.com/OWNER/REPO(.git)?`) remotes. Falls back to
+    `("local", basename(git_toplevel))` when origin exists but does not match,
+    and to `("local", basename(cwd))` when git is unavailable.
+    """
+    try:
+        remote = subprocess.run(
+            ["git", "-C", cwd, "remote", "get-url", "origin"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        remote = ""
+
+    if remote:
+        for pattern in (_SSH_REMOTE_RE, _HTTPS_REMOTE_RE):
+            m = pattern.match(remote)
+            if m:
+                return m.group(1), m.group(2)
+
+    try:
+        toplevel = subprocess.run(
+            ["git", "-C", cwd, "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        if toplevel:
+            return ("local", os.path.basename(toplevel))
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        pass
+
+    return ("local", os.path.basename(os.path.abspath(cwd)))
+
+
+def vault_context_path(vault_root: str, owner: str, repo: str) -> str:
+    """Return `<vault_root>/<owner>/<repo>/CONTEXT.md`."""
+    return os.path.join(vault_root, owner, repo, "CONTEXT.md")
+
+
+def vault_adr_path(vault_root: str, owner: str, repo: str, adr_id: str) -> str:
+    """Return `<vault_root>/<owner>/<repo>/adr/<adr_id>.md`."""
+    return os.path.join(vault_root, owner, repo, "adr", f"{adr_id}.md")
+
+
+def local_context_path(repo_root: str) -> str:
+    """Return `<repo_root>/CONTEXT.md`."""
+    return os.path.join(repo_root, "CONTEXT.md")
+
+
+def local_adr_path(repo_root: str, adr_id: str) -> str:
+    """Return `<repo_root>/docs/adr/<adr_id>.md`."""
+    return os.path.join(repo_root, "docs", "adr", f"{adr_id}.md")
+
+
+def repo_root() -> str:
+    """Return git toplevel via `git rev-parse --show-toplevel`, fallback cwd."""
+    try:
+        toplevel = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        if toplevel:
+            return toplevel
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        pass
+    return os.getcwd()
+
+
+def vault_enabled() -> str | None:
+    """Return resolved vault root if `SPEC_OBSIDIAN_VAULT` env is set AND points
+    to an existing directory; otherwise return None.
+    """
+    root = os.environ.get("SPEC_OBSIDIAN_VAULT")
+    if root and os.path.isdir(root):
+        return root
+    return None
 
 
 # ---------------------------------------------------------------------------
