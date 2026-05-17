@@ -1,0 +1,20 @@
+{
+  "verdict": "PASS",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "task:T-19,T-20",
+      "problem": "T-19 and T-20 are documentation-only acknowledgement tasks appending notes to PHASE-NOTES.md. The phase is scoped as 'dead-weight delete' and decision D8 calibrates B-02 as 'finding-level (~18 atomic deletes)' with 'cada task = 1 commit atomic via commit-task.sh'. A notes-only commit is neither a deletion nor a finding closure — the actual dead-stage substance of F-XS-07/F-XS-08 is correctly absorbed into T-13 and T-12. Emitting two separate tasks just to record that overlap dilutes the phase's deletion-only character and pushes the total to 20 (vs the ~18 D8 calibration) without removing more dead weight.",
+      "evidence": "PLAN.md T-19 notes: 'This task is documentation-only: append a one-line note to the phase debriefing (or to a PHASE-NOTES.md file co-located with this PLAN.md)'; PLAN.md T-20 notes mirror the same. decisions.json #8: 'B-02 finding-level (~18 tasks); ... Cada task = 1 commit atomic via commit-task.sh'.",
+      "suggested_fix": "Fold the F-XS-07/F-XS-08 overlap acknowledgement into the existing T-12 and T-13 <notes> blocks (which already point at the cross-phase coordination), and drop T-19/T-20 entirely. The phase debriefing at end of B-02 can carry a single line referencing both findings as 'dead-stage aspect absorbed, additive work deferred to B-01' without spending two atomic tasks on it."
+    },
+    {
+      "severity": "minor",
+      "location": "task:T-19,T-20",
+      "problem": "T-19 and T-20 lock decision-D8 calibration for B-01 ('the additive whitelist/column is deferred to B-01'), but B-01's plan does not yet exist. Pre-committing where additive F-XS-07/08 work lives reads like a planning decision being made inside an execution task. The FINDINGS narrative does say B-01 reconciles the stage chain, but the audit (line 697) actually assigns F-XS-07/F-XS-08 to B-05, not B-01. The defer-to-B-01 wording in PHASE-NOTES.md will create a stale trail if B-05 ends up owning the work.",
+      "evidence": "PLAN.md T-19 verification: 'the note explicitly states that the dead-stage aspect was absorbed by T-13 and the additive whitelist is deferred to B-01'; audit line 697: B-05 'Covered finding IDs: ... F-XS-07, F-XS-08'.",
+      "suggested_fix": "Either (a) drop T-19/T-20 entirely per the prior issue, or (b) soften the PHASE-NOTES wording from 'deferred to B-01' to 'deferred to a later phase (B-01 or B-05 — see audit §5 vs §B-05 coverage table)' so the note remains accurate regardless of where the additive work lands."
+    }
+  ],
+  "summary": "Plan covers all 18 F-DW findings with one finding-per-task mapping (T-01..T-18), respects D1 (this is phase 1 = B-02), D2 (no findings dropped), D6 (no audit mirror touched), and D9 (T-07 explicitly leaves the full frontmatter rewrite to B-04). No task contradicts decisions.json or any ADR (none exist). The two notes-only tasks T-19/T-20 dilute B-02's deletion-only character and pre-bind ambiguous routing for the additive F-XS-07/08 work, but neither is a contradiction with a locked decision and the dead-stage substance is correctly absorbed into T-12/T-13 — minor scope-hygiene issue only."
+}
