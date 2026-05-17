@@ -10,16 +10,26 @@
 #   set-implementation-meta --current-wave <n> --total-waves <n>
 #                                  grava .implementation.current_wave / .total_waves (atômico).
 #   upsert-worktree --task-id <id> --branch <b> --path <p> --stage <s>
-#                                  [--verifier-severity <sev>]
+#                                  [--verifier-severity <sev>] [--rebase-conflict-report-path <path>]
 #                                  cria ou atualiza entrada em .implementation.worktrees[]
 #                                  por task_id (idempotente). Valida stage contra enum.
-#   set-worktree-stage --task-id <id> --stage <s> [--verifier-severity <sev>]
+#   set-worktree-stage --task-id <id> --stage <s> [--verifier-severity <sev>] [--rebase-conflict-report-path <path>]
 #                                  transição validada de stage para entrada existente.
 #   read-implementation            imprime .implementation como JSON em stdout (parseável por jq).
 #
 # Stage enum (worktrees[].stage):
 #   dispatched | executor-finished-verifier-pending | verifier-passed |
-#   verifier-flagged-minor | verifier-flagged-major | committed | merged | failed
+#   verifier-flagged-minor | verifier-flagged-major | spawned | committed |
+#   rebased | merged | removed | failed
+#
+# Sequência canônica do stage do worktree (executor → orquestrador):
+#   spawned → committed → rebased → merged → removed
+# Conflito no rebase NÃO transiciona: a entrada permanece em `committed` e o
+# campo `rebase_conflict_report_path` é populado com o caminho do relatório.
+#
+# Worktree record fields (em .implementation.worktrees[]):
+#   task_id, branch, path, stage, verifier_severity, executor_started_at,
+#   last_update_at, rebase_conflict_report_path (opcional, default null)
 #
 # Per-task state.json shape (campos opcionais escritos por subcomandos posteriores):
 #   pr_url              URL do PR criado por hspec-ship (string)
@@ -63,6 +73,7 @@
 #   12 set-ship-fields chamado em estado inválido
 #   13 stage inválido (fora do enum) em upsert-worktree/set-worktree-stage
 #   14 entrada de worktree não encontrada em set-worktree-stage
+#   15 transição de stage de worktree ilegal em set-worktree-stage
 
 set -euo pipefail
 
@@ -119,10 +130,47 @@ WORKTREE_STAGES=(
   verifier-passed
   verifier-flagged-minor
   verifier-flagged-major
+  spawned
   committed
+  rebased
   merged
+  removed
   failed
 )
+
+# Transições legais para stages de worktree.
+# Sequência canônica: spawned → committed → rebased → merged → removed.
+# `failed` é alcançável a partir de qualquer stage (terminal de erro).
+# Stages legados (dispatched/verifier-*) permanecem permissivos para retro-
+# compatibilidade — somente a nova sequência canônica é validada estritamente.
+legal_worktree_stage_transitions() {
+  local from="$1"
+  case "$from" in
+    spawned)   echo "committed failed" ;;
+    committed) echo "rebased failed" ;;
+    rebased)   echo "merged failed" ;;
+    merged)    echo "removed failed" ;;
+    removed)   echo "" ;;
+    failed)    echo "" ;;
+    # Stages legados: aceitam qualquer stage válido (sem validação estrita).
+    dispatched|executor-finished-verifier-pending|verifier-passed|verifier-flagged-minor|verifier-flagged-major)
+      echo "${WORKTREE_STAGES[*]}"
+      ;;
+    *) echo "" ;;
+  esac
+}
+
+is_legal_worktree_stage_transition() {
+  local from="$1" to="$2"
+  local legal t
+  legal="$(legal_worktree_stage_transitions "$from")"
+  # Idempotente: mesma transição é sempre legal (no-op).
+  [[ "$from" == "$to" ]] && return 0
+  for t in $legal; do
+    [[ "$t" == "$to" ]] && return 0
+  done
+  return 1
+}
 
 is_valid_worktree_stage() {
   local candidate="$1"
@@ -142,7 +190,7 @@ worktree_stages_pretty() {
 # ---- Flag parsing ----
 SUBCMD="${1:-}"
 if [[ -z "$SUBCMD" ]]; then
-  echo "Uso: hspec-state.sh {get|assert --expect <list>|transition --to <status>|legal-transitions <status>|next-command <status>|set-ship-fields <pr_url> <commit_sha>|set-implementation-meta --current-wave <n> --total-waves <n>|upsert-worktree --task-id <id> --branch <b> --path <p> --stage <s> [--verifier-severity <sev>]|set-worktree-stage --task-id <id> --stage <s> [--verifier-severity <sev>]|read-implementation}" >&2
+  echo "Uso: hspec-state.sh {get|assert --expect <list>|transition --to <status>|legal-transitions <status>|next-command <status>|set-ship-fields <pr_url> <commit_sha>|set-implementation-meta --current-wave <n> --total-waves <n>|upsert-worktree --task-id <id> --branch <b> --path <p> --stage <s> [--verifier-severity <sev>] [--rebase-conflict-report-path <path>]|set-worktree-stage --task-id <id> --stage <s> [--verifier-severity <sev>] [--rebase-conflict-report-path <path>]|read-implementation}" >&2
   exit 2
 fi
 shift || true
@@ -182,6 +230,8 @@ WT_BRANCH=""
 WT_PATH=""
 WT_STAGE=""
 WT_SEVERITY=""
+WT_REBASE_CONFLICT_REPORT_PATH=""
+WT_REBASE_CONFLICT_REPORT_PATH_SET=0
 if [[ "$SUBCMD" == "set-ship-fields" ]]; then
   if [[ $# -ne 2 ]]; then
     echo "Uso: hspec-state.sh set-ship-fields <pr_url> <commit_sha>" >&2
@@ -202,6 +252,11 @@ else
       --path)              WT_PATH="${2:-}"; shift 2 ;;
       --stage)             WT_STAGE="${2:-}"; shift 2 ;;
       --verifier-severity) WT_SEVERITY="${2:-}"; shift 2 ;;
+      --rebase-conflict-report-path)
+        WT_REBASE_CONFLICT_REPORT_PATH="${2:-}"
+        WT_REBASE_CONFLICT_REPORT_PATH_SET=1
+        shift 2
+        ;;
       *) echo "Erro: flag desconhecida: $1" >&2; exit 2 ;;
     esac
   done
@@ -368,7 +423,7 @@ case "$SUBCMD" in
 
   upsert-worktree)
     if [[ -z "$WT_TASK_ID" || -z "$WT_BRANCH" || -z "$WT_PATH" || -z "$WT_STAGE" ]]; then
-      echo "Uso: hspec-state.sh upsert-worktree --task-id <id> --branch <b> --path <p> --stage <s> [--verifier-severity <sev>]" >&2
+      echo "Uso: hspec-state.sh upsert-worktree --task-id <id> --branch <b> --path <p> --stage <s> [--verifier-severity <sev>] [--rebase-conflict-report-path <path>]" >&2
       exit 2
     fi
     if ! is_valid_worktree_stage "$WT_STAGE"; then
@@ -383,6 +438,8 @@ case "$SUBCMD" in
       --arg pa "$WT_PATH" \
       --arg st "$WT_STAGE" \
       --arg sev "$WT_SEVERITY" \
+      --arg rcp "$WT_REBASE_CONFLICT_REPORT_PATH" \
+      --argjson rcp_set "$WT_REBASE_CONFLICT_REPORT_PATH_SET" \
       --arg ts "$TS" \
       '
         .implementation = (.implementation // {worktrees: []})
@@ -395,6 +452,7 @@ case "$SUBCMD" in
               path: $pa,
               stage: $st,
               verifier_severity: (if $sev == "" then null else $sev end),
+              rebase_conflict_report_path: (if $rcp_set == 1 and $rcp != "" then $rcp else null end),
               executor_started_at: $ts,
               last_update_at: $ts
             }]
@@ -403,6 +461,7 @@ case "$SUBCMD" in
             | .implementation.worktrees[$idx].path = $pa
             | .implementation.worktrees[$idx].stage = $st
             | (if $sev != "" then .implementation.worktrees[$idx].verifier_severity = $sev else . end)
+            | (if $rcp_set == 1 then .implementation.worktrees[$idx].rebase_conflict_report_path = (if $rcp == "" then null else $rcp end) else .implementation.worktrees[$idx].rebase_conflict_report_path = (.implementation.worktrees[$idx].rebase_conflict_report_path // null) end)
             | .implementation.worktrees[$idx].last_update_at = $ts
           end
         | .implementation.updated_at = $ts
@@ -414,7 +473,7 @@ case "$SUBCMD" in
 
   set-worktree-stage)
     if [[ -z "$WT_TASK_ID" || -z "$WT_STAGE" ]]; then
-      echo "Uso: hspec-state.sh set-worktree-stage --task-id <id> --stage <s> [--verifier-severity <sev>]" >&2
+      echo "Uso: hspec-state.sh set-worktree-stage --task-id <id> --stage <s> [--verifier-severity <sev>] [--rebase-conflict-report-path <path>]" >&2
       exit 2
     fi
     if ! is_valid_worktree_stage "$WT_STAGE"; then
@@ -428,17 +487,29 @@ case "$SUBCMD" in
       echo "Erro: nenhuma entrada de worktree encontrada para task_id='$WT_TASK_ID' em .implementation.worktrees" >&2
       exit 14
     fi
+    CURRENT_STAGE="$(jq -r --arg tid "$WT_TASK_ID" '
+      (.implementation.worktrees // []) | map(select(.task_id == $tid)) | .[0].stage // ""
+    ' "$TASK_STATE")"
+    if ! is_legal_worktree_stage_transition "$CURRENT_STAGE" "$WT_STAGE"; then
+      legal_pretty="$(legal_worktree_stage_transitions "$CURRENT_STAGE")"
+      [[ -z "$legal_pretty" ]] && legal_pretty="(nenhuma; stage terminal)"
+      echo "Transição de stage de worktree ilegal: $CURRENT_STAGE → $WT_STAGE. Transições legais a partir de $CURRENT_STAGE: $legal_pretty" >&2
+      exit 15
+    fi
     TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     TMP="$(mktemp "${TASK_STATE}.XXXXXX")"
     jq \
       --arg tid "$WT_TASK_ID" \
       --arg st "$WT_STAGE" \
       --arg sev "$WT_SEVERITY" \
+      --arg rcp "$WT_REBASE_CONFLICT_REPORT_PATH" \
+      --argjson rcp_set "$WT_REBASE_CONFLICT_REPORT_PATH_SET" \
       --arg ts "$TS" \
       '
         (.implementation.worktrees | map(.task_id) | index($tid)) as $idx
         | .implementation.worktrees[$idx].stage = $st
         | (if $sev != "" then .implementation.worktrees[$idx].verifier_severity = $sev else . end)
+        | (if $rcp_set == 1 then .implementation.worktrees[$idx].rebase_conflict_report_path = (if $rcp == "" then null else $rcp end) else . end)
         | .implementation.worktrees[$idx].last_update_at = $ts
         | .implementation.updated_at = $ts
         | .updated_at = $ts
