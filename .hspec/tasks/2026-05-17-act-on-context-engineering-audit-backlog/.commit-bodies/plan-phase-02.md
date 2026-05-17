@@ -1,0 +1,3 @@
+- Roteamos as três skills legadas (nuke, open-ticket, update-ticket) por `commit-task.sh` em tasks separadas porque cada uma é uma decisão de cutover independente — quebra atomicidade misturar três skills num commit só.
+- T-04 sobre worktree enum drift fica doc-only: deletar entradas legacy do `WORKTREE_STAGES` é dead-weight (B-02 já passou), e o coração de F-XS-01 é reconciliar a documentação da skill com o script.
+- T-05 bundla F-XS-04/05/06 num único commit porque os três fixes tocam arquivos disjuntos e nenhum sozinho merece commit próprio; nota autoriza split em execução se algum sub-fix balonar.

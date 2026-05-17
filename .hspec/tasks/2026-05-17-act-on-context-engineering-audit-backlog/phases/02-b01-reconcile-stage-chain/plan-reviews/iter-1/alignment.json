@@ -1,0 +1,20 @@
+{
+  "verdict": "PASS",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "task:T-05",
+      "problem": "T-05 bundles three distinct findings (F-XS-04, F-XS-05, F-XS-06) into a single task. Decision D8 calibrates B-01 at skill-affected granularity (~5 tasks), so bundling is defensible since the three sub-fixes touch disjoint files and are small (1-3 line changes each), but it is at the upper edge of the calibration and reduces per-finding reversibility relative to the rest of the plan.",
+      "evidence": "PLAN.md T-05 notes: 'This task is intentionally combined rather than split into three: each sub-fix is small (one-to-three line changes), they touch disjoint files (no merge-conflict risk), and per D8 the granularity for B-01 is skill-affected, not finding-level.' Plan emits 5 tasks total, matching D8's ~5 estimate, but a 6-task split (one per F-XS-04/05/06) would also fit.",
+      "suggested_fix": "Acceptable as-is given the notes pre-authorize splitting at execution time if any sub-fix balloons. No revision required."
+    },
+    {
+      "severity": "minor",
+      "location": "task:T-04",
+      "problem": "T-04 explicitly leaves the legacy permissive entries in `hspec-state.sh:134-170` (WORKTREE_STAGES) untouched, attributing the deletion to B-02 or a follow-up. This is documented (not silent) but should be cross-checked against the actual B-02 shipped scope, since F-XS-01's audit body recommends both the SKILL doc reconciliation AND optional enum dedup.",
+      "evidence": "PLAN.md T-04 description: 'Do NOT delete the legacy permissive entries from `hspec-state.sh:134-170` in this phase — the audit recommendation marks that deletion as \"optional ... once no in-flight task depends on them\", and dead-weight deletes for stage enums fall under B-02 (already shipped) or a follow-up. This task is documentation-side only on hspec-state.sh.' Audit table line 39: 'F-XS-01 | D | high | M | 28 | Rewrite hspec-implement-plan stage chain to point at canonical hspec-state.sh.' The primary deliverable is SKILL doc reconciliation; enum cleanup is auxiliary.",
+      "suggested_fix": "No action needed in this phase. If B-02 did not cover the legacy WORKTREE_STAGES dedup, log it as a follow-up finding rather than re-opening Phase 2."
+    }
+  ],
+  "summary": "Plan honors the grill contract end-to-end. F-XS-01..F-XS-06 are each addressable (T-01/T-02/T-03 split F-XS-03 across the three skills plus T-03 covers F-XS-02; T-04 covers F-XS-01; T-05 covers F-XS-04/05/06) satisfying D2 total-coverage. Scope discipline is clean: no frontmatter rewrites (respects D9 → B-04), no body splits (respects D9 → B-05), no bin/hspec work (respects D1 SDK placement), F-XS-07/08 substantive work explicitly deferred to B-05 per audit coverage table at line 697. T-03's F-XS-08 bundling is observational-only and explicitly hands the post_transition_commit_required column work to B-05. Granularity (~5 tasks) matches D8 skill-affected calibration. Two minor remarks: T-05 bundles three findings (defensible under D8, pre-authorized to split at execution) and T-04 explicitly defers legacy WORKTREE_STAGES enum dedup with a documented rationale (not a silent defer)."
+}
