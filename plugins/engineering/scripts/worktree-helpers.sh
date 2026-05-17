@@ -157,6 +157,26 @@ cleanup_worktree_silent() {
   return 0
 }
 
+# apply_worktree_hygiene <worktree-path>
+# Aplica configuração local de higiene a uma worktree recém-criada. Deve ser
+# invocada pelo orquestrador logo após `git worktree add`. Escopo --local
+# (NÃO global): afeta apenas esta worktree.
+#
+# - Desabilita gc.auto para evitar GC concorrente entre worktrees irmãs que
+#   compartilham o object store.
+#
+# NOTA: `git stash` é PROIBIDO dentro do executor da worktree porque o reflog
+# do stash é compartilhado entre todas as worktrees do repo (refs/stash mora
+# no .git principal), causando contaminação cruzada entre tasks paralelas.
+#
+# NOTA: cleanup de worktree DEVE usar `git worktree remove` (ver
+# cleanup_worktree_silent / print_manual_cleanup_cmd) — NUNCA `rm -rf`, que
+# deixa metadata órfã em .git/worktrees/ e corrompe o índice administrativo.
+apply_worktree_hygiene() {
+  local wt_path="${1:?uso: apply_worktree_hygiene <worktree-path>}"
+  git -C "$wt_path" config --local gc.auto 0
+}
+
 # print_manual_cleanup_cmd <path> <branch>
 # Emite EXATAMENTE a string literal de cleanup manual (decisão #8). Forma única.
 print_manual_cleanup_cmd() {
