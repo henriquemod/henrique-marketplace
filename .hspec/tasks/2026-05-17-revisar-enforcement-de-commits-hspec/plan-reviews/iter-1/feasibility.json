@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "All 9 tasks have well-formed T-NN ids, non-empty names, descriptions, files_to_touch arrays, and verification_criteria arrays. depends_on arrays reference only existing task ids, with no duplicates and no cycles (T-01 root; T-02->T-01; T-03->T-02; T-04->T-01; T-05..T-08->T-02; T-09->T-05..T-08). The JSON is mechanically executable by the wave-based dispatcher.",
+  "issues": []
+}
