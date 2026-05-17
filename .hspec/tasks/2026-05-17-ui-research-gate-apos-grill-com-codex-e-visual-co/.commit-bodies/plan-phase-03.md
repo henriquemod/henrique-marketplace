@@ -1,0 +1,5 @@
+- O `check-gates.sh` declarativo é o único denominador comum real entre os dois gates — manter a iteração na lista `[ui, research]` num script só evita que cada gate futuro precise de cirurgia em `hspec-create-plan`.
+- A heurística de detecção fica no grill (não no plan-time) porque a decisão sobre a natureza da task pertence à fase de deep-thinking; `hspec-create-plan` só lê a flag persistida e bloqueia, sem reabrir contexto da task.
+- Flags individuais `--skip-ui-phase` / `--skip-research` privilegiam descobribilidade sobre genericidade — o universo atual é dois gates e a explosão de superfície é trivial; CSV ou `--skip-gate <name>` repetível arriscam pior DX em troca de extensibilidade abstrata.
+- Migração de schema é preguiçosa: tasks existentes ganham `required: false` no primeiro `hspec-create-plan` posterior — não precisa de batch migration porque o gate só age quando `required: true`.
+- Inclui no commit os bodies (.commit-bodies/plan-phase-0{1,2}.md) que documentam os commits anteriores desta sessão e ficaram pendentes no tracking.
