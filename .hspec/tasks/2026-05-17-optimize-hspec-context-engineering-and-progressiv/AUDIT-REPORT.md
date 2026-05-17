@@ -22,7 +22,66 @@ Each finding is rendered as a level-3 subsection: `### <ID> — <short title>`.
 
 ## 1. Executive summary
 
-<!-- EXEC-SUMMARY: filled by T-12 -->
+Across 56 findings, duplication is concentrated in commit-protocol and forbidden-subject boilerplates replicated 4–6 times across every stage skill, with the central anti-pattern lists already drifting in wording. Progressive-disclosure opportunities are dominated by four to five oversized `SKILL.md` files (hspec-implement-plan at 576 lines, hspec-create-plan at 415, hspec-grill at 340, hspec-update-ticket at 283, hspec-audit at 279), all of which embed sub-procedures that fit the existing `*-FORMAT.md` companion convention. The biggest dead-weight cluster is unused CLI flags (`--background`, `--strict`, `--validate-only`, `pr-review` stage) and the legacy worktree stage enum in `hspec-state.sh` that still acts as the authoritative reference inside `hspec-implement-plan/SKILL.md`. Cross-skill drift centers on the worktree stage chain (script vs SKILL), the broken `commit-task.sh` path in `hspec-update-ticket`, and two skills (hspec-nuke, hspec-open-ticket) that bypass the commit gateway entirely with the abolished `[hspec/<slug>]` prefix. External-axis findings recommend adopting GSD-style `<required_reading>` declarative includes, a shared `references/` library (context-budget doctrine, gate taxonomy, dead-weight rubric, trigger-surface descriptions), and a centralized `hspec-sdk` CLI plus context/loop instrumentation hooks.
+
+| ID | Axis | Severity | Effort | Quick-win | Recommendation |
+|---|---|---|---|---|---|
+| F-DUP-02 | A | high | S | 29 | Move forbidden-subject/body list to shared `COMMIT-FORBIDDEN.md`; reference from four skills. |
+| F-DW-15 | C | high | S | 29 | Remove `--background` from `hspec-ui-research` call until script supports it. |
+| F-XS-02 | D | high | S | 29 | Fix `hspec-update-ticket` paths to drop the wrong `lib/` segment. |
+| F-EXT-03 | E | high | S | 29 | Author `shared/CONTEXT-BUDGET.md` codifying read-depth and alarm thresholds. |
+| F-DUP-01 | A | high | M | 28 | Extract canonical commit-task.sh recipe into `shared/COMMIT-PROTOCOL.md`. |
+| F-DUP-06 | A | high | M | 28 | Extract research-dispatch JSON schema into `lib/research-schema.json`. |
+| F-DUP-09 | A | high | M | 28 | Expose stage enum via `hspec-state.sh stages --json`; drop skill copy. |
+| F-PD-01 | B | high | M | 28 | Split hspec-implement-plan into WORKTREE-LANE / LEGACY-LANE / EXECUTOR-PROMPT companions. |
+| F-PD-02 | B | high | M | 28 | Extract Gatekeeper sub-procedure and shared forbidden-list out of hspec-create-plan. |
+| F-DW-12 | C | high | M | 28 | Remove legacy worktree stages from `hspec-state.sh` and purge from skill docs. |
+| F-XS-01 | D | high | M | 28 | Rewrite hspec-implement-plan stage chain to point at canonical `hspec-state.sh`. |
+| F-XS-03 | D | high | M | 28 | Route hspec-nuke and hspec-open-ticket through `commit-task.sh`; drop `[hspec/<slug>]`. |
+| F-XS-04 | D | high | M | 28 | Harmonize `ui` and `research` state.json blocks; align gating preconditions. |
+| F-XS-06 | D | high | M | 28 | Source `find_hspec_root` from lib; cite ADR enum; fix env-var docstring. |
+| F-EXT-02 | E | high | M | 28 | Create `shared/` reference files for language, transitions, commits, state. |
+| F-EXT-05 | E | high | M | 28 | Author `shared/GATES.md` with gate taxonomy, prompt patterns, stall detection. |
+| F-EXT-06 | E | high | M | 28 | Rewrite skill descriptions as WHAT+WHEN+positive+negative trigger surfaces. |
+| F-XS-08 | D | high | L | 27 | Add `post_transition_commit_required` column to `legal_transitions` table. |
+| F-EXT-01 | E | high | L | 27 | Introduce `<required_reading>` include block; move detail to companions. |
+| F-DUP-03 | A | med | S | 19 | Replace 60+ "scripts emit en-US" copies with single LANGUAGE-POLICY pointer. |
+| F-DUP-04 | A | med | S | 19 | Collapse duplicate pre-conditions blocks within each affected SKILL.md. |
+| F-DUP-05 | A | med | S | 19 | Canonicalize web-research scope disclaimer in one file; link from four. |
+| F-DUP-07 | A | med | S | 19 | Declare stage enum once in `commit-task.sh`; remove skill restatements. |
+| F-DUP-08 | A | med | S | 19 | Source `lib/hspec_common.sh` from add-decision, compute-waves, extract-plan. |
+| F-PD-03 | B | med | S | 19 | Extract synthesis-check and UI anchor regex into companion/shared files. |
+| F-PD-05 | B | med | S | 19 | Lift hspec-update-ticket transition resolution into `TRANSITION-PROTOCOL.md`. |
+| F-PD-06 | B | med | S | 19 | Lift hspec-audit Step 5 archive-commit into `ARCHIVE-COMMIT.md`. |
+| F-PD-07 | B | med | S | 19 | Move Jira shape blocks into shared `JIRA-SHAPES.md`; reference from three skills. |
+| F-PD-08 | B | med | S | 19 | Extract Agent A/B prompts and verdict-tier table into companion files. |
+| F-PD-09 | B | med | S | 19 | Add TOC or split oversized `VISUAL-COMPANION.md` by brainstorming step. |
+| F-DW-01 | C | med | S | 19 | Remove architectural-ambiguity TODO from hspec-audit SKILL.md. |
+| F-DW-02 | C | med | S | 19 | Remove hspec-implement-plan bootstrap caveat; relocate to debriefing if needed. |
+| F-DW-03 | C | med | S | 19 | Remove "Reversão da decisão #6" callout; preserve rationale in ADR/debriefing. |
+| F-DW-07 | C | med | S | 19 | Trim hspec-pr-comments-review trigger-phrase bloat to one canonical sentence. |
+| F-DW-13 | C | med | S | 19 | Remove unused `pr-review` stage from `commit-task.sh` validator. |
+| F-DW-14 | C | med | S | 19 | Delete dead `_emit_stub` and `vault_adr_path` helpers in grill_vault.py. |
+| F-XS-05 | D | med | S | 19 | Cite `_REQUIRED_CHILDREN` tuple and align T-id regex with `commit-task.sh`. |
+| F-EXT-04 | E | med | S | 19 | Add four-signal dead-weight rubric to context-budget doctrine. |
+| F-PD-11 | B | med | M | 18 | Split hspec-state.sh monolithic header into per-subcommand `--help` chunks. |
+| F-XS-07 | D | med | M | 18 | Encode per-stage Conventional-Commit type whitelist in `commit-task.sh`. |
+| F-EXT-07 | E | med | L | 17 | Plan `bin/hspec-sdk` consolidation as a follow-on phase. |
+| F-EXT-08 | E | med | L | 17 | Record context/loop instrumentation hooks as follow-on after refactor. |
+| F-DUP-10 | A | low | S | 9 | Fold working-tree-clean precondition into shared COMMIT-PROTOCOL/PRECONDITIONS. |
+| F-PD-10 | B | low | S | 9 | Move hspec-ship sentinel-fill prose into existing `SENTINELS.md` companion. |
+| F-PD-12 | B | low | S | 9 | Extract research-dispatch pinned model IDs into `lib/research-config.sh`. |
+| F-DW-04 | C | low | S | 9 | Remove hspec-new-task defensive "state oracle" section. |
+| F-DW-05 | C | low | S | 9 | Relocate hspec-nuke Recovery section to lazy-load `RECOVERY.md`. |
+| F-DW-06 | C | low | S | 9 | Relocate hspec-open-ticket failure-semantics to `FAILURE-RECOVERY.md`. |
+| F-DW-08 | C | low | S | 9 | Remove restated hard rule 8 in hspec-ship; keep Step 10 source of truth. |
+| F-DW-09 | C | low | S | 9 | Demote or remove hspec-ui-research manual-invocation tolerance section. |
+| F-DW-10 | C | low | S | 9 | Relocate hspec-update-ticket state-write-failure recovery to companion. |
+| F-DW-11 | C | low | S | 9 | Remove cascade-disclaimer gloss in web-research; keep normative pseudocode. |
+| F-DW-16 | C | low | S | 9 | Remove unused `--strict` flag from research-dispatch.sh. |
+| F-DW-17 | C | low | S | 9 | Remove unused `--validate-only` flag from extract-plan.sh. |
+| F-DW-18 | C | low | S | 9 | Relocate T-07 investigation comment to originating task's notes. |
+| F-PD-04 | B | low | L | 7 | Adopt `*-FORMAT.md`/`*-PROTOCOL.md` convention as the template for future splits. |
 
 ## 2. Axis A — Duplication
 
