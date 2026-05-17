@@ -1,0 +1,115 @@
+{
+  "task_slug": "2026-05-17-hspec-pr-comments-review",
+  "decisions": [
+    {
+      "id": 1,
+      "question": "Como a hspec-pr-comments-review se posiciona no state-machine do hspec?",
+      "decision": "Sem novo status: a skill roda em estado 'shipped', é invocável N vezes (uma por rodada de review), e não bloqueia hspec-archive. A trilha auditável vem dos artefatos da task, não de uma transição de status.",
+      "rationale": "Fiel ao requisito 'opcional e não-bloqueante para o archive' do TASK.md. PRs podem ser aprovados sem nenhum comentário, então um status intermediário criaria uma transição obrigatória que muitas tasks pularão. Loop pós-ship também casa com a realidade de que reviews chegam em ondas.",
+      "alternatives_considered": [
+        "Novo status intermediário 'review-resolved' entre shipped e archive"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T15:56:19Z",
+      "links_to": []
+    },
+    {
+      "id": 2,
+      "question": "A skill subsume pr-review-resolver, delega, ou bifurca?",
+      "decision": "Subsumir. O conteúdo de pr-review-resolver/SKILL.md vira parte de plugins/engineering/skills/hspec-pr-comments-review/SKILL.md (adaptado ao framework). A skill original é removida do projeto.",
+      "rationale": "Usuário não quer manter pr-review-resolver no projeto — foi colocada na raiz só como referência inicial. Único ponto de verdade alinha com o padrão hspec (cada skill é o owner do seu estágio).",
+      "alternatives_considered": [
+        "Delegar (skill fina chamando pr-review-resolver)",
+        "bifurcar (cópia + drift)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T15:58:56Z",
+      "links_to": []
+    },
+    {
+      "id": 3,
+      "question": "Qual o pré-requisito de estado para invocar hspec-pr-comments-review?",
+      "decision": "Estado da task ativa deve ser 'shipped'. Estados anteriores (initialized, grilled, planned, implementing, implemented, auditing, audited) são rejeitados com mensagem pt-BR canônica via hspec-state.sh assert --expect shipped.",
+      "rationale": "Não faz sentido revisar comentários de um PR que ainda não foi aberto. ship é justamente o estágio que abre o PR e persiste pr_url; usar essa fronteira como gate elimina a ambiguidade.",
+      "alternatives_considered": [
+        "Aceitar audited (e abrir PR sob demanda); aceitar qualquer estado e tolerar ausência de pr_url"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T15:59:06Z",
+      "links_to": []
+    },
+    {
+      "id": 4,
+      "question": "Onde mora a trilha de auditoria pós-review dentro da task?",
+      "decision": "Diretório .hspec/tasks/<slug>/pr-review/ com um arquivo Markdown por rodada (round-01.md, round-02.md, ...). Cada arquivo documenta a rodada inteira: threads analisados, verdicts, ações tomadas (fix commits / rebuttals) e o porquê.",
+      "rationale": "Um PR pode ter várias rodadas de review; granularidade por arquivo deixa cada rodada explícita e auditável isoladamente. Casa com o pedido do TASK.md de que essa trilha vá junto no archive (o hspec-archive já carrega o diretório inteiro da task).",
+      "alternatives_considered": [
+        "Arquivo único PR-REVIEW.md append-only; anexar entradas ao decisions.json existente com phase pr-review"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T16:00:29Z",
+      "links_to": []
+    },
+    {
+      "id": 5,
+      "question": "Como os commits da skill são modelados no commit-task.sh?",
+      "decision": "Introduzir novo stage 'pr-review' no enum aceito por commit-task.sh + lib/hspec_commit.sh. Granularidade: (a) um commit por thread HIGH-CONFIDENCE corrigido (--stage pr-review --type fix|refactor|chore conforme couber); (b) um commit terminal único da rodada com o artefato pr-review/round-NN.md (--stage pr-review --type docs).",
+      "rationale": "1:1 thread↔commit preserva rastreabilidade (round-NN.md lista os hashes). Commit terminal único do artefato evita re-tocar o arquivo a cada code-fix e garante que o registro seja escrito depois que todos os hashes existem. Stage dedicado mantém a auditabilidade do framework (sem reusar 'implement' ou outro stage com semântica diferente).",
+      "alternatives_considered": [
+        "Code-fixes agrupados num commit por rodada; round-NN.md re-staged incrementalmente a cada code-fix; reusar stage 'implement'"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T16:02:19Z",
+      "links_to": []
+    },
+    {
+      "id": 6,
+      "question": "hspec-archive deve avisar sobre threads de PR não-resolvidos?",
+      "decision": "Silêncio total. Archive permanece exatamente como é hoje: determinístico, sem rede, sem consulta ao GitHub. Nenhum gate, nenhum aviso.",
+      "rationale": "Archive determinístico é propriedade valiosa (offline, sem auth gh, sem flakiness). Notificações nativas do GitHub já cobrem o lembrete de comentário pendente. Manter (A) preserva o requisito 'não-bloqueante' do TASK.md em sua forma mais pura — archive nem precisa saber que pr-comments-review existe.",
+      "alternatives_considered": [
+        "Aviso não-bloqueante via gh API (B); aviso heurístico baseado em estado de pr-review/ (C)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T16:04:09Z",
+      "links_to": []
+    },
+    {
+      "id": 7,
+      "question": "A skill faz push automático ao final da rodada?",
+      "decision": "Push automático com confirmação explícita do usuário. Após o commit terminal do round-NN.md, dispara AskUserQuestion pt-BR ('Push pro remote agora? Confirmar / Cancelar') antes do git push. Confirmação default-safe (sem default destrutivo).",
+      "rationale": "Push é parte de 'selar a rodada' — o ponto da skill é responder ao reviewer, e commits locais derrotam o propósito. Mas side-effect de rede merece confirmação explícita; usuário fica no controle sem ter que invocar push manualmente em paralelo.",
+      "alternatives_considered": [
+        "Push automático sem prompt (A puro); sem push",
+        "manual sempre (C); flag --no-push como override"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T16:05:21Z",
+      "links_to": []
+    },
+    {
+      "id": 8,
+      "question": "Comportamento quando o PR não tem threads não-resolvidos no momento da invocação?",
+      "decision": "Reporta em pt-BR ('Nenhum thread não-resolvido no PR <url>. Nada a fazer.') e sai. Zero commit, zero round-NN.md, zero mudança de estado. Invocação totalmente idempotente.",
+      "rationale": "Skill será invocada repetidamente ao longo da vida do PR (uma vez por onda de reviewers); commits no-op poluiriam git log e o archive carregaria arquivos vazios. O PR no GitHub já é a fonte da verdade de 'estava limpo neste momento'.",
+      "alternatives_considered": [
+        "Criar round-NN.md vazio e commitar como registro; perguntar via AskUserQuestion"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T16:06:03Z",
+      "links_to": []
+    },
+    {
+      "id": 9,
+      "question": "O que acontece com o diretório pr-review-resolver/ na raiz do projeto?",
+      "decision": "Reaproveitar pr-review-resolver/scripts/fetch_unresolved_threads.py movendo-o para plugins/engineering/skills/hspec-pr-comments-review/scripts/, apagar o pr-review-resolver/SKILL.md e o resto do diretório. Tudo no escopo desta task — cut limpo, sem coexistência das duas skills no repo.",
+      "rationale": "O script Python já cobre a query GraphQL de threads não-resolvidos e é o único asset técnico que vale preservar. O SKILL.md vira o ponto de verdade dentro do plugin hspec. Coexistência confundiria quem ler o repo.",
+      "alternatives_considered": [
+        "Apagar tudo e reescrever o fetch do zero; deixar a remoção para task posterior (B)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T16:07:12Z",
+      "links_to": []
+    }
+  ]
+}
