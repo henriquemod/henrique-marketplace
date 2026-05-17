@@ -284,13 +284,17 @@ When you judge that mutual understanding has been reached — open questions res
 
 If the user picks "Continuar", keep grilling. If "Concluir":
 
-1. Write `FINDINGS.md` per [FINDINGS-FORMAT.md](./FINDINGS-FORMAT.md). Four sections: narrative thread, out-of-scope, open-for-planner, suggested entry points.
-2. Verify `CONTEXT.md` reflects all resolved terms (catch-up pass if any were missed inline).
-3. Update `.hspec/tasks/<slug>/state.json` → `{"status": "grilled", "updated_at": "..."}`.
-4. Author `.hspec/tasks/<slug>/.commit-bodies/grill.md` per the 0-3 prose-bullet format described in Step 4 above (file may be empty if no prose bullet is warranted).
-5. Invoke `plugins/engineering/scripts/commit-task.sh --stage grill --subject "docs(<thematic-scope>): <thematic-description>" --body-file .hspec/tasks/<slug>/.commit-bodies/grill.md` (or `--body "..."` for an inline override). The subject is thematic and NEVER includes the slug or the word `grill`.
-6. As truly-final step, invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero exit, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop.
-7. Output: "Grill concluído. N decisões registradas. Próximo passo: `/engineering:hspec-create-plan`."
+1. Write `FINDINGS.md` per [FINDINGS-FORMAT.md](./FINDINGS-FORMAT.md). Five sections: narrative thread, scope (resolved), out-of-scope, open-for-planner, suggested entry points.
+2. **Rewrite the `TASK.md` Scope placeholders to point at the resolved scope.** Per decisions #6 and #7, this is **two literal Edits** to `.hspec/tasks/<slug>/TASK.md` — no new script, no `grill_vault.py` subcommand:
+   - Under `**In:**`, replace the line `- *A definir durante o grill.*` with `- _Resolved in FINDINGS.md §Scope._`.
+   - Under `**Out:**`, replace the line `- *A definir durante o grill.*` with `- _Resolved in FINDINGS.md §Scope._`.
+   The pointer line is en-US per the policy and matches the literal string locked in decision #6.
+3. Verify `CONTEXT.md` reflects all resolved terms (catch-up pass if any were missed inline).
+4. Update `.hspec/tasks/<slug>/state.json` → `{"status": "grilled", "updated_at": "..."}`.
+5. Author `.hspec/tasks/<slug>/.commit-bodies/grill.md` per the 0-3 prose-bullet format described in Step 4 above (file may be empty if no prose bullet is warranted).
+6. Invoke `plugins/engineering/scripts/commit-task.sh --stage grill --subject "docs(<thematic-scope>): <thematic-description>" --body-file .hspec/tasks/<slug>/.commit-bodies/grill.md` (or `--body "..."` for an inline override). The subject is thematic and NEVER includes the slug or the word `grill`.
+7. As truly-final step, invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero exit, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop.
+8. Output: "Grill concluído. N decisões registradas. Próximo passo: `/engineering:hspec-create-plan`."
 
 ## Hard rules
 
