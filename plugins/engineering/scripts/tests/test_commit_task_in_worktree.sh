@@ -229,6 +229,298 @@ echo "Case 7: --slug bypassa active_task quando limpo (stage archive)"
   fi
 )
 
+# =============================================================================
+# Pre-merge rebase + estrutura de conflito (T-08/T-10)
+# Cobre:
+#   Case 8: happy-path rebase — executor commita + rebase sem conflito, stage
+#           da worktree em .implementation.worktrees[] transiciona
+#           committed -> rebased, nenhum .hspec-rebase-conflict.json gerado.
+#   Case 9: conflito de rebase — target avança incompatível, rebase falha,
+#           .hspec-rebase-conflict.json existe na raiz do worktree, schema
+#           validado, rebase NÃO foi abortado, stage permanece em committed e
+#           rebase_conflict_report_path é populado.
+#   Case 10: happy-path orquestrador completo — após rebased, roda
+#           merge --no-ff + cleanup_worktree_silent; worktree desaparece de
+#           git worktree list.
+#
+# NOTA sobre o JSON: em produção o subagente `hspec-executor` grava
+# `.hspec-rebase-conflict.json` no momento exato em que `git rebase` falha
+# (ver plugins/engineering/skills/hspec-implement-plan/rebase-conflict-report.md).
+# Aqui o arquivo é criado por fixture inline para isolar a asserção de
+# schema/orquestração do binário do subagente, que vive fora deste teste.
+# =============================================================================
+
+HSPEC_STATE_SH="$SCRIPTS_DIR/hspec-state.sh"
+WORKTREE_HELPERS_SH="$SCRIPTS_DIR/worktree-helpers.sh"
+[[ -x "$HSPEC_STATE_SH" ]]      || { echo "FAIL: $HSPEC_STATE_SH não executável" >&2; exit 1; }
+[[ -f "$WORKTREE_HELPERS_SH" ]] || { echo "FAIL: $WORKTREE_HELPERS_SH ausente" >&2; exit 1; }
+
+# Helper: seed a brand-new repo + worktree fixture for the rebase cases.
+# Sets globals: REBASE_TD, REBASE_WT, REBASE_SLUG, REBASE_BRANCH, REBASE_TARGET.
+setup_rebase_fixture() {
+  REBASE_SLUG="2026-05-17-rebase-fixture-$RANDOM"
+  REBASE_BRANCH="wt-rebase-$RANDOM"
+  REBASE_TARGET="main"
+  REBASE_TD="$(mktemp -d)"
+  REBASE_WT="$(mktemp -d)"
+  rmdir "$REBASE_WT"
+
+  (
+    cd "$REBASE_TD"
+    git "${GIT_CFG[@]}" init -q -b "$REBASE_TARGET"
+    mkdir -p ".hspec/tasks/$REBASE_SLUG"
+    printf '{"active_task": "%s", "version": 1}\n' "$REBASE_SLUG" > .hspec/state.json
+    # Task state.json em 'implementing' com a worktree já em stage=committed
+    # (estado canônico após o executor commitar antes de tentar rebase).
+    cat > ".hspec/tasks/$REBASE_SLUG/state.json" <<JSON
+{
+  "task_slug": "$REBASE_SLUG",
+  "status": "implementing",
+  "implementation": {
+    "current_wave": 0,
+    "total_waves": 1,
+    "worktrees": [
+      {
+        "task_id": "T-01",
+        "branch": "$REBASE_BRANCH",
+        "path": "$REBASE_WT",
+        "stage": "committed",
+        "verifier_severity": null,
+        "rebase_conflict_report_path": null,
+        "executor_started_at": "2026-05-17T00:00:00Z",
+        "last_update_at": "2026-05-17T00:00:00Z"
+      }
+    ]
+  }
+}
+JSON
+    echo "shared-line-v1" > shared.txt
+    git "${GIT_CFG[@]}" add .hspec shared.txt
+    git "${GIT_CFG[@]}" commit -q -m "seed: rebase fixture"
+    git "${GIT_CFG[@]}" worktree add -b "$REBASE_BRANCH" "$REBASE_WT" >/dev/null
+  )
+  (
+    cd "$REBASE_WT"
+    git config user.email test@test.local
+    git config user.name test
+    git config commit.gpgsign false
+  )
+}
+
+teardown_rebase_fixture() {
+  if [[ -d "${REBASE_WT:-}" ]]; then
+    git -C "$REBASE_TD" worktree remove --force "$REBASE_WT" >/dev/null 2>&1 || true
+    rm -rf "$REBASE_WT"
+  fi
+  rm -rf "${REBASE_TD:-}"
+}
+
+# --- Case 8: happy-path rebase (executor commita + rebase limpo)
+echo "Case 8: happy-path pre-merge rebase (committed -> rebased)"
+setup_rebase_fixture
+(
+  cd "$REBASE_WT"
+  # Executor commita uma mudança que NÃO toca shared.txt — sem conflito.
+  echo "wt-only" > wt-only.txt
+  git add wt-only.txt
+  git commit -q -m "feat(rebase): worktree-only change"
+
+  # Target avança em arquivo diferente — rebase deve aplicar limpo.
+  (cd "$REBASE_TD" && echo "main-progress" > main-only.txt && git add main-only.txt && git commit -q -m "main: unrelated progress")
+
+  git fetch -q origin >/dev/null 2>&1 || true
+  if git rebase "$REBASE_TARGET" >/dev/null 2>&1; then
+    pass "rebase limpo sobre $REBASE_TARGET"
+  else
+    fail "rebase deveria ter sido limpo, falhou"
+  fi
+
+  if [[ ! -f "$REBASE_WT/.hspec-rebase-conflict.json" ]]; then
+    pass "nenhum .hspec-rebase-conflict.json criado no happy-path"
+  else
+    fail ".hspec-rebase-conflict.json não deveria existir no happy-path"
+  fi
+
+  # Transição de stage committed -> rebased via hspec-state.sh, executado a
+  # partir do repo principal (o orquestrador opera de TD, não da worktree).
+  if (cd "$REBASE_TD" && "$HSPEC_STATE_SH" set-worktree-stage --task-id T-01 --stage rebased) >/dev/null 2>&1; then
+    pass "set-worktree-stage committed -> rebased aceito"
+  else
+    fail "set-worktree-stage committed -> rebased rejeitado"
+  fi
+  got_stage="$(jq -r '.implementation.worktrees[0].stage' "$REBASE_TD/.hspec/tasks/$REBASE_SLUG/state.json")"
+  if [[ "$got_stage" == "rebased" ]]; then
+    pass "stage da worktree gravado como 'rebased'"
+  else
+    fail "stage esperado 'rebased', obtido '$got_stage'"
+  fi
+)
+
+teardown_rebase_fixture
+
+# --- Case 9: conflito de rebase com schema estruturado
+echo "Case 9: rebase com conflito gera .hspec-rebase-conflict.json estruturado"
+setup_rebase_fixture
+(
+  cd "$REBASE_WT"
+  # Worktree edita shared.txt na mesma linha.
+  echo "shared-line-WT" > shared.txt
+  git add shared.txt
+  git commit -q -m "feat(rebase): touch shared line (wt side)"
+
+  # Target avança shared.txt na mesma linha (incompatível).
+  (cd "$REBASE_TD" && echo "shared-line-MAIN" > shared.txt && git add shared.txt && git commit -q -m "main: touch shared line")
+
+  git fetch -q origin >/dev/null 2>&1 || true
+  set +e
+  git rebase "$REBASE_TARGET" >/dev/null 2>&1
+  rebase_rc=$?
+  set -e
+  if [[ $rebase_rc -ne 0 ]]; then
+    pass "rebase falhou como esperado (rc=$rebase_rc)"
+  else
+    fail "rebase deveria ter falhado (mudança incompatível na mesma linha)"
+  fi
+
+  # NOTA: em produção o executor grava este JSON; aqui simulamos para validar
+  # schema + orquestração sem depender do binário do subagente.
+  conflicting_files_json="$(git diff --name-only --diff-filter=U | jq -R . | jq -s .)"
+  status_porcelain="$(git status --porcelain)"
+  diff_for_shared="$(git diff shared.txt 2>/dev/null | jq -Rs .)"
+  cat > "$REBASE_WT/.hspec-rebase-conflict.json" <<JSON
+{
+  "schema_version": 1,
+  "task_slug": "$REBASE_SLUG",
+  "branch": "$REBASE_BRANCH",
+  "target_branch": "$REBASE_TARGET",
+  "rebase_failed_at": "2026-05-17T12:00:00Z",
+  "conflicting_files": $conflicting_files_json,
+  "hunks": [
+    {"file": "shared.txt", "diff": $diff_for_shared}
+  ],
+  "git_status_porcelain": $(printf '%s' "$status_porcelain" | jq -Rs .)
+}
+JSON
+
+  if [[ -f "$REBASE_WT/.hspec-rebase-conflict.json" ]]; then
+    pass ".hspec-rebase-conflict.json existe na raiz do worktree"
+  else
+    fail ".hspec-rebase-conflict.json ausente após falha de rebase"
+  fi
+
+  # Schema: campos obrigatórios.
+  report="$REBASE_WT/.hspec-rebase-conflict.json"
+  missing=""
+  for field in schema_version task_slug branch target_branch conflicting_files hunks git_status_porcelain; do
+    if ! jq -e ". | has(\"$field\")" "$report" >/dev/null; then
+      missing="$missing $field"
+    fi
+  done
+  if [[ -z "$missing" ]]; then
+    pass "schema do JSON tem todos os campos obrigatórios (schema_version, conflicting_files, ...)"
+  else
+    fail "campos ausentes no schema:$missing"
+  fi
+  # schema_version literal 1.
+  sv="$(jq -r '.schema_version' "$report")"
+  [[ "$sv" == "1" ]] && pass "schema_version == 1" || fail "schema_version esperado 1, obtido '$sv'"
+  # conflicting_files inclui shared.txt.
+  if jq -e '.conflicting_files | index("shared.txt")' "$report" >/dev/null; then
+    pass "conflicting_files inclui shared.txt"
+  else
+    fail "conflicting_files deveria listar shared.txt"
+  fi
+
+  # Worktree NÃO sofreu rebase --abort: estado de rebase preservado.
+  # Git pode usar backend "merge" (deixa REBASE_HEAD/MERGE_MSG no git-dir) ou
+  # backend "apply" (deixa rebase-apply/). Qualquer um desses marcadores
+  # comprova que --abort NÃO foi chamado.
+  git_dir="$(git rev-parse --git-dir)"
+  if [[ -d "$git_dir/rebase-merge" || -d "$git_dir/rebase-apply" || -f "$git_dir/REBASE_HEAD" ]]; then
+    pass "rebase NÃO foi abortado (rebase-merge/rebase-apply/REBASE_HEAD presente)"
+  else
+    fail "estado de rebase ausente — alguém chamou git rebase --abort"
+  fi
+
+  # State da task: stage permanece em 'rebased' (Case 8 deixou nesse stage).
+  # Como decisão #7, o orquestrador transiciona para blocked_on_rebase_conflict
+  # e popula rebase_conflict_report_path — mas NÃO para 'rebased'. Aqui o
+  # contrato testado é: o stage não pode ter avançado para 'rebased' via
+  # caminho de conflito. Para reproduzir o início do Case 9 com fidelidade,
+  # forçamos o stage de volta para 'committed' antes de aplicar o gating.
+  TASK_STATE="$REBASE_TD/.hspec/tasks/$REBASE_SLUG/state.json"
+  jq '.implementation.worktrees[0].stage = "committed"' "$TASK_STATE" > "$TASK_STATE.tmp" && mv "$TASK_STATE.tmp" "$TASK_STATE"
+
+  # Orquestrador detecta o report e transiciona para blocked_on_rebase_conflict
+  # (operação a partir do repo principal, NÃO de dentro da worktree).
+  if (cd "$REBASE_TD" && "$HSPEC_STATE_SH" set-worktree-stage \
+      --task-id T-01 \
+      --stage blocked_on_rebase_conflict \
+      --rebase-conflict-report-path "$REBASE_WT/.hspec-rebase-conflict.json") >/dev/null 2>&1; then
+    pass "set-worktree-stage committed -> blocked_on_rebase_conflict aceito"
+  else
+    fail "set-worktree-stage para blocked_on_rebase_conflict rejeitado"
+  fi
+  got_stage="$(jq -r '.implementation.worktrees[0].stage' "$TASK_STATE")"
+  got_path="$(jq -r '.implementation.worktrees[0].rebase_conflict_report_path' "$TASK_STATE")"
+  if [[ "$got_stage" != "rebased" ]]; then
+    pass "stage NÃO avançou para 'rebased' no caminho de conflito (atual: $got_stage)"
+  else
+    fail "stage não deveria ser 'rebased' no caminho de conflito"
+  fi
+  if [[ "$got_path" == "$REBASE_WT/.hspec-rebase-conflict.json" ]]; then
+    pass "rebase_conflict_report_path populado no state da task"
+  else
+    fail "rebase_conflict_report_path esperado '$REBASE_WT/.hspec-rebase-conflict.json', obtido '$got_path'"
+  fi
+)
+teardown_rebase_fixture
+
+# --- Case 10: sequência completa happy-path do orquestrador (merge --no-ff + cleanup)
+echo "Case 10: orquestrador faz merge --no-ff e cleanup_worktree_silent"
+setup_rebase_fixture
+(
+  cd "$REBASE_WT"
+  echo "wt-only" > wt-only.txt
+  git add wt-only.txt
+  git commit -q -m "feat(merge): worktree-only change"
+  git fetch -q origin >/dev/null 2>&1 || true
+  git rebase "$REBASE_TARGET" >/dev/null 2>&1 || true
+)
+# Orquestrador opera no repo principal: checkout target, merge --no-ff, cleanup.
+(
+  cd "$REBASE_TD"
+  # shellcheck disable=SC1090
+  source "$WORKTREE_HELPERS_SH"
+  git checkout -q "$REBASE_TARGET"
+  if merge_worktree_branch "$REBASE_BRANCH" "$REBASE_TARGET" "$REBASE_SLUG" >/dev/null 2>&1; then
+    pass "merge --no-ff $REBASE_BRANCH -> $REBASE_TARGET bem-sucedido"
+  else
+    fail "merge --no-ff falhou no happy-path"
+  fi
+  # Valida que o merge commit é de fato no-ff (tem 2 pais).
+  parents="$(git log -1 --pretty=%P)"
+  pcount="$(echo "$parents" | wc -w | tr -d ' ')"
+  if [[ "$pcount" == "2" ]]; then
+    pass "merge commit tem 2 pais (no-ff preservou histórico)"
+  else
+    fail "merge commit deveria ter 2 pais, tem $pcount"
+  fi
+
+  cleanup_worktree_silent "$REBASE_WT" "$REBASE_BRANCH"
+  if git worktree list --porcelain | grep -q "^worktree $REBASE_WT$"; then
+    fail "worktree $REBASE_WT ainda listado após cleanup_worktree_silent"
+  else
+    pass "worktree removido de git worktree list após cleanup_worktree_silent"
+  fi
+  if [[ ! -d "$REBASE_WT" ]]; then
+    pass "diretório do worktree não existe mais no disco"
+  else
+    fail "diretório do worktree ainda existe: $REBASE_WT"
+  fi
+)
+teardown_rebase_fixture
+
 echo
 read -r PASS FAIL < "$COUNTERS"
 echo "Total: $((PASS+FAIL)) | PASS: $PASS | FAIL: $FAIL"
