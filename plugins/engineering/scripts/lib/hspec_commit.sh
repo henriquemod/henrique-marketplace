@@ -36,7 +36,7 @@ hspec_stage_default_type() {
     grill|create-plan|audit|debrief)
       echo "docs"
       ;;
-    new-task|archive|update-ticket)
+    new-task|archive|update-ticket|nuke)
       echo "chore"
       ;;
     implement-plan|implement)

@@ -1,0 +1,2 @@
+- Routes `hspec-nuke` through `commit-task.sh` so the destructive escape hatch shares the same Conventional-Commits validator and audit trail as every other hspec stage, eliminating the lone raw-`git commit` HEREDOC.
+- Registers `nuke` as a first-class stage (usage, allowlist, default type `chore`) — without this the routing change in the SKILL would be rejected by the validator.

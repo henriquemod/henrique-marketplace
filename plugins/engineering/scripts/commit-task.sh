@@ -48,7 +48,7 @@ Uso:
                  [--slug <slug>]
 
 Stages válidos: new-task, grill, create-plan, plan, implement-plan, implement,
-                audit, debrief, archive, update-ticket, pr-review.
+                audit, debrief, archive, update-ticket, pr-review, nuke.
 Flags proibidas: --amend, --no-verify, --no-gpg-sign, -c.
 
 Notas:
@@ -145,15 +145,15 @@ resolve_active_slug() {
 
 # ---------- validate --stage ----------
 case "$STAGE" in
-  new-task|grill|create-plan|plan|implement-plan|implement|audit|debrief|archive|update-ticket|pr-review) ;;
+  new-task|grill|create-plan|plan|implement-plan|implement|audit|debrief|archive|update-ticket|pr-review|nuke) ;;
   "")
     echo "Erro: --stage é obrigatório" >&2
-    hspec_pedagogical_error 23 "stage ausente; informe --stage=<grill|create-plan|plan|implement-plan|implement|audit|debrief|new-task|archive|update-ticket|pr-review>"
+    hspec_pedagogical_error 23 "stage ausente; informe --stage=<grill|create-plan|plan|implement-plan|implement|audit|debrief|new-task|archive|update-ticket|pr-review|nuke>"
     exit 23
     ;;
   *)
     echo "Erro: stage desconhecido: $STAGE" >&2
-    hspec_pedagogical_error 23 "stages válidos: new-task, grill, create-plan, plan, implement-plan, implement, audit, debrief, archive, update-ticket, pr-review"
+    hspec_pedagogical_error 23 "stages válidos: new-task, grill, create-plan, plan, implement-plan, implement, audit, debrief, archive, update-ticket, pr-review, nuke"
     exit 23
     ;;
 esac
