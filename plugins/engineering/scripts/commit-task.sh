@@ -4,7 +4,8 @@
 # Single structured entry point (Conventional Commits, NO Spec-* trailers):
 #
 #   commit-task.sh --stage <stage> [--type <type>] --subject "<text>" \
-#                  [--body "<inline>" | --body-file <path>] [--plan-task T-XX]
+#                  [--body "<inline>" | --body-file <path>] [--plan-task T-XX] \
+#                  [--slug <slug>]
 #
 # Behavior:
 #   - --subject must already be a full Conventional Commits header. The script
@@ -13,6 +14,9 @@
 #     .hspec/tasks/<slug>/.commit-bodies/<stage>.md > empty (legal).
 #   - No trailers are emitted. No "Spec-Task" / "Spec-Stage" / "Spec-Plan-Task".
 #   - State transitions still flow through hspec-state.sh (unchanged).
+#   - Slug resolution: if --slug is provided, it bypasses reading active_task
+#     from .hspec/state.json. Required for the archive stage, which is committed
+#     AFTER active_task has been cleared (see hspec-audit SKILL.md Step 5 / B.5).
 #
 # Forbidden flags (anywhere): --amend, --no-verify, --no-gpg-sign, -c.
 #
@@ -40,7 +44,8 @@ usage() {
   cat >&2 <<'EOF'
 Uso:
   commit-task.sh --stage <stage> [--type <type>] --subject "<conventional commits header>" \
-                 [--body "<inline>" | --body-file <arquivo>] [--plan-task T-XX]
+                 [--body "<inline>" | --body-file <arquivo>] [--plan-task T-XX] \
+                 [--slug <slug>]
 
 Stages válidos: new-task, grill, create-plan, plan, implement-plan, implement,
                 audit, debrief, archive, update-ticket.
@@ -53,6 +58,9 @@ Notas:
   - Sem trailers Spec-*. Sem prefixo [hspec/<slug>].
   - Se nenhum --body / --body-file for fornecido e existir
     .hspec/tasks/<slug>/.commit-bodies/<stage>.md, ele é usado como body.
+  - --slug é opcional; quando omitido, o slug vem de .hspec/state.json
+    (active_task). Use --slug=<slug> no stage 'archive', em que active_task
+    já foi limpo antes do commit.
 EOF
 }
 
@@ -80,6 +88,7 @@ BODY_FILE=""
 BODY_INLINE_SET=0
 PLAN_TASK=""
 TYPE_EXPLICIT=0
+SLUG_OVERRIDE=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -95,6 +104,8 @@ while [[ $# -gt 0 ]]; do
     --body-file)    [[ $# -ge 2 ]] || { echo "Erro: --body-file requer valor" >&2; exit 2; }; BODY_FILE="$2"; shift 2 ;;
     --plan-task=*)  PLAN_TASK="${1#*=}"; shift ;;
     --plan-task)    [[ $# -ge 2 ]] || { echo "Erro: --plan-task requer valor" >&2; exit 2; }; PLAN_TASK="$2"; shift 2 ;;
+    --slug=*)       SLUG_OVERRIDE="${1#*=}"; shift ;;
+    --slug)         [[ $# -ge 2 ]] || { echo "Erro: --slug requer valor" >&2; exit 2; }; SLUG_OVERRIDE="$2"; shift 2 ;;
     -h|--help)
       usage; exit 0 ;;
     *)
@@ -157,7 +168,11 @@ if [[ $BODY_INLINE_SET -eq 1 && -n "$BODY_FILE" ]]; then
   exit 2
 fi
 
-SLUG="$(resolve_active_slug)"
+if [[ -n "$SLUG_OVERRIDE" ]]; then
+  SLUG="$SLUG_OVERRIDE"
+else
+  SLUG="$(resolve_active_slug)"
+fi
 export HSPEC_TASK_SLUG="$SLUG"
 
 # ---------- derive/validate type (informational; not injected into subject) ----------

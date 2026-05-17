@@ -186,6 +186,49 @@ assert_reject "body com bullet de arquivo" \
   --stage grill --subject "feat(commits): valid subject" --body-file "$BODY_FILE_BULLET"
 rm -f "$BODY_FILE_BULLET"
 
+# --- Caso 7: stage=archive com active_task=null aceita --slug e usa default body
+echo "Case 7: --slug bypassa active_task quando limpo (stage archive)"
+(
+  cd "$WT"
+  # Seed a tracked file inside the task dir so git mv has something to move
+  # (the original setup created an empty dir, which git does not track).
+  mkdir -p ".hspec/tasks/$SLUG"
+  echo "placeholder" > ".hspec/tasks/$SLUG/PLACEHOLDER.md"
+  git add ".hspec/tasks/$SLUG/PLACEHOLDER.md"
+  git commit -q -m "seed: placeholder for archive test"
+  # Simulate the archive Step 5 sequence: rename task dir and clear active_task.
+  mkdir -p .hspec/tasks/archived
+  git mv ".hspec/tasks/$SLUG" ".hspec/tasks/archived/$SLUG"
+  jq '.active_task = null' .hspec/state.json > .hspec/state.json.tmp && mv .hspec/state.json.tmp .hspec/state.json
+  git add .hspec/state.json
+
+  # Without --slug, commit-task.sh must reject (no active task).
+  set +e
+  err_out="$("$COMMIT_TASK" --stage archive --subject "chore(task): archive task" 2>&1)"
+  rc_no_slug=$?
+  set -e
+  if [[ $rc_no_slug -ne 0 && "$err_out" == *"nenhuma tarefa ativa"* ]]; then
+    pass "sem --slug + active_task=null rejeita com mensagem clara"
+  else
+    fail "esperado rc!=0 e 'nenhuma tarefa ativa'; obtido rc=$rc_no_slug, err=$err_out"
+  fi
+
+  # With --slug, the commit succeeds and HSPEC_TASK_SLUG resolves correctly.
+  SUBJ_ARCHIVE="chore(task): archive task"
+  "$COMMIT_TASK" --stage archive --subject "$SUBJ_ARCHIVE" --slug "$SLUG" >/dev/null
+  got_subj="$(git log -1 --pretty=%s)"
+  if [[ "$got_subj" == "$SUBJ_ARCHIVE" ]]; then
+    pass "commit archive com --slug aceito (subject preservado)"
+  else
+    fail "esperado '$SUBJ_ARCHIVE', obtido '$got_subj'"
+  fi
+  if [[ -z "$(git status --porcelain)" ]]; then
+    pass "working tree limpa após archive commit"
+  else
+    fail "working tree suja após archive commit: $(git status --porcelain)"
+  fi
+)
+
 echo
 read -r PASS FAIL < "$COUNTERS"
 echo "Total: $((PASS+FAIL)) | PASS: $PASS | FAIL: $FAIL"

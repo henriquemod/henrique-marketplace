@@ -196,13 +196,15 @@ Do NOT invoke `archive-task.sh` separately if it would duplicate this work. The 
 
 **B.4 — Body file path has moved.** After B.3, the archive body now lives at `.hspec/tasks/archived/${SLUG}/.commit-bodies/archive.md` (it moved with the rename). `active_task` in `.hspec/state.json` is now empty.
 
-**B.5 — Commit via `commit-task.sh` with EXPLICIT `--slug`.** Because `active_task` is no longer set, `commit-task.sh`'s normal slug resolution from state.json will fail. The slug MUST be passed explicitly:
+**B.5 — Commit via `commit-task.sh` with EXPLICIT `--slug`.** Because `active_task` is no longer set, `commit-task.sh`'s normal slug resolution from state.json will fail. The slug MUST be passed explicitly via the `--slug` flag, which bypasses the `active_task` lookup:
 
 ```
-plugins/engineering/scripts/commit-task.sh --stage=archive --subject="archive ${SLUG}" --body-file=.hspec/tasks/archived/${SLUG}/.commit-bodies/archive.md --slug=${SLUG}
+plugins/engineering/scripts/commit-task.sh --stage=archive --subject="chore(<scope>): archive task" --body-file=.hspec/tasks/archived/${SLUG}/.commit-bodies/archive.md --slug=${SLUG}
 ```
 
-If phase 01's `commit-task.sh` as shipped does NOT accept `--slug`, **ESCALATE to the user immediately**. Do NOT silently fall back to `git commit`. See Notes below — this is a known architectural ambiguity flagged to the user.
+Note: the subject MUST NOT contain `${SLUG}` — the validator's leak guard (`hspec_validate_subject`) rejects subjects that include the active slug substring. Use a slug-free Conventional Commits header (e.g., `chore(<task-scope>): archive task`).
+
+If `commit-task.sh` rejects `--slug` (older checkout without the flag), **ESCALATE to the user immediately**. Do NOT silently fall back to `git commit`.
 
 **B.6 — Final clean-tree assertion.** Invoke `plugins/engineering/scripts/assert-clean-tree.sh` as the truly-final step of the entire hspec lifecycle. Output: "Task arquivada. `.hspec/tasks/archived/${SLUG}/` contém todos os artefatos. Você pode iniciar uma nova task com `/engineering:hspec-new-task`."
 
@@ -220,7 +222,7 @@ If phase 01's `commit-task.sh` as shipped does NOT accept `--slug`, **ESCALATE t
 
 6. **DEBRIEFING.md regeneration is from scratch.** Don't edit a rejected version — discard and rebuild with judge findings as inputs.
 
-7. **Never run `git commit` directly.** Both terminal commits in this skill — the **audit commit** (Step 3) and the **archive commit** (Step 5) — MUST go through `plugins/engineering/scripts/commit-task.sh`. Direct `git commit` invocations are forbidden and bypass the type/scope/footer conventions enforced by phase 01. If `commit-task.sh` rejects an invocation (e.g., missing `--slug` support post-archive), ESCALATE to the user — do NOT fall back to `git commit`.
+7. **Never run `git commit` directly.** Both terminal commits in this skill — the **audit commit** (Step 3) and the **archive commit** (Step 5) — MUST go through `plugins/engineering/scripts/commit-task.sh`. Direct `git commit` invocations are forbidden and bypass the type/scope/footer conventions enforced by phase 01. If `commit-task.sh` rejects an invocation, ESCALATE to the user — do NOT fall back to `git commit`.
 
 8. **`assert-clean-tree.sh` runs after BOTH commits.** Once after the audit commit (Step 3.3) and once as the truly-final step after the archive commit (Step 5 / B.6). A non-zero exit halts the lifecycle.
 
