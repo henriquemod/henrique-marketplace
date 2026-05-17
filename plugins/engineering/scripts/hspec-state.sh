@@ -18,9 +18,8 @@
 #   read-implementation            imprime .implementation como JSON em stdout (parseável por jq).
 #
 # Stage enum (worktrees[].stage):
-#   dispatched | executor-finished-verifier-pending | verifier-passed |
-#   verifier-flagged-minor | verifier-flagged-major | spawned | committed |
-#   rebased | merged | removed | failed | blocked_on_rebase_conflict
+#   spawned | committed | rebased | merged | removed | failed |
+#   blocked_on_rebase_conflict
 #
 # Stage `blocked_on_rebase_conflict` (decisão #7, T-08): aplicado pelo
 # orquestrador quando o executor deixa um `.hspec-rebase-conflict.json` no
@@ -132,11 +131,6 @@ next_command_for() {
 # ===== WORKTREE STAGE ENUM =====
 # Constante reutilizável (decisão #5): valores válidos para .implementation.worktrees[].stage
 WORKTREE_STAGES=(
-  dispatched
-  executor-finished-verifier-pending
-  verifier-passed
-  verifier-flagged-minor
-  verifier-flagged-major
   spawned
   committed
   rebased
@@ -149,8 +143,6 @@ WORKTREE_STAGES=(
 # Transições legais para stages de worktree.
 # Sequência canônica: spawned → committed → rebased → merged → removed.
 # `failed` é alcançável a partir de qualquer stage (terminal de erro).
-# Stages legados (dispatched/verifier-*) permanecem permissivos para retro-
-# compatibilidade — somente a nova sequência canônica é validada estritamente.
 legal_worktree_stage_transitions() {
   local from="$1"
   case "$from" in
@@ -161,10 +153,6 @@ legal_worktree_stage_transitions() {
     removed)   echo "" ;;
     failed)    echo "" ;;
     blocked_on_rebase_conflict) echo "" ;;
-    # Stages legados: aceitam qualquer stage válido (sem validação estrita).
-    dispatched|executor-finished-verifier-pending|verifier-passed|verifier-flagged-minor|verifier-flagged-major)
-      echo "${WORKTREE_STAGES[*]}"
-      ;;
     *) echo "" ;;
   esac
 }
