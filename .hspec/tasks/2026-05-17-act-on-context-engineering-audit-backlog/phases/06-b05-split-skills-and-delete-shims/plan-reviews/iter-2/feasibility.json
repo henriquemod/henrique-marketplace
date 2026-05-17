@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "extract-plan.sh emits well-formed JSON for all 17 tasks. Every task has a unique T-NN id matching the required pattern, a non-empty name and description, a non-empty files_to_touch string array, a depends_on array containing only references to existing task ids, and a non-empty verification_criteria string array. The dependency graph is strictly forward (T-01..T-11 are roots; T-12 and T-13 depend on T-01..T-11; T-14 and T-15 depend on T-01..T-13; T-16 depends on T-14/T-15; T-17 depends on T-16), so no cycles are possible and the wave-based dispatcher can schedule it deterministically. No duplicate ids, no self-references, no malformed fields. The iter-2 additions (T-07 JIRA-SHAPES split, T-08 AGENT-PROMPTS/TIERS split) are wired into the same root-wave shape as the other extraction tasks and correctly propagated into the depends_on lists of T-12..T-15.",
+  "issues": []
+}

@@ -1,0 +1,3 @@
+- Splits agora cobrem sete SKILL.md oversized (cinco originais + hspec-new-task + hspec-pr-comments-review): a iter-1 perdeu F-PD-07 e F-PD-08 silenciosamente, e a iter-2 corrige sem inventar findings novos.
+- Validação em três camadas mecânicas (lint estrutural, trigger-surface diff via fixture YAML + skill-router-tester, smoke E2E numa task arquivada real) é a única coisa que vai segurar regressão de acionamento depois que os SKILL.md viram parent+companion.
+- Shims do SDK só morrem em T-17, gated por T-16 (smoke verde): deletar antes esconderia a regressão exata que os três layers de D5 existem pra pegar.
