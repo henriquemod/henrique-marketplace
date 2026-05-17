@@ -1,0 +1,1 @@
+- Persiste a transição final implementing→implemented no `.hspec/tasks/<slug>/state.json` da skill `hspec-implement-plan`; bookkeeping idempotente para fechar o stage.
