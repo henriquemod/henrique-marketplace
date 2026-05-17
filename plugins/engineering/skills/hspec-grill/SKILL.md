@@ -190,7 +190,15 @@ See [DECISIONS-FORMAT.md](./DECISIONS-FORMAT.md) for the schema and when-to-call
 
 ### Update CONTEXT.md inline
 
-When a domain term is resolved, update `CONTEXT.md` immediately. Format in [CONTEXT-FORMAT.md](./CONTEXT-FORMAT.md). `CONTEXT.md` is a glossary — do NOT put implementation details there.
+When a domain term is resolved, invoke the canonical script immediately — never batched at the end:
+
+```
+plugins/engineering/scripts/grill_vault.py context set --term <NAME> --body "<DEFINIÇÃO>"
+```
+
+The write happens inline, right after the term crystallizes. Format in [CONTEXT-FORMAT.md](./CONTEXT-FORMAT.md). `CONTEXT.md` is a glossary — do NOT put implementation details there. Per D6 the script is env-aware (dual-write); per D8 reads should go through `grill_vault.py context get` so the vault is the source of truth when mirrored.
+
+The script is env-aware: without `SPEC_OBSIDIAN_VAULT` writes go only to the local task; with the env set, the mirror to the Obsidian vault happens atomically in the same command.
 
 ### Offer ADRs sparingly
 
@@ -199,6 +207,18 @@ Only offer to create an ADR when ALL three are true:
 1. **Hard to reverse** — meaningful cost to change later.
 2. **Surprising without context** — a future reader would wonder "why this way?"
 3. **Result of a real trade-off** — genuine alternatives, picked one for specific reasons.
+
+When creating a new ADR, invoke:
+
+```
+plugins/engineering/scripts/grill_vault.py adr new --id <ID> --title "<TITLE>" --body "<BODY>"
+```
+
+To edit a section of an existing ADR:
+
+```
+plugins/engineering/scripts/grill_vault.py adr set-section --id <ID> --section <SECTION> --body "..."
+```
 
 Use the format in [ADR-FORMAT.md](./ADR-FORMAT.md). When unsure, skip — ADRs are precious.
 
