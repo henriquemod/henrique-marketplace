@@ -43,7 +43,7 @@ Falta de qualquer dependência runtime resulta em exit code `3`.
 - `archive-task.sh` — move `tasks/<slug>/` para `tasks/archived/<slug>/`; resolve colisão via `--suffix=ts`/`--force`; zera `active_task` se aplicável.
 - `commit-task.sh` — wrapper de `git commit` que garante prefixo `[hspec/<slug>] ` na mensagem; proíbe `--amend`/`--no-verify`.
 - `compute-waves.sh` — calcula ondas de execução via topo-sort de `depends_on`; detecta ciclos e refs inválidas.
-- `extract-plan.sh` — parseia `plan.md` (front-matter YAML + tasks) e emite JSON normalizado. Contrato de input documentado em `skills/hspec-create-plan/PLAN-FORMAT.md`.
+- `extract-plan.sh` — parseia `PLAN.md` (front-matter YAML + tasks) e emite JSON normalizado. Contrato de input documentado em `skills/hspec-create-plan/PLAN-FORMAT.md`.
 - `gen-slug.sh` — gera slug determinístico `YYYY-MM-DD-<kebab>` a partir de título livre; desambigua contra `tasks/<slug>/` existentes.
 - `hspec-state.sh` — leitura e transição de estado da task ativa com asserts.
 - `init-hspec.sh` — bootstrap de `.hspec/` (state.json, tasks/, archived/) no `pwd`; idempotente sob `--idempotent`.

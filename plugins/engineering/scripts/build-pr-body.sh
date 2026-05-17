@@ -162,7 +162,7 @@ trace_line() {
 TRACE="$(
   trace_line "TASK" "TASK.md"
   trace_line "FINDINGS" "FINDINGS.md"
-  trace_line "PLAN" "plan.md"
+  trace_line "PLAN" "PLAN.md"
   trace_line "AUDIT" "AUDIT.md"
   trace_line "DEBRIEFING" "DEBRIEFING.md"
 )"

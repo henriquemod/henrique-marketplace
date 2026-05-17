@@ -7,7 +7,7 @@ dentro de cada onda, ids ficam ordenados alfabeticamente.
 
 Uso:
   compute-waves.sh < canonical.json
-  compute-waves.sh --from-plan path/to/plan.md
+  compute-waves.sh --from-plan path/to/PLAN.md
   compute-waves.sh --format text < canonical.json
 """
 

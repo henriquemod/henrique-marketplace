@@ -1,6 +1,6 @@
 ---
 name: plan-feasibility-judge
-description: Audits the canonical JSON emitted by `extract-plan.sh <plan.md>` to verify the plan is mechanically executable by a wave-based dispatcher. Returns a JSON verdict per VERDICT-FORMAT.md (PASS/REVISE/BLOCK), compatible with `validate-verdict.sh`.
+description: Audits the canonical JSON emitted by `extract-plan.sh <PLAN.md>` to verify the plan is mechanically executable by a wave-based dispatcher. Returns a JSON verdict per VERDICT-FORMAT.md (PASS/REVISE/BLOCK), compatible with `validate-verdict.sh`.
 model: opus
 tools: Read, Bash, Grep, Glob
 ---

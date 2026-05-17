@@ -28,7 +28,7 @@ The skill is idempotent: re-running after a PR already exists adopts that PR rat
 
 ## Inputs to load
 
-1. `TASK.md`, `decisions.json`, `FINDINGS.md`, `plan.md` (or `ROADMAP.md` + `phases/*/plan.md`), `IMPLEMENTATION.md`, `AUDIT.md`, `DEBRIEFING.md`.
+1. `TASK.md`, `decisions.json`, `FINDINGS.md`, `PLAN.md` (or `ROADMAP.md` + `phases/*/PLAN.md`), `IMPLEMENTATION.md`, `AUDIT.md`, `DEBRIEFING.md`.
 2. `.hspec/state.json` and `.hspec/tasks/<slug>/state.json`.
 3. Repo PR templates if present (`.github/PULL_REQUEST_TEMPLATE.md`, `.github/pull_request_template.md`, `docs/pull_request_template.md`, or any file under `.github/PULL_REQUEST_TEMPLATE/`).
 4. Current branch name and merge-base with the target branch (typically `origin/main`).

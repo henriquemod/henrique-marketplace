@@ -34,7 +34,7 @@ Canonical output contract for hspec judge agents (`plan-feasibility-judge`, `pla
 
 ## Field rules
 
-- **`location`** — section heading in the audited doc, task id from plan.md, or `"global"` for structural issues.
+- **`location`** — section heading in the audited doc, task id from PLAN.md, or `"global"` for structural issues.
 - **`problem`** — one sentence, plain language. State what is concretely wrong.
 - **`evidence`** — verbatim quote from the artifact being audited paired (where applicable) with the source-of-truth contradiction (diff, decision JSON, ADR, TASK.md).
 - **`suggested_fix`** — optional. When provided, the next iteration's builder agent will see this prescription.
@@ -60,7 +60,7 @@ Canonical output contract for hspec judge agents (`plan-feasibility-judge`, `pla
       "severity": "major",
       "location": "task:T-04",
       "problem": "Task T-04 has no depends_on field but mutates files created by T-02.",
-      "evidence": "plan.md T-04: files_to_touch: ['src/foo.ts']; T-02 creates src/foo.ts",
+      "evidence": "PLAN.md T-04: files_to_touch: ['src/foo.ts']; T-02 creates src/foo.ts",
       "suggested_fix": "Add depends_on: ['T-02'] to T-04."
     }
   ],
@@ -78,7 +78,7 @@ Canonical output contract for hspec judge agents (`plan-feasibility-judge`, `pla
       "severity": "blocker",
       "location": "task:T-01",
       "problem": "Task T-01 proposes Redis for caching, but decision #5 (phase: grill) explicitly locked SQLite cache.",
-      "evidence": "plan.md T-01: 'add Redis client'; decisions.json #5: 'SQLite chosen over Redis to avoid runtime dependency'"
+      "evidence": "PLAN.md T-01: 'add Redis client'; decisions.json #5: 'SQLite chosen over Redis to avoid runtime dependency'"
     }
   ],
   "summary": "Plan contradicts a locked grill decision. Cannot be salvaged by revision — needs re-planning with corrected premise."

@@ -23,7 +23,7 @@ Before doing any planning work, validate state and transition into `planning`:
 
    stderr from the script is propagated as-is; abort the skill on non-zero exit.
 
-3. **Re-entry on `grilled` with existing `plan.md`** → AskUserQuestion: "Continuar (aditivo) / Recomeçar do zero (arquiva plan.md atual em plan-reviews/iter-0-pre-rerun.md) / Cancelar".
+3. **Re-entry on `grilled` with existing `PLAN.md`** → AskUserQuestion: "Continuar (aditivo) / Recomeçar do zero (arquiva PLAN.md atual em plan-reviews/iter-0-pre-rerun.md) / Cancelar".
 
 4. **Backward edge.** The only legal regression from `planning` is `transition --to grilled` (on user abort or BLOCK acceptance to re-grill):
 
@@ -45,14 +45,14 @@ Before doing any planning work, validate state and transition into `planning`:
 
 This skill is the orchestrator for the planning phase. It does not write plans itself — it dispatches subagents and runs the revision loop. Plans are emitted in the canonical format documented in [PLAN-FORMAT.md](./PLAN-FORMAT.md) (YAML frontmatter at the top + `<task>` XML blocks under `## Tasks`). The output is one of:
 
-- **Single-plan mode:** `.hspec/tasks/<slug>/plan.md` plus `plan-reviews/iter-N/`.
-- **Multi-phase mode:** `.hspec/tasks/<slug>/ROADMAP.md` plus `phases/NN-<slug>/plan.md` and `phases/NN-<slug>/plan-reviews/iter-N/` per phase.
+- **Single-plan mode:** `.hspec/tasks/<slug>/PLAN.md` plus `plan-reviews/iter-N/`.
+- **Multi-phase mode:** `.hspec/tasks/<slug>/ROADMAP.md` plus `phases/NN-<slug>/PLAN.md` and `phases/NN-<slug>/plan-reviews/iter-N/` per phase.
 
 ## Pre-conditions
 
 1. Read `.hspec/state.json` → `active_task` must be non-null.
 2. The command (`/engineering:hspec-create-plan`) already ran `plugins/engineering/scripts/hspec-state.sh assert --expect grilled,planning` at Step 1; if you arrive here the gate has passed. stderr from the script is propagated as-is to the user on failure (no manual whitelist enumeration).
-3. If re-entry on `grilled` with existing `plan.md` → AskUserQuestion: "Continuar (aditivo) / Recomeçar do zero (arquiva plan.md atual em plan-reviews/iter-0-pre-rerun.md) / Cancelar".
+3. If re-entry on `grilled` with existing `PLAN.md` → AskUserQuestion: "Continuar (aditivo) / Recomeçar do zero (arquiva PLAN.md atual em plan-reviews/iter-0-pre-rerun.md) / Cancelar".
 4. **Transition the task state to `planning` at skill start** by invoking:
 
    ```bash
@@ -187,8 +187,8 @@ Apos o gate (qualquer caminho — completed, skipped, failed, not-needed), persi
 
 ## Step 2 — Per-plan revision loop
 
-For single-plan mode, this loop runs once on `plan.md`.
-For multi-phase mode, this loop runs once per phase, writing to `phases/NN-<slug>/plan.md`.
+For single-plan mode, this loop runs once on `PLAN.md`.
+For multi-phase mode, this loop runs once per phase, writing to `phases/NN-<slug>/PLAN.md`.
 
 Each plan emitted by `plan-builder` MUST conform to [PLAN-FORMAT.md](./PLAN-FORMAT.md): a YAML frontmatter block (`plan_id`, `task_slug`, `mode`, `phase` when applicable, `generated`, `iteration`) followed by `## Tasks` containing one `<task id="T-NN">` block per task with `<name>`, `<description>`, `<files_to_touch>`, `<depends_on>`, `<verification_criteria>`, and optional `<notes>`.
 
@@ -273,11 +273,11 @@ Immediately after the per-plan revision loop concludes with PASS (or user-forced
 
 ### Single-plan mode
 
-After `plan.md` is written and both judges return PASS (or user-forced acceptance):
+After `PLAN.md` is written and both judges return PASS (or user-forced acceptance):
 
 1. **Compose a thematic subject.** Subject MUST follow `docs(<thematic-scope>): <thematic-description>`. The scope is drawn from the plan's topic (NOT the slug, NOT the word `plan`). The description summarizes the approach in prose. Example: `docs(commits): plano para enforcement mecânico do template de body`.
 
-2. **Author the body source** at `.hspec/tasks/<slug>/.commit-bodies/plan.md`. The body is optional (0 bullets is legal) and capped at 3 prose bullets that explain WHY the approach was chosen. Never include H2 sections, never list filenames, never list tasks by ID, never include PASS/REVISE/BLOCK verdict lists, never include legacy `Spec-*` trailers (the old `Spec-{Task,Stage,Plan-Task}` lines are dead).
+2. **Author the body source** at `.hspec/tasks/<slug>/.commit-bodies/PLAN.md`. The body is optional (0 bullets is legal) and capped at 3 prose bullets that explain WHY the approach was chosen. Never include H2 sections, never list filenames, never list tasks by ID, never include PASS/REVISE/BLOCK verdict lists, never include legacy `Spec-*` trailers (the old `Spec-{Task,Stage,Plan-Task}` lines are dead).
 
    Concrete example body (2-3 bullets):
 
@@ -293,7 +293,7 @@ After `plan.md` is written and both judges return PASS (or user-forced acceptanc
    plugins/engineering/scripts/commit-task.sh \
      --stage plan \
      --subject "docs(<thematic-scope>): <thematic-description>" \
-     [--body "<inline prose>" | --body-file .hspec/tasks/<slug>/.commit-bodies/plan.md]
+     [--body "<inline prose>" | --body-file .hspec/tasks/<slug>/.commit-bodies/PLAN.md]
    ```
 
    Propagate stderr as-is on non-zero exit and stop.
@@ -310,7 +310,7 @@ After `plan.md` is written and both judges return PASS (or user-forced acceptanc
 
 Commit **ONCE PER PHASE PLAN** written in this invocation, sequentially. Each phase plan that completes its revision loop with PASS gets its own commit, and each commit ends with `assert-clean-tree.sh` BEFORE the next phase's revision loop begins. Do NOT batch multiple phase plans into a single commit.
 
-For each phase NN whose `phases/NN-<slug>/plan.md` has just passed:
+For each phase NN whose `phases/NN-<slug>/PLAN.md` has just passed:
 
 1. **Author** `.hspec/tasks/<slug>/.commit-bodies/plan-phase-NN.md` following the same 0-3 prose-bullet contract described in single-plan mode (no H2 sections, no filename bullets, no verdict lists, no trailers). Bullets explain WHY this phase's approach was chosen, not what files it touches.
 
@@ -359,7 +359,7 @@ After every plan artifact has been committed and its post-commit `assert-clean-t
 
 6. **Multi-phase iteration is per-phase.** A phase failing iteration 3 does not stop other phases that already passed — but it does block their downstream phases if `depends_on` chains exist.
 
-7. **No code edits.** The planner produces `plan.md` only. Touching real source files is `hspec-implement-plan`'s job. Parsing the plan into a JSON shape or ordering tasks into waves is also `hspec-implement-plan`'s responsibility — this skill never inspects task ordering.
+7. **No code edits.** The planner produces `PLAN.md` only. Touching real source files is `hspec-implement-plan`'s job. Parsing the plan into a JSON shape or ordering tasks into waves is also `hspec-implement-plan`'s responsibility — this skill never inspects task ordering.
 
 8. **Only one backward state edge.** From `planning`, the only legal regression is `transition --to grilled` (on user abort or BLOCK acceptance to re-grill). Forward edge is `planning → planned` after both judges PASS.
 
@@ -385,7 +385,7 @@ Single-plan mode:
 
 ```
 .hspec/tasks/<slug>/
-├── plan.md
+├── PLAN.md
 └── plan-reviews/
     ├── iter-1/
     │   ├── feasibility.json
@@ -401,7 +401,7 @@ Multi-phase mode:
 ├── ROADMAP.md
 └── phases/
     ├── 01-<slug>/
-    │   ├── plan.md
+    │   ├── PLAN.md
     │   └── plan-reviews/iter-N/
     ├── 02-<slug>/
     └── ...
@@ -414,7 +414,7 @@ Multi-phase mode:
 - ❌ Trusting a verdict JSON without running `validate-verdict.sh` on it first.
 - ❌ Ignoring BLOCK and looping anyway — wastes tokens, doesn't fix anything.
 - ❌ Writing the plan yourself instead of dispatching `plan-builder` — defeats the purpose of having a planner subagent.
-- ❌ Parsing `plan.md` here or ordering tasks by dependencies — that lives in `hspec-implement-plan` via `extract-plan.sh` + `compute-waves.sh`.
+- ❌ Parsing `PLAN.md` here or ordering tasks by dependencies — that lives in `hspec-implement-plan` via `extract-plan.sh` + `compute-waves.sh`.
 - ❌ Running `git commit` (or `git add` + `git commit`) directly to record the plan — always go through `commit-task.sh --stage plan`.
 - ❌ Emitting a subject like `plan <slug>` or `docs(plan): ...` — see the Forbidden list above; subjects must be thematic.
 - ❌ Writing the body as H2 sections (`## Plan summary`, `## Task list`, `## Judge verdicts`, `## Artifacts written`) or filename bullets — the body is 0-3 prose bullets explaining WHY.

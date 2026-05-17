@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""extract-plan.sh — parseia plan.md (YAML frontmatter + blocos <task>) em JSON canônico.
+"""extract-plan.sh — parseia PLAN.md (YAML frontmatter + blocos <task>) em JSON canônico.
 
-Schema-alvo definido em phases/01-scripts-core/plan.md (seções "Schema-alvo do plan.md"
+Schema-alvo definido em phases/01-scripts-core/PLAN.md (seções "Schema-alvo do PLAN.md"
 e "Schema-alvo do JSON"). Mensagens de erro em pt-BR via stderr; exit non-zero.
 
 Uso:
-  extract-plan.sh <path-to-plan.md>           # emite JSON em stdout
+  extract-plan.sh <path-to-PLAN.md>           # emite JSON em stdout
   extract-plan.sh --validate-only <path>      # parse sem stdout; exit 0 se ok
 """
 
@@ -128,7 +128,7 @@ def parse_task_block(block: str) -> dict:
 def parse_tasks(body: str) -> list[dict]:
     blocks = _TASK_BLOCK_RE.findall(body)
     if not blocks:
-        die("nenhum bloco <task>...</task> encontrado no corpo do plan.md", 2)
+        die("nenhum bloco <task>...</task> encontrado no corpo do PLAN.md", 2)
     return [parse_task_block(b) for b in blocks]
 
 
@@ -149,9 +149,9 @@ def build_output(plan_path: Path) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="extract-plan.sh",
-        description="Parseia plan.md (YAML frontmatter + <task> blocks) em JSON canônico.",
+        description="Parseia PLAN.md (YAML frontmatter + <task> blocks) em JSON canônico.",
     )
-    parser.add_argument("path", help="Caminho para o plan.md")
+    parser.add_argument("path", help="Caminho para o PLAN.md")
     parser.add_argument(
         "--validate-only",
         action="store_true",

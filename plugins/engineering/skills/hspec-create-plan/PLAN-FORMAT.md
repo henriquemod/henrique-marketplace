@@ -1,12 +1,12 @@
 # Plan Format
 
-Canonical structure for `.hspec/tasks/<slug>/plan.md` (single-plan mode) or `.hspec/tasks/<slug>/phases/NN-<slug>/plan.md` (multi-phase mode). Produced by the `plan-builder` agent and audited by `plan-feasibility-judge` + `plan-alignment-judge`.
+Canonical structure for `.hspec/tasks/<slug>/PLAN.md` (single-plan mode) or `.hspec/tasks/<slug>/phases/NN-<slug>/PLAN.md` (multi-phase mode). Produced by the `plan-builder` agent and audited by `plan-feasibility-judge` + `plan-alignment-judge`.
 
-> **Source of truth:** `plugins/engineering/scripts/extract-plan.sh`. Any plan.md that doesn't parse cleanly via that script is invalid by definition. Every rule below is enforced (or enforceable) against the JSON that script emits.
+> **Source of truth:** `plugins/engineering/scripts/extract-plan.sh`. Any PLAN.md that doesn't parse cleanly via that script is invalid by definition. Every rule below is enforced (or enforceable) against the JSON that script emits.
 
 ## File anatomy
 
-A plan.md is exactly two things, in this order:
+A PLAN.md is exactly two things, in this order:
 
 1. A **YAML frontmatter block** delimited by `---` on its own line at the top and another `---` line that closes it.
 2. A **body** containing one or more `<task id="T-NN">…</task>` XML blocks (typically under a `## Tasks` heading, though only the blocks themselves are parsed).
@@ -106,12 +106,12 @@ When the task is large enough that `plan-decomposer` chose multi-phase mode, the
 .hspec/tasks/<slug>/
   ROADMAP.md            # phase index, statuses, ordering
   phases/
-    01-<slug>/plan.md   # frontmatter has mode: multi-phase, phase: 01-<slug>
-    02-<slug>/plan.md
+    01-<slug>/PLAN.md   # frontmatter has mode: multi-phase, phase: 01-<slug>
+    02-<slug>/PLAN.md
     ...
 ```
 
-Each phase has its own `plan.md` following the frontmatter + `<task>` schema above. `ROADMAP.md` tracks phase status (`pending` | `planned` | `implementing` | `done`) and the inter-phase dependency order. Task ids restart at `T-01` inside each phase; globally they are addressed as `<phase>:T-NN` (e.g. `02-scripts-utils:T-06`).
+Each phase has its own `PLAN.md` following the frontmatter + `<task>` schema above. `ROADMAP.md` tracks phase status (`pending` | `planned` | `implementing` | `done`) and the inter-phase dependency order. Task ids restart at `T-01` inside each phase; globally they are addressed as `<phase>:T-NN` (e.g. `02-scripts-utils:T-06`).
 
 ## Anti-patterns
 

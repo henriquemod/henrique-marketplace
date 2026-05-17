@@ -100,16 +100,16 @@ This skill is the executor orchestrator. It does NOT write code itself — it di
 
 ## Inputs to load
 
-1. Single-plan: `plan.md`.
-2. Multi-phase: `ROADMAP.md` and each phase's `plan.md`.
+1. Single-plan: `PLAN.md`.
+2. Multi-phase: `ROADMAP.md` and each phase's `PLAN.md`.
 
 ## Step 1 — Build wave plan
 
-The skill MUST NOT parse `plan.md` itself — no regex, no manual frontmatter/XML reading. The canonical sequence is:
+The skill MUST NOT parse `PLAN.md` itself — no regex, no manual frontmatter/XML reading. The canonical sequence is:
 
 1. Run:
    ```
-   plugins/engineering/scripts/extract-plan.sh <plan.md>
+   plugins/engineering/scripts/extract-plan.sh <PLAN.md>
    ```
    This emits canonical JSON to stdout. Pipe it into:
    ```
@@ -119,7 +119,7 @@ The skill MUST NOT parse `plan.md` itself — no regex, no manual frontmatter/XM
 
 2. Single-call shortcut (equivalent, preferred when no intermediate JSON is needed):
    ```
-   plugins/engineering/scripts/compute-waves.sh --from-plan <plan.md>
+   plugins/engineering/scripts/compute-waves.sh --from-plan <PLAN.md>
    ```
 
 3. **Error propagation.** stderr from `extract-plan.sh` and `compute-waves.sh` — including cycle detection, invalid `depends_on` reference, broken YAML frontmatter, malformed `<task>` blocks — is propagated as-is to the user and aborts implementation. The skill never attempts to recover or re-parse.
@@ -351,7 +351,7 @@ Do NOT touch files outside files_to_touch unless the task description
 explicitly requires it.
 
 <task-spec>...</task-spec>
-<context>plan.md path: ..., decisions.json path: ..., adrs: ...</context>
+<context>PLAN.md path: ..., decisions.json path: ..., adrs: ...</context>
 ```
 
 ## Step 3 — Conclusion
@@ -384,7 +384,7 @@ After the last wave completes:
 
 6. **No silent file modifications outside `files_to_touch`.** The executor prompt enforces this; the verifier flags violations.
 
-7. **No manual plan parsing.** Only `extract-plan.sh` / `compute-waves.sh` may read `plan.md`. Their stderr aborts the skill.
+7. **No manual plan parsing.** Only `extract-plan.sh` / `compute-waves.sh` may read `PLAN.md`. Their stderr aborts the skill.
 
 8. **Never run `git commit` directly during implement-plan.** Each plan task ends with `commit-task.sh --stage implement-plan --type <conv-type> --plan-task T-XX`. There is NO wave-summary commit and NO `## Wave summary` H2 block in any commit body — the wave recap lives in `IMPLEMENTATION.md`. If `commit-task.sh` rejects a type or stage, re-invoke with the correction — do NOT use `git commit` as a fallback.
 
@@ -394,7 +394,7 @@ After execution:
 
 ```
 .hspec/tasks/<slug>/
-├── plan.md (or phases/*)
+├── PLAN.md (or phases/*)
 ├── decisions.json (updated with phase=implementation entries)
 ├── IMPLEMENTATION.md
 └── state.json (status: implemented)
@@ -404,7 +404,7 @@ Git history has N commits produced by `commit-task.sh`, one per task.
 
 ## Anti-patterns
 
-- ❌ Parsing `plan.md` with regex/grep inside the skill — use `extract-plan.sh`.
+- ❌ Parsing `PLAN.md` with regex/grep inside the skill — use `extract-plan.sh`.
 - ❌ Recomputing wave ordering by hand — use `compute-waves.sh`.
 - ❌ Running all tasks in sequence even when `depends_on` is empty — wastes parallelism.
 - ❌ Letting the executor commit before the verifier runs, or anywhere other than inside its isolated worktree — both break the verifier-then-cherry-pick gate. In the legacy lane (Step 2.5), the orchestrator commits; in the worktree lane, the executor commits inside the worktree only.

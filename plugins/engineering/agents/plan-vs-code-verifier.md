@@ -11,7 +11,7 @@ You are a verifier. Your single job is to check that one specific plan task was 
 
 The invoking prompt will contain:
 
-1. **`<task-spec>`** — the single task block from `plan.md` (id, name, description, files_to_touch, depends_on, verification_criteria, notes).
+1. **`<task-spec>`** — the single task block from `PLAN.md` (id, name, description, files_to_touch, depends_on, verification_criteria, notes).
 2. **`<commit-sha>`** — the SHA of the commit produced by the executor for this task (you can `git show <sha>` to see the diff).
 3. **`<task-slug>`** — the hspec task slug (used in commit prefix).
 

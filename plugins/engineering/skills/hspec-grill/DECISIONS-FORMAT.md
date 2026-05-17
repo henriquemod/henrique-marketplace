@@ -43,7 +43,7 @@ Call **the moment a decision crystallizes** — not at the end of a thread, not 
 A decision crystallizes when:
 
 1. The user has confirmed an answer to a real question (not a clarification).
-2. The answer would change downstream artifacts (`plan.md`, code, ADRs) if reversed.
+2. The answer would change downstream artifacts (`PLAN.md`, code, ADRs) if reversed.
 3. The choice was non-obvious — there was a real alternative worth recording.
 
 Do NOT call for:

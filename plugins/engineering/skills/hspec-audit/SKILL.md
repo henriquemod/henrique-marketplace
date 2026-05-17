@@ -41,7 +41,7 @@ At conclusion, asks via AskUserQuestion whether to archive the task immediately.
 
 ## Inputs to load
 
-1. `TASK.md`, `decisions.json`, `FINDINGS.md`, `plan.md` (or `ROADMAP.md` + `phases/*/plan.md`), `IMPLEMENTATION.md`.
+1. `TASK.md`, `decisions.json`, `FINDINGS.md`, `PLAN.md` (or `ROADMAP.md` + `phases/*/PLAN.md`), `IMPLEMENTATION.md`.
 2. `CONTEXT.md` + `docs/adr/`.
 3. Git: `git log --oneline --grep="^\[hspec/<slug>\]"` + `git diff <first-sha>..<last-sha>` (or HEAD).
 

@@ -43,7 +43,7 @@ Template fixo, EXATAMENTE 4 seções na ordem: **Resumo**, **O que mudou**, **Co
 Regras de síntese:
 
 - **Resumo** e **O que mudou**: sintetizados em runtime a partir de `.hspec/tasks/SLUG/DEBRIEFING.md`, traduzidos de arquivos/módulos/scripts/task IDs do plano para capacidades observáveis pelo negócio. É **proibido** mencionar: paths (ex. `plugins/...`, `.hspec/...`), nomes de scripts internos, IDs de task do plano (`T-NN`), nomes de funções/classes, ou qualquer referência ao framework hspec. O leitor é PM/QA — fala-se de comportamento entregue, não de implementação.
-- **Como testar**: sintetizado em runtime a partir de `TASK.md` (critérios de aceite originais / Goal) combinado com sinais de aceitação do plano (`plan.md` ou `phases/*/plan.md`). Linguagem instrutiva orientada a QA/gestão (passos verificáveis), sem comandos internos do dev.
+- **Como testar**: sintetizado em runtime a partir de `TASK.md` (critérios de aceite originais / Goal) combinado com sinais de aceitação do plano (`PLAN.md` ou `phases/*/PLAN.md`). Linguagem instrutiva orientada a QA/gestão (passos verificáveis), sem comandos internos do dev.
 - **Links**: seção determinística — `state.pr_url` renderizado com rótulo "PR"; opcionalmente `state.jira.ticket` renderizado como `JIRA_URL/browse/TICKET` com rótulo "Ticket". Ambos são obrigatórios quando presentes no state. Se `pr_url` estiver ausente do state, **aborta** com erro pt-BR explícito sinalizando state shipped corrompido (o gancho exige um PR já criado).
 
 Após gerar o draft, exibir ao usuário via `AskUserQuestion` com três opções:
