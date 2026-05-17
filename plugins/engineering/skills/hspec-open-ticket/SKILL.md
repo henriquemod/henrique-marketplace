@@ -141,10 +141,7 @@ plugins/engineering/scripts/hspec-state.sh next-command <STATUS>
 
 (O status não mudou; o helper só resolve o próximo comando válido para orientação do usuário.)
 
-## Failure semantics
-
-- **Step 4 falha** (`ok: false` ou exit não-zero): state intocado, sem rename, sem commit. Tmpfile descartado. Usuário pode re-rodar após resolver o erro.
-- **Step 6 falha após Step 5** (state já gravou `jira.*`): surface o erro do `git mv` ou do `jq`, instruir rename manual (`git mv .hspec/tasks/<OLD>/ .hspec/tasks/<NEW>/` + update do `active_task`). Os campos `jira.*` já persistidos ficam — são corretos e serão commitados na próxima ação manual do usuário.
+Quando Step 4 ou Step 6 falha, surface o operador para [`FAILURE-RECOVERY.md`](./FAILURE-RECOVERY.md) — o procedimento detalhado de re-execução e rename manual é lazy-loaded só no caminho-de-erro.
 
 ## Hard rules
 
