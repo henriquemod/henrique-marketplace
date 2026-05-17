@@ -91,99 +91,9 @@ If "Editar fases" → fall back to a short conversation to adjust, then proceed.
 
 If multi-phase confirmed: write `ROADMAP.md` per the multi-phase variant in [PLAN-FORMAT.md](./PLAN-FORMAT.md).
 
-## Step 1.5 — Research gate (pre-planning)
+## Research gate (delegated to sibling skill)
 
-Antes de dispatchar o `plan-builder`, a skill executa um gate de research orientado a Codex que materializa `RESEARCH.md` como insumo de planning. O gate roda entre o Step 1 (decomposicao) e o Step 2 (loop de revisao), e NUNCA muta `decisions.json` — research e advisory para o planner; mudanca de decisao volta para o grill via backward edge legal.
-
-Distincao semantica importante: a skill `web-research` (`plugins/engineering/skills/web-research/SKILL.md`) permanece intocada e tem proposito distinto — Q&A ad-hoc multi-backend disparado sob demanda durante qualquer fase. Este gate aqui e Codex-only, pre-plan, deterministico e fixo no contrato de briefing.
-
-### Parametros da skill
-
-A skill aceita duas flags de comando que controlam o gate:
-
-- `--research`: forca re-execucao mesmo que `RESEARCH.md` ja exista. Antes de sobrescrever, faz backup local em `RESEARCH.md.bak.<UTC-ISO>` (nao commitado).
-- `--skip-research`: bypass total do gate, independente de marker em FINDINGS.md ou de `RESEARCH.md` existente.
-
-### Algoritmo
-
-1. **Reuso por default.** Se `.hspec/tasks/<slug>/RESEARCH.md` ja existe e nenhuma flag foi passada, reusa o arquivo e segue para o Step 2. Garante que `state.json` tem `research.status: completed` (escreve se ainda nao estiver).
-
-2. **Bypass explicito.** Se `--skip-research` foi passada, persiste o bloco `research` em `state.json` com `status: skipped` e `skipped_reason: flag`, e segue para o Step 2.
-
-3. **Auto-deteccao de marker em FINDINGS.md.** Caso contrario, faz parsing do `FINDINGS.md` da task procurando a sub-secao `### Needs external research` aninhada sob `## Open for planner` (tolerar variacao `## 3. Open for planner`). Pseudocodigo de extracao via awk:
-
-   ```
-   awk '
-     /^## ([0-9]+\. )?Open for planner/ { in_section=1; next }
-     in_section && /^### Needs external research/ { in_block=1; next }
-     in_block && /^(### |## )/ { in_block=0 }
-     in_block { print }
-   ' FINDINGS.md
-   ```
-
-   Se o bloco esta ausente ou vazio (e `--research` NAO foi forcada), persiste `status: not-needed`, `skipped_reason: no-marker-in-findings`, segue para Step 2.
-
-4. **Briefing JSON para o dispatcher.** Se o bloco esta presente e nao-vazio (ou `--research` foi forcada), monta o briefing conforme schema de `research-dispatch.sh`:
-
-   - `question` + `sub_questions`: conteudo literal extraido da sub-secao `### Needs external research`.
-   - `context`: o arquivo `plugins/engineering/skills/hspec-create-plan/RESEARCH-PROMPT.md` (criado para este gate) concatenado com os arquivos de briefing abaixo.
-   - `success_criteria` + `output_schema`: conforme contrato do dispatcher.
-
-   **Lista deterministica de arquivos de briefing** (fixa, NAO negociada por execucao):
-
-   - `.hspec/tasks/<slug>/TASK.md`
-   - `.hspec/tasks/<slug>/FINDINGS.md`
-   - `.hspec/tasks/<slug>/decisions.json`
-   - `.hspec/CONTEXT.md` (se existir)
-   - **Todos os arquivos `docs/adr/*.md` se o diretorio existir** (escolha travada — ver paragrafo de racional abaixo)
-
-   **Racional travado (ADRs).** Avaliamos duas alternativas: (A) glob de `docs/adr/*.md` (todos) versus (B) subset linkado via `decisions.links_to`. Escolha: **(A) todos os ADRs sob `docs/adr/` quando o diretorio existir; se nao existir, skip silencioso**. Razao: simplicidade > heuristica de selecao; Codex com effort medium digere volume tipico de ADRs (~dezena maxima); selecao via link arrisca omitir ADRs transversais nao linkados explicitamente. Repositorio atual nao tem `docs/adr/`; logica e defensiva ("se dir existir, glob; senao, skip").
-
-5. **Invocacao do dispatcher.** Chama:
-
-   ```
-   plugins/engineering/scripts/research-dispatch.sh codex <briefing.json> --reasoning-effort medium
-   ```
-
-   `--service-tier` permanece no default ate que medicao empirica justifique alteracao.
-
-   **Restricao de modo nao-interativo.** O gate NAO PODE pedir confirmacao interativa por execucao. Se `codex exec` exigir tal prompt, a invocacao deve usar a flag de sandbox registrada em `research-dispatch.sh` (validada empiricamente; ver comentarios no proprio script). A garantia de leitura nao-interativa do workdir e pre-requisito do gate.
-
-   **Backup antes de sobrescrever.** Se `RESEARCH.md` ja existe e `--research` foi passada, renomeia para `RESEARCH.md.bak.<UTC-ISO>` antes de sobrescrever. Backup e local — nao entra em commit.
-
-### Contrato de saida do Codex (RESEARCH.md)
-
-O `RESEARCH.md` produzido deve conter exatamente **4 secoes fixas**:
-
-1. **Contexto externo** — fatos, APIs, comportamentos de bibliotecas, refs documentais.
-2. **Pegadinhas e armadilhas** — edge cases, deprecations, incompatibilidades.
-3. **Analise de codebase** — pontos do repo afetados, dependencias internas relevantes.
-4. **Recomendacoes para o planner** — acoes concretas que o `plan-builder` deve considerar.
-
-Cada afirmacao factual carrega tag de proveniencia: `[VERIFIED]` (checado em fonte primaria), `[CITED]` (citado de doc/spec linkada), `[ASSUMED]` (inferencia do modelo, nao verificada).
-
-Se o research divergir de decisoes ja registradas em FINDINGS.md, escreve uma sub-secao adicional `Recomendacoes para revisitar no grill` — o usuario decide se volta para grill ou segue. **Research NUNCA muta `decisions.json`**; divergencias sao input para o backward edge legal `planning → grilled`.
-
-### Tratamento de falha
-
-Se o `research-dispatch.sh codex` retorna exit nao-zero, timeout, ou output malformado, a skill apresenta AskUserQuestion em pt-BR com 3 opcoes:
-
-- **Reexecutar** — nova tentativa do dispatcher com o mesmo briefing.
-- **Seguir sem research** — equivalente a `--skip-research`, persiste `state.json` com `status: skipped` e `skipped_reason: user-aborted-after-failure`.
-- **Abortar create-plan** — sai da skill sem transicionar para `planning` (default-safe). Nao executa backward edge — apenas exit; `hspec-state.sh` mantem o estado anterior.
-
-Default-safe da pergunta: **Abortar**.
-
-### Persistencia em state.json
-
-Apos o gate (qualquer caminho — completed, skipped, failed, not-needed), persiste o bloco `research` em `.hspec/tasks/<slug>/state.json` com 6 campos:
-
-- `status`: `completed` | `skipped` | `failed` | `not-needed`
-- `ran_at`: UTC ISO timestamp ou `null`
-- `backend`: `codex` ou `null`
-- `model`: `gpt-5.4` ou `null`
-- `reasoning_effort`: `medium` ou `null`
-- `skipped_reason`: `flag` | `no-marker-in-findings` | `user-aborted-after-failure` ou `null`
+O antigo gate inline de research (que materializava `RESEARCH.md` via Codex antes do loop de revisao) foi extraido para a skill irma `/engineering:hspec-research` (referencia: `plugins/engineering/skills/hspec-research/SKILL.md`). Nesta fase, `hspec-create-plan` NAO auto-invoca a sibling: quando o planejamento precisar de fatos externos, o usuario roda `/engineering:hspec-research` manualmente antes de `/engineering:hspec-create-plan`. A skill irma e quem produz `RESEARCH.md` e persiste o bloco `research` em `state.json` da task. A fase 03 deste retrofit introduz o gatekeeper compartilhado que bloqueara `hspec-create-plan` quando a task declarar research obrigatorio e o artefato estiver ausente; ate la, o acoplamento entre as duas skills e puramente convencional (responsabilidade do usuario).
 
 ## Step 2 — Per-plan revision loop
 
@@ -425,7 +335,7 @@ Multi-phase mode:
 
 Existem dois caminhos distintos para trazer fatos externos para o planning, e eles NAO se substituem:
 
-1. **Research gate pre-plan (Step 1.5).** Codex-only, deterministico, disparado automaticamente quando `FINDINGS.md` tem a sub-secao `### Needs external research` sob `## Open for planner`. Produz `RESEARCH.md` (4 secoes fixas: Contexto externo, Pegadinhas e armadilhas, Analise de codebase, Recomendacoes para o planner; com tags `[VERIFIED]`/`[CITED]`/`[ASSUMED]`). Controlado pelas flags `--research` e `--skip-research`. Gate roda UMA vez por invocacao da skill, antes do loop de revisao.
+1. **Skill irma `/engineering:hspec-research`.** Codex-only, deterministico, executada manualmente pelo usuario antes de `hspec-create-plan` quando o planning precisa de fatos externos. Produz `RESEARCH.md` (4 secoes fixas: Contexto externo, Pegadinhas e armadilhas, Analise de codebase, Recomendacoes para o planner; com tags `[VERIFIED]`/`[CITED]`/`[ASSUMED]`) e persiste o bloco `research` em `state.json`. Ver `plugins/engineering/skills/hspec-research/SKILL.md`. Nesta fase, `hspec-create-plan` nao chama a sibling automaticamente; a fase 03 introduzira o gatekeeper compartilhado que bloqueia o planning quando o artefato for obrigatorio e estiver ausente.
 
 2. **Skill `web-research` ad-hoc.** Multi-backend (Codex / Gemini / fallback interno), disparada sob demanda em qualquer fase para Q&A pontual cuja resposta nao esta no codebase nem na conversa atual. Ver `plugins/engineering/skills/web-research/SKILL.md`. Util no plan-phase quando a viabilidade de uma task isolada depende de uma API ou biblioteca externa cuja documentacao nao esta em contexto, mas o caso nao foi capturado em `### Needs external research`.
 
