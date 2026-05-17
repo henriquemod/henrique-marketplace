@@ -122,13 +122,6 @@ For multi-phase: phases also have `depends_on`. Process phases in order; within 
 
 ## Step 2 — Execute waves (worktree-aware dispatch)
 
-> **Reversão da decisão #6.** A task arquivada
-> `2026-05-16-add-worktree-support-to-hspec` consagrou cherry-pick + histórico
-> linear como mecanismo de merge-back. Esta seção reverte aquela decisão: o
-> merge-back agora é `git merge --no-ff` precedido por pre-merge rebase no
-> próprio worktree do executor. Toda menção residual a "cherry-pick" abaixo
-> existe apenas como nota histórica/cross-ref.
-
 ### Wave contract
 
 Wave N deve estar **totalmente merged-back e com worktrees removidos** antes de
