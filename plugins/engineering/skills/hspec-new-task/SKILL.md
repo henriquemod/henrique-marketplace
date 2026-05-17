@@ -248,10 +248,6 @@ If it exits non-zero, relay its diagnostic output to the user — scripts emit e
 - <bullets or *Nenhuma identificada de cara — o grill vai descobrir.*>
 ```
 
-## State oracle
-
-`TASK.md` does **not** carry a `Status:` field. The single source of truth for task status is `.hspec/tasks/<slug>/state.json`, managed exclusively by `plugins/engineering/scripts/hspec-state.sh`. To read the current status, call `hspec-state.sh get` — never infer it from `TASK.md` or any other document.
-
 ## Hard rules
 
 1. **Raw intent is verbatim.** No paraphrasing, no smoothing. If the user typed in pt-BR with typos, keep the typos. The grill will use this as the ground truth of original intent.
