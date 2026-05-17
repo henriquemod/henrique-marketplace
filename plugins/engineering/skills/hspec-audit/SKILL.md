@@ -266,12 +266,6 @@ After "Arquivar":
 - ❌ Skipping `assert-clean-tree.sh` between the audit commit and the archive sequence — leaves uncommitted drift that contaminates the archive commit.
 - ❌ Invoking `commit-task.sh` for the archive stage without `--slug=${SLUG}` once `active_task` has been cleared — will fail; the correct response is to ESCALATE, not to bypass.
 
-## Notes — known architectural ambiguity
-
-Phase 01 of the "melhorar-commits-hspec-conventional-commits" task ships `commit-task.sh` with slug resolution via `.hspec/state.json`'s `active_task` field ONLY — it does NOT accept a `--slug` flag in its current form. This SKILL.md encodes the FINAL sequence (Step 5 / B.1–B.6) as specified by the plan, which requires `commit-task.sh --slug=${SLUG}` for the archive commit because by B.5 `active_task` has already been cleared.
-
-**Until the `--slug` flag is added to `commit-task.sh` in a follow-up task, Step 5 / B.5 WILL fail.** When that happens, the skill MUST stop and surface the error to the user (per Hard rule #7 — no silent fallback to `git commit`). This is an intentional escalation point flagged here so the implementer of phase 01 can close the gap in a follow-up.
-
 ### External web research
 
 When this phase needs facts that are not in the codebase or in the current conversation, do not search the web inline. Delegate via the shared skill: see `plugins/engineering/skills/web-research/SKILL.md`.
