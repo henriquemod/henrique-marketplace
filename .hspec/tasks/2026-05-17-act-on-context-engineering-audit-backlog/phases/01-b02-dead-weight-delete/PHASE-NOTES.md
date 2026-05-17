@@ -19,3 +19,19 @@ record).
 The remainder of F-XS-07 — the additive per-stage type whitelist — is
 **deferred to phase B-01 (`02-b01-reconcile-stage-chain`)**, which is the
 locked owner of stage-chain reconciliation work.
+
+## F-XS-08 — overlap with F-DW-12 (legacy worktree stages)
+
+F-XS-08 recommends extending `hspec-state.sh:legal_transitions` with a parallel
+`post_transition_commit_required` boolean column to make commit-stage coupling
+explicit in the state machine table. The dead-weight intersection that B-02
+owns is the legacy worktree stage chain in `hspec-state.sh` — the legacy
+stages `dispatched | executor-finished-verifier-pending | verifier-passed |
+verifier-flagged-minor | verifier-flagged-major` were **absorbed by T-12**,
+which deleted them along with the permissive transition branch that routed
+them.
+
+The remainder of F-XS-08 — the additive `post_transition_commit_required`
+schema column — is **deferred to phase B-01
+(`02-b01-reconcile-stage-chain`)**, which is the locked owner of stage-chain
+reconciliation work.
