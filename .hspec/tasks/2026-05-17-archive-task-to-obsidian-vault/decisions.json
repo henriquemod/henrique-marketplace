@@ -1,0 +1,164 @@
+{
+  "task_slug": "2026-05-17-archive-task-to-obsidian-vault",
+  "decisions": [
+    {
+      "id": 1,
+      "question": "Como integrar a cópia para o vault Obsidian no fluxo de arquivamento sem duplicar lógica em script + SKILL inline?",
+      "decision": "PreToolUse hook (modelo A): intercepta 'mv'/'git mv' apontando para '.hspec/tasks/archived/', executa a cópia/transpilação a partir da pasta de origem antes do mv prosseguir, e libera o comando original. Único ponto de verdade — script central e blocos inline de SKILLs herdam de graça, e workarounds ad-hoc do agente também são cobertos.",
+      "rationale": "Hook no boundary do filesystem captura QUALQUER caminho que arquive, não só script ou skill conhecidos. PreToolUse foi escolhido sobre PostToolUse porque consegue bloquear+orientar e porque concentra cópia+gate no mesmo momento, evitando hook pós que muta FS em pós-condição.",
+      "alternatives_considered": [
+        "B: PostToolUse valida e remedia depois do mv; C: par Pre(gate) + Post(executor); D: função compartilhada em lib/hspec_common.sh chamada manualmente por archive-task.sh e hspec-audit SKILL.md (não cobre workarounds)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T17:14:05Z",
+      "links_to": [
+        "task:integração"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "Como nomear a operação que leva os artefatos da task para o vault?",
+      "decision": "Chamar de 'transpilar' (transpile), não 'copiar'. A operação é uma transformação: sanitiza ruído, pode reformatar para um shape otimizado, e abre espaço para evoluções futuras (vetorização, formato LLM-friendly para grep/find em terminal, índices).",
+      "rationale": "O termo 'copy' subdimensiona a operação e trava o desenho num cp recursivo simples. 'Transpile' carrega a expectativa de saída diferente da entrada e permite o vault virar um corpus otimizado ao longo do tempo sem renomear o conceito depois.",
+      "alternatives_considered": [
+        "copy",
+        "mirror",
+        "sync",
+        "export",
+        "snapshot"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T17:14:16Z",
+      "links_to": [
+        "task:terminologia"
+      ]
+    },
+    {
+      "id": 3,
+      "question": "Como definir o conjunto de arquivos removidos na transpilação para o vault?",
+      "decision": "Deny-list explícita: tudo é transpilado por default, exceto os padrões abaixo. Itens iniciais: (1) '.commit-bodies/' inteiro; (2) artefatos de iteração de plano (PLAN-REVIEW-iter-*.md, feasibility-verdict-*.json, alignment-verdict-*.json e equivalentes); (3) verdicts intermediários de judges persistidos em disco; (4) lixo de edição (*.tmp, *.bak, *~); (5) '.judge-cache/' se existir.",
+      "rationale": "Deny-list é conservadora: artefato novo do hspec entra no vault por default e a deny-list é editada quando algo for identificado como ruído. Allow-list cortaria silenciosamente artefatos futuros. Material a mais é tolerável para busca; material faltando é irrecuperável a partir do vault (que é a promessa de fonte única cross-projeto).",
+      "alternatives_considered": [
+        "Allow-list explícita (corta qualquer artefato novo silenciosamente); deny-list mais agressiva incluindo state.json e CONTEXT.md deltas"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T17:18:10Z",
+      "links_to": [
+        "decision:2",
+        "task:transpile-scope"
+      ]
+    },
+    {
+      "id": 4,
+      "question": "O que o hook faz quando SPEC_OBSIDIAN_VAULT está ausente do ambiente?",
+      "decision": "Warn não-bloqueante: hook imprime aviso pt-BR no stderr informando que a transpilação foi pulada, e libera o 'mv' original para prosseguir. Arquivamento local continua intacto.",
+      "rationale": "TASK.md trava 'feature é env-gated; sem a env, comportamento atual permanece intacto' — bloquear contraria a premissa. Warn (vs silencioso) preserva visibilidade caso a env tenha desaparecido do shell por engano, sem criar fricção em repos onde o vault não é desejado.",
+      "alternatives_considered": [
+        "Bloqueia com prompt de remediação; silencioso (no-op sem aviso)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T17:18:46Z",
+      "links_to": [
+        "decision:1",
+        "task:env-gate"
+      ]
+    },
+    {
+      "id": 5,
+      "question": "Qual a estrutura interna do vault Obsidian para acomodar tasks de múltiplos projetos (pessoais e da empresa)?",
+      "decision": "Hierarquia: $SPEC_OBSIDIAN_VAULT/<owner>/<repo>/tasks/<slug>/. O <owner> é inferido do remote 'origin' do git (parse de github.com:<owner>/<repo>(.git)? cobrindo SSH e HTTPS). <repo> também sai do remote. Fallback quando não há remote/origin: '<owner>' = 'local', '<repo>' = basename do toplevel git. A pasta 'tasks/' é fixa (espaço reservado para irmãs futuras como 'adr/', 'context/' — ver próxima decisão).",
+      "rationale": "Spec será usada em projetos da empresa (ex: px-center/...) e projetos pessoais (ex: henrique-souza/...). Sem o eixo <owner>, vault colapsaria namespaces alheios. Origin remote é fonte determinística (não exige env extra). Pasta 'tasks/' como nível dedicado abre espaço para outros tipos de artefato (ADRs, CONTEXT snapshots) sem reorganizar depois.",
+      "alternatives_considered": [
+        "P: <repo>/<slug> sem owner (colapsa namespaces); F: flat com prefixo owner--repo--slug; D: por data; PD: projeto+data; PA: <owner>/<repo>/<slug> sem nível 'tasks/'"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T17:22:14Z",
+      "links_to": [
+        "decision:1",
+        "task:vault-layout"
+      ]
+    },
+    {
+      "id": 6,
+      "question": "Como o grill (e outras skills hspec) deve espelhar CONTEXT.md e ADRs no vault Obsidian?",
+      "decision": "Via scripts explícitos, não via hook. O grill deixa de usar Edit/Write direto em CONTEXT.md e docs/adr/<id>.md, e passa a chamar um par de scripts hspec que encapsulam dual-write env-aware: escrita local sempre acontece (fonte de verdade do repo); espelhamento para $SPEC_OBSIDIAN_VAULT/<owner>/<repo>/CONTEXT.md e $SPEC_OBSIDIAN_VAULT/<owner>/<repo>/adr/<id>.md acontece apenas quando a env está setada. Existe também um script de leitura simétrico que consulta vault ou local conforme a env. Layout no vault: prefixo 'docs/' descartado; 'adr/' fica irmão de 'tasks/' sob <owner>/<repo>/.",
+      "rationale": "Hook implícito (modelo D1) é certo para uma operação uniforme e rara (archive), mas frágil para mutações granulares e frequentes do grill — múltiplos caminhos de write/edit, dificuldade de detectar intent (entry de glossário vs draft scratch), e o agente perde visibilidade do que está acontecendo. Scripts dedicados deixam a operação tradicional e legível, com env-gating num único ponto, e abrem espaço para evoluir a transpilação (frontmatter, wikilinks, índices) sem refatorar consumidores.",
+      "alternatives_considered": [
+        "E: hook eager PreToolUse em Write/Edit de CONTEXT.md e docs/adr/*.md; L: snapshot lazy só no momento do archive; M: misto (hook + scripts)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T17:27:09Z",
+      "links_to": [
+        "decision:1",
+        "decision:5",
+        "task:context-adr-mirror"
+      ]
+    },
+    {
+      "id": 7,
+      "question": "Qual a forma concreta dos scripts da D6 — quantos, em que linguagem, com que superfície?",
+      "decision": "Um único script Python: grill_vault.py. Subcomandos cobrindo create/read/edit para CONTEXT.md e ADRs (ex.: 'context get/set/edit', 'adr new/get/edit'). Expõe --help global e por subcomando. Env-aware (SPEC_OBSIDIAN_VAULT do .zshrc): write/edit local sempre acontece; espelhamento vault entra quando a env está setada (consistente com D4 warn não-bloqueante quando ausente). Python escolhido sobre shell para permitir plug-in de SDKs externos no futuro (vetorização, frontmatter avançado, índices, embeddings) sem reescrever a base. Refina a D6: substitui o 'par de scripts genérico/especializado' por um script único multi-comando.",
+      "rationale": "Script único é descobrível (uma ferramenta, um --help) e centraliza env-gate, layout, mapping de paths e regras de transpile num só lugar. Subcomandos dão a granularidade necessária sem fragmentar binários. Python sobre shell porque o roadmap mental do vault (vetorizar, formato LLM-otimizado) exige bibliotecas que shell não tem ergonomia para hospedar.",
+      "alternatives_considered": [
+        "Par de scripts (write + read) shell; pares especializados por tipo (context-set",
+        "adr-new...); script único shell; manter Edit/Write direto + hook eager (rejeitado em D6)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T17:34:14Z",
+      "links_to": [
+        "decision:6",
+        "task:script-surface"
+      ]
+    },
+    {
+      "id": 8,
+      "question": "Qual é a ordem de leitura do grill_vault.py — local primeiro ou vault primeiro?",
+      "decision": "Vault-first: 'context get' e 'adr get' tentam ler de $SPEC_OBSIDIAN_VAULT/<owner>/<repo>/... primeiro. Se a env estiver ausente OU se o arquivo não existir no vault, emite warn pt-BR no stderr e cai para o local (.hspec do repo). Consistente com a visão de vault como corpus central cross-projeto e com a política de warn não-bloqueante (D4).",
+      "rationale": "Vault é o destino canônico do conhecimento cross-projeto — leitura deve consultar primeiro o lugar mais rico (que pode ter contexto agregado de outros repos). Local como fallback preserva ergonomia quando a env não está setada ou a transpilação ainda não rolou. Warn na queda dá visibilidade da fonte real.",
+      "alternatives_considered": [
+        "Local-first com flag --vault opcional (rejeitado); vault-only sem fallback (frágil sem env); leitura explícita por --source local|vault (verboso)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T17:41:08Z",
+      "links_to": [
+        "decision:4",
+        "decision:7",
+        "task:read-semantics"
+      ]
+    },
+    {
+      "id": 9,
+      "question": "Quando e como validar a consistência de formato dos arquivos da task antes da transpilação para o vault?",
+      "decision": "Não validar agora. As skills cerimoniais hspec já têm validadores próprios contra seus *-FORMAT.md; o transpile assume que os artefatos chegam shape-correto. Se aparecer um problema real depois, abre-se uma task dedicada para tratar.",
+      "rationale": "Validar no momento do archive é tarde (erro já no disco), bloquear gera fricção pós-task-completa, e auto-corrigir mascara bug real na skill que produziu o artefato. Duplicar regex de cada FORMAT.md no hook ou no grill_vault.py é manutenção fora de banda. Vault aceita material imperfeito sem perder buscabilidade.",
+      "alternatives_considered": [
+        "A: validar no hook de transpile (bloqueia/warn/auto-fix); G: validar no grill_vault.py (não cobre TASK/PLAN/AUDIT etc.); S+L: não validar mas logar removidos/zero-byte como visibility"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T17:42:58Z",
+      "links_to": [
+        "decision:1",
+        "decision:3",
+        "task:format-validation"
+      ]
+    },
+    {
+      "id": 10,
+      "question": "Como o hook/script trata vault inacessível e colisão de destino no vault?",
+      "decision": "9a (vault path inacessível com env setada): warn pt-BR no stderr e prossegue sem transpilar — mesmo modelo da D4. 9b (colisão em $VAULT/<owner>/<repo>/tasks/<slug>/): sobrescreve. Vault root ($SPEC_OBSIDIAN_VAULT) deve preexistir (gerenciado pelo Obsidian); níveis internos <owner>/<repo>/tasks/<adr> são criados pelo script com mkdir -p.",
+      "rationale": "9a: 'env presente' é intent, não garantia de FS ok — bloquear arquivamento por vault offline é fricção indevida. 9b: usuário atua em uma task por vez, então colisão real é improvável; quando acontecer (re-archive, sync cross-máquina), sobrescrever é simpler e o git do repo-fonte preserva histórico real. Vault root preexistir filtra misconfiguração silenciosa de typo na env.",
+      "alternatives_considered": [
+        "9a: B bloqueia",
+        "C cria vault root; 9b: S anexa timestamp UTC (como archive-task.sh --suffix=ts)",
+        "A aborta com warn"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T17:45:39Z",
+      "links_to": [
+        "decision:4",
+        "decision:5",
+        "task:vault-failure-modes"
+      ]
+    }
+  ]
+}
