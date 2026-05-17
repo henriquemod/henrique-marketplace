@@ -101,13 +101,7 @@ Campos obrigatórios:
 
 A mutação é feita via `jq` de forma atômica (read → mutate → write to temp → `mv`), espelhando o padrão usado em `hspec-state.sh set-ship-fields`. Esta operação é **append-only** — nunca editar nem remover entradas existentes em `jira.updates[]`.
 
-### 3.3 — Falha de state-write após POST bem-sucedido
-
-Se o POST retornou `ok:true` mas a mutação do `state.json` falhar (jq error, disco cheio, permissão, etc.):
-
-- Surface um warning pt-BR **ALTO e visível** nomeando explicitamente o `comment_id` órfão (orphan) que ficou no Jira sem registro local.
-- Instruir o usuário a reconciliar manualmente — adicionar a entrada à mão em `jira.updates[]` usando o `comment_id` reportado.
-- **NÃO retentar o POST** sob nenhuma circunstância (evita comentário duplicado no ticket).
+Quando o POST retorna `ok:true` mas a mutação do `state.json` falha (orphan comment no Jira), surface o operador para [`FAILURE-RECOVERY.md`](./FAILURE-RECOVERY.md) — procedimento de reconciliação manual é lazy-loaded só no caminho-de-erro.
 
 ## Flags
 
