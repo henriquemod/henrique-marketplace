@@ -74,7 +74,13 @@ After `FINDINGS.md` and `decisions.json` are written and the state has transitio
 
 2. **Compose the subject thematically.** The subject MUST be a full Conventional Commits header of the form `docs(<thematic-scope>): <thematic-description>`. The scope describes the *topic* of the grill (e.g. `commits`, `auth-session`, `worktree-lifecycle`), never the task slug. The description is a thematic sentence in the language of the project, never the literal stage name. Example: `docs(commits): registrar decisões sobre filosofia de commit bodies`.
 
-3. **Invoke `commit-task.sh`** with the structured flag set. The body comes either from the `.commit-bodies/grill.md` file (preferred) or from an inline `--body` override:
+3. **Stage explícito do per-task `state.json`** antes do commit (D1 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au` — uniformidade entre stages com commit terminal). A transição para `grilled` já ocorreu no Step 2 (correta, antes do commit), mas o `state.json` resultante chega no commit-task.sh apenas se for explicitamente staged:
+
+   ```bash
+   git add .hspec/tasks/<slug>/state.json
+   ```
+
+4. **Invoke `commit-task.sh`** with the structured flag set. The body comes either from the `.commit-bodies/grill.md` file (preferred) or from an inline `--body` override:
 
    ```bash
    plugins/engineering/scripts/commit-task.sh \
@@ -94,7 +100,7 @@ After `FINDINGS.md` and `decisions.json` are written and the state has transitio
 
    If `commit-task.sh` exits non-zero, surface its pt-BR stderr to the user as-is, correct the invocation, and re-run. Do NOT fall back to `git add` + `git commit`.
 
-4. **Truly-final clean-tree assertion** — invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero exit, surface its pedagogical stderr to the user and stop. Do NOT attempt any compensating commit.
+5. **Truly-final clean-tree assertion** — invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero exit, surface its pedagogical stderr to the user and stop. Do NOT attempt any compensating commit.
 
 Then output:
 
