@@ -146,12 +146,195 @@ def _emit_stub(subcommand: str, args: argparse.Namespace) -> int:
     return 0
 
 
-def handle_context_get(args: argparse.Namespace) -> int:
-    return _emit_stub("context get", args)
+# CONTEXT-FORMAT.md entries optionally include an `_Avoid_: alias1, alias2` line
+# under the definition; the writer here does NOT synthesize that line — callers
+# pass the full body verbatim (including any `_Avoid_:` line they want preserved).
+_CONTEXT_HEADER_RE = re.compile(r"^\*\*[^*]+\*\*:\s*$")
+_LANGUAGE_HEADER = "## Language"
+_MINIMAL_CONTEXT = "# Context\n\n## Language\n\n"
+
+
+def _read_body(args: argparse.Namespace) -> str:
+    if args.body is not None:
+        return args.body
+    with open(args.body_file, "r", encoding="utf-8") as fh:
+        return fh.read()
+
+
+def _normalize_body(body: str) -> str:
+    """Strip trailing whitespace/newlines; entry block always ends with single \n."""
+    return body.rstrip("\n").rstrip() + "\n"
+
+
+def _upsert_context_entry(path: str, term: str, body: str) -> None:
+    """Idempotent upsert of `**term**:` entry in a CONTEXT.md-formatted file.
+
+    Creates the file with a minimal header if it does not exist. Replaces any
+    existing entry whose header is exactly `**term**:`; otherwise appends to the
+    `## Language` section (creating that section if absent).
+    """
+    if os.path.exists(path):
+        with open(path, "r", encoding="utf-8") as fh:
+            content = fh.read()
+    else:
+        content = _MINIMAL_CONTEXT
+
+    lines = content.split("\n")
+    # Drop trailing empty string from split when content ends with \n.
+    trailing_nl = content.endswith("\n")
+    if trailing_nl and lines and lines[-1] == "":
+        lines.pop()
+
+    header_line = f"**{term}**:"
+    body_norm = _normalize_body(body)
+    entry_lines = [header_line] + body_norm.rstrip("\n").split("\n")
+
+    # Find existing entry
+    start = None
+    for i, line in enumerate(lines):
+        if line == header_line:
+            start = i
+            break
+
+    if start is not None:
+        # Find end: scan forward to next `**...**:` header or EOF; back up over
+        # the blank line(s) preceding that next header so we replace exactly the
+        # entry block (header + body, trailing blanks become part of separator).
+        end = len(lines)
+        for j in range(start + 1, len(lines)):
+            if _CONTEXT_HEADER_RE.match(lines[j] + ""):
+                # Strip preceding blank lines
+                k = j
+                while k > start + 1 and lines[k - 1] == "":
+                    k -= 1
+                end = k
+                break
+        else:
+            # EOF — strip trailing blanks at end of file from replacement range
+            k = len(lines)
+            while k > start + 1 and lines[k - 1] == "":
+                k -= 1
+            end = k
+        new_lines = lines[:start] + entry_lines + lines[end:]
+    else:
+        # Append under ## Language
+        try:
+            lang_idx = lines.index(_LANGUAGE_HEADER)
+        except ValueError:
+            # Section absent — append section + entry at EOF
+            if lines and lines[-1] != "":
+                lines.append("")
+            lines.append(_LANGUAGE_HEADER)
+            lines.append("")
+            lines.extend(entry_lines)
+            new_lines = lines
+        else:
+            # Find end of Language section: next `## ` header or EOF
+            section_end = len(lines)
+            for j in range(lang_idx + 1, len(lines)):
+                if lines[j].startswith("## "):
+                    section_end = j
+                    break
+            # Back up over trailing blank lines inside the section
+            insert_at = section_end
+            while insert_at > lang_idx + 1 and lines[insert_at - 1] == "":
+                insert_at -= 1
+            # Need a blank line before new entry if there is preceding content
+            block: list[str] = []
+            if insert_at > lang_idx + 1 and lines[insert_at - 1] != "":
+                block.append("")
+            elif insert_at == lang_idx + 1:
+                # Right after header — ensure blank line between header and entry
+                block.append("")
+            block.extend(entry_lines)
+            # Ensure a blank line between new entry and next section if any
+            if section_end < len(lines):
+                block.append("")
+            new_lines = lines[:insert_at] + block + lines[insert_at:]
+
+    out = "\n".join(new_lines) + "\n"
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(out)
+
+
+def _read_context_entry(path: str, term: str) -> str | None:
+    """Return body of entry for `term` from CONTEXT.md at path, or None."""
+    if not os.path.exists(path):
+        return None
+    with open(path, "r", encoding="utf-8") as fh:
+        content = fh.read()
+    lines = content.split("\n")
+    header_line = f"**{term}**:"
+    try:
+        start = lines.index(header_line)
+    except ValueError:
+        return None
+    end = len(lines)
+    for j in range(start + 1, len(lines)):
+        if _CONTEXT_HEADER_RE.match(lines[j]):
+            k = j
+            while k > start + 1 and lines[k - 1] == "":
+                k -= 1
+            end = k
+            break
+    else:
+        k = len(lines)
+        while k > start + 1 and lines[k - 1] == "":
+            k -= 1
+        end = k
+    body_lines = lines[start + 1 : end]
+    return "\n".join(body_lines).rstrip("\n") + "\n" if body_lines else ""
 
 
 def handle_context_set(args: argparse.Namespace) -> int:
-    return _emit_stub("context set", args)
+    body = _read_body(args)
+    root = repo_root()
+    local_path = local_context_path(root)
+    os.makedirs(os.path.dirname(local_path) or ".", exist_ok=True)
+    _upsert_context_entry(local_path, args.term, body)
+
+    vault_root = vault_enabled()
+    if vault_root is not None:
+        owner, repo = detect_owner_repo(root)
+        dst = vault_context_path(vault_root, owner, repo)
+        try:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            _upsert_context_entry(dst, args.term, body)
+        except Exception as err:  # noqa: BLE001
+            sys.stderr.write(
+                f"[hspec] falha ao espelhar CONTEXT.md no vault: {err} — "
+                "escrita local preservada.\n"
+            )
+    return 0
+
+
+def handle_context_get(args: argparse.Namespace) -> int:
+    term = args.term
+    root = repo_root()
+    vault_root = vault_enabled()
+
+    if vault_root is not None:
+        owner, repo = detect_owner_repo(root)
+        vpath = vault_context_path(vault_root, owner, repo)
+        body = _read_context_entry(vpath, term) if os.path.exists(vpath) else None
+        if body is not None:
+            sys.stdout.write(body)
+            return 0
+        sys.stderr.write(
+            f"[hspec] entrada '{term}' não encontrada no vault — "
+            "caindo para CONTEXT.md local.\n"
+        )
+    else:
+        sys.stderr.write(
+            "[hspec] SPEC_OBSIDIAN_VAULT não setado — lendo CONTEXT.md local.\n"
+        )
+
+    local_body = _read_context_entry(local_context_path(root), term)
+    if local_body is not None:
+        sys.stdout.write(local_body)
+        return 0
+    sys.stderr.write(f"[hspec] entrada '{term}' não encontrada.\n")
+    return 1
 
 
 def handle_adr_new(args: argparse.Namespace) -> int:
