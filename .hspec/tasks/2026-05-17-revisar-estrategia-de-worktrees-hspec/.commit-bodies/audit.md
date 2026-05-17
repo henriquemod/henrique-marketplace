@@ -1,0 +1,2 @@
+- veredito PASS: cadeia causal entre intent → decisões grill → código fechada via merge --no-ff + pre-merge rebase, sem chain breaks de implementação não-justificada
+- soft-guard de `git stash` (decisão #4-g) ficou como convenção em comentário, sem enforcement programático — registrado como chain break consciente, não gap
