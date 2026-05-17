@@ -121,7 +121,16 @@ AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the
    - Slug-in-scope (`docs(2026-05-17-...): ...`) — scope must be thematic.
    - Stage-name-in-subject — the standalone token `audit` MUST NOT appear in the subject.
 
-3. Invoke `commit-task.sh` with the new structured flags. Body source is either the file at `.commit-bodies/audit.md` (default) or an inline `--body` override:
+3. **Transitionar o estado ANTES do commit** (D1 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`) e stage o `state.json` para que o audit commit absorva a mutação atomicamente:
+
+   ```
+   plugins/engineering/scripts/hspec-state.sh transition --to audited
+   git add .hspec/tasks/<slug>/state.json
+   ```
+
+   A inversão é deliberada: rodar `transition` DEPOIS do `commit-task.sh` deixa o per-task `state.json` dirty no working tree, e o `assert-clean-tree.sh` posterior falha. Transição antes + stage explícito faz o commit do audit absorver a mudança de status no mesmo objeto git.
+
+4. Invoke `commit-task.sh` with the new structured flags. Body source is either the file at `.commit-bodies/audit.md` (default) or an inline `--body` override:
 
    ```
    plugins/engineering/scripts/commit-task.sh \
@@ -141,11 +150,9 @@ AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the
 
    `commit-task.sh` defaults `--type=docs` for the audit stage. `--stage audit` is consumed internally only — it selects the default type and drives the state transition; it is NEVER written into the commit message.
 
-3. Invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero exit, STOP — propagate stderr as-is and do not proceed to the archive prompt.
+5. Capture the audit commit SHA: `AUDIT_SHA=$(git rev-parse HEAD)`. This is used as the pointer in the archive body.
 
-4. Capture the audit commit SHA: `AUDIT_SHA=$(git rev-parse HEAD)`. This is used as the pointer in the archive body.
-
-5. Transition state: `plugins/engineering/scripts/hspec-state.sh transition --to audited`.
+6. Invoke `plugins/engineering/scripts/assert-clean-tree.sh` como passo verdadeiramente final do Step 3. On non-zero exit, STOP — propagate stderr as-is and do not proceed to the archive prompt.
 
 ## Step 4 — Archive prompt
 
@@ -180,7 +187,7 @@ SLUG=$(jq -r .active_task .hspec/state.json)
 - cleared active_task in .hspec/state.json
 
 ## Pointer
-- audit commit SHA: <AUDIT_SHA captured in Step 3.4>
+- audit commit SHA: <AUDIT_SHA captured in Step 3.5>
 ```
 
 **B.3 — Perform the rename inline and clear active_task.** Equivalent to what `archive-task.sh` does (and per phase 01 decision #6, `archive-task.sh` does NOT commit), so the SKILL.md performs these mutations directly:
