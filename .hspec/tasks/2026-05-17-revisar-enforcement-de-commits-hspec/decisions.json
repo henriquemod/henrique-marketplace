@@ -140,6 +140,21 @@
       "links_to": [
         "commit e2e7a95"
       ]
+    },
+    {
+      "id": 10,
+      "question": "T-05 grill SKILL.md changes also bundled — subject leaked the forbidden token; what then?",
+      "decision": "Accept the bundle. Commit 874d2d3 covers both T-05 (hspec-grill SKILL.md migration) and T-06 (hspec-create-plan SKILL.md migration). The T-05 commit attempt itself was rejected by hspec_validate_subject because the subject 'migrate grill SKILL body template' contains 'grill' as a standalone token — exactly the leak guard this refactor introduces. The staged T-05 changes then rode along with the T-06 commit.",
+      "rationale": "The validator working as designed caught a self-inflicted leak in the orchestrator's chosen subject. Re-splitting after the fact would be more disruptive than accepting the bundle; the verifier already approved T-05 independently in the wave, and the meta-irony of the new validator policing its own migration commit is left as evidence that the contract bites.",
+      "alternatives_considered": [
+        "(a) git reset and recommit T-05 with thematic subject like 'migrate hspec-grill SKILL.md body template' — rejected as more disruption than gain; (b) accept and document — chosen."
+      ],
+      "phase": "implementation",
+      "decided_at": "2026-05-17T02:58:00Z",
+      "links_to": [
+        "commit 874d2d3",
+        "commit e2e7a95"
+      ]
     }
   ]
 }

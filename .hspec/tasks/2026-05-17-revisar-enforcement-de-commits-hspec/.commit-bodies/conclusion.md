@@ -1,0 +1,1 @@
+- records the wave-level summary, deviations, and verification results for the lean-commit refactor so the audit phase has a single entry point
