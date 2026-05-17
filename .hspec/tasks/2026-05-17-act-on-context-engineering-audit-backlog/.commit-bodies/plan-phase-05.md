@@ -1,0 +1,3 @@
+- Decidimos travar thresholds concretos no `CONTEXT-BUDGET.md` (descrição 400/600 chars, corpo 200/250 linhas, shared/ 300/400, 20/50 skills simultâneas) em vez de deferir pro executor — números derivados do snapshot atual de `wc -l` das 13 SKILL.md mais o guidance da Anthropic.
+- Cada skill ganha sua própria task de rewrite de frontmatter (13 tasks na Wave 2): cada trigger-surface (WHAT+WHEN+positivo+negativo) é uma decisão atômica e reversível, sem bundling.
+- B-04 toca SÓ frontmatter + insere `<required_reading>` no topo do corpo; split estrutural do corpo é território de B-05/fase 6, prohibido aqui.

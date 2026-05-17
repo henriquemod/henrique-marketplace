@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "extract-plan.sh produced well-formed JSON with 17 tasks (T-01..T-17), no duplicates, no cycles. Every task has a non-empty name, description, files_to_touch (single file each), depends_on (array), and verification_criteria (4-6 mechanical checks each). Wave 1 (T-01..T-04) has empty depends_on and authors the four shared/ doctrine docs; Wave 2 (T-05..T-17) rewrites per-skill SKILL.md frontmatter and every task depends on the full set [T-01,T-02,T-03,T-04], all of which exist in the tasks array. Verification criteria are concrete and machine-checkable (test -s, grep -q, grep -qE, wc -l, awk-based char counts) with no subjective 'looks good' language. The dispatcher can schedule this plan mechanically.",
+  "issues": []
+}
