@@ -197,9 +197,14 @@ git mv .hspec/tasks/${SLUG} .hspec/tasks/archived/${SLUG}
 # edit .hspec/state.json to set active_task to null:
 jq '.active_task = null' .hspec/state.json > .hspec/state.json.tmp && mv .hspec/state.json.tmp .hspec/state.json
 git add .hspec/state.json
+# absorve a dirt herdada do hspec-ship (D2/D3 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`):
+# ship roda `set-ship-fields` + `transition --to shipped` SEM commit terminal próprio, então o per-task state.json
+# chega ao archive com mutações unstaged. `git mv` preserva essas modificações como dirt no novo path; o `git add`
+# explícito abaixo é o que garante que o archive commit absorva tudo e o `assert-clean-tree.sh` final passe.
+git add .hspec/tasks/archived/${SLUG}/state.json
 ```
 
-Do NOT invoke `archive-task.sh` separately if it would duplicate this work. The point is that the `git mv` + `state.json` edit are STAGED in the working tree before the commit.
+Do NOT invoke `archive-task.sh` separately if it would duplicate this work. The point is that the `git mv` + root `state.json` edit + per-task `state.json` stage são todos STAGED no working tree antes do commit do archive. Não usar `git add -A` (arrasta lixo não relacionado).
 
 **B.4 — Body file path has moved.** After B.3, the archive body now lives at `.hspec/tasks/archived/${SLUG}/.commit-bodies/archive.md` (it moved with the rename). `active_task` in `.hspec/state.json` is now empty.
 
