@@ -26,6 +26,13 @@
 #   shipped_at          timestamp ISO-8601 UTC do shipping (string)
 #   shipped_commit_sha  SHA do commit shipado (string)
 #   ticket              identificador de ticket externo (string; criado no bootstrap)
+#   research            objeto opcional escrito pelo gate de research em hspec-create-plan
+#     status            completed | skipped | failed | not-needed
+#     ran_at            ISO-8601 UTC ou null
+#     backend           "codex" ou null
+#     model             id do modelo (ex: "gpt-5.4") ou null
+#     reasoning_effort  "medium" ou null
+#     skipped_reason    flag | no-marker-in-findings | user-aborted-after-failure ou null
 #
 # Exit codes:
 #   0  ok
