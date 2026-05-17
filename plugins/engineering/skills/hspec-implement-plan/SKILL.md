@@ -3,6 +3,8 @@ name: hspec-implement-plan
 description: Use when an hspec task is in 'planned' state and ready for execution. Builds a dependency-ordered wave plan from depends_on fields, dispatches executor subagents in parallel per wave, runs plan-vs-code-verifier inline per task, handles deviations by severity, and commits atomically per task.
 ---
 
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+
 ## Bootstrap caveat
 
 The worktree-aware dispatch documented below was itself bootstrapped by the task

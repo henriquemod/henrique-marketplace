@@ -1,5 +1,7 @@
 # Findings Format
 
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+
 Canonical structure for `.hspec/tasks/<slug>/FINDINGS.md`. Written by `hspec-grill` at the moment the user selects "Concluir sessão" in the closing AskUserQuestion. Never written incrementally — it is the synthesis pass.
 
 ## Purpose

@@ -3,6 +3,8 @@ name: hspec-ship
 description: Use when an hspec task is in 'audited' state and ready to become a pull request. Runs pre-flight checks, builds title/body from hspec artifacts (respecting repo PR templates and `<!-- HSPEC:FILL ... -->` sentinels), confirms preview with the user, then opens the PR via gh and persists pr_url + commit sha in state. Idempotent — safe to re-run when a PR already exists.
 ---
 
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+
 ## Pre-conditions and state transitions
 
 Before doing any ship work, validate state. This skill is the orchestrator previously gated by `/engineering:hspec-ship`.

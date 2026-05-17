@@ -1,5 +1,7 @@
 # Debriefing Format
 
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+
 Canonical structure and voice spec for `.hspec/tasks/<slug>/DEBRIEFING.md`. Written by `hspec-audit` alongside `AUDIT.md`. Content is **Brazilian Portuguese (pt-BR)**; this spec is in en-US.
 
 Adapted from the original `pr-debrief` document format. The key change for hspec: the source of truth is `decisions.json` + `FINDINGS.md` + diff, not the raw chat. This makes the document more accurate and less prone to chat-noise drift.

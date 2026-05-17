@@ -1,5 +1,7 @@
 # Verdict Format
 
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+
 Canonical output contract for hspec judge agents (`plan-feasibility-judge`, `plan-alignment-judge`, `debriefing-code-judge`, `debriefing-narrative-judge`). Orchestrators inline this file's contents into judge prompts under a `<verdict-schema>` block. Judges MUST return JSON matching this schema — no prose preamble, no markdown fences, no surrounding text. Orchestrators parse the response as JSON directly.
 
 ## Schema

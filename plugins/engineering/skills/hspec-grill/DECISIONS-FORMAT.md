@@ -1,5 +1,7 @@
 # Decisions Format
 
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+
 Canonical schema for `.hspec/tasks/<slug>/decisions.json`. Single file per task. Decisions are appended atomically via `scripts/add-decision.sh` — never edited by hand.
 
 ## Schema

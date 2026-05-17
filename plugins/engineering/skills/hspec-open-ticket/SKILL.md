@@ -3,6 +3,8 @@ name: hspec-open-ticket
 description: Use when an active hspec task has no Jira ticket yet and the user wants to open one — abre um ticket Jira a partir do TASK.md atual, persiste `jira.ticket`/`summary`/`origin` no state da task e renomeia a pasta para `<TICKET>-<slug>` num commit dedicado. Cobre o cenário D4 B (ticket criado a partir da task). Cancelar é o default-safe na confirmação.
 ---
 
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+
 ## Overview
 
 `hspec-open-ticket` cria um ticket Jira para a task ativa quando ela ainda não tem um (cenário **D4 B**). É um wrapper determinístico em torno de:

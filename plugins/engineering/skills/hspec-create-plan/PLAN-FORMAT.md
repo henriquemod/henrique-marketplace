@@ -1,5 +1,7 @@
 # Plan Format
 
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+
 Canonical structure for `.hspec/tasks/<slug>/PLAN.md` (single-plan mode) or `.hspec/tasks/<slug>/phases/NN-<slug>/PLAN.md` (multi-phase mode). Produced by the `plan-builder` agent and audited by `plan-feasibility-judge` + `plan-alignment-judge`.
 
 > **Source of truth:** `plugins/engineering/scripts/extract-plan.sh`. Any PLAN.md that doesn't parse cleanly via that script is invalid by definition. Every rule below is enforced (or enforceable) against the JSON that script emits.

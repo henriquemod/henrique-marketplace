@@ -3,6 +3,8 @@ name: hspec-nuke
 description: Use when an active hspec task must be destructively removed before implementation lands — wipes `.hspec/tasks/<slug>/`, clears `active_task`, and records a single dedicated commit. Refuses on later statuses (implementing/implemented/auditing/audited/shipped) and prompts pt-BR confirmation with Cancelar as default. Para abortar tarefas em fase inicial sem deixar resíduo no disco.
 ---
 
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+
 ## Overview
 
 `hspec-nuke` is the destructive escape hatch for an hspec task that should never have existed: it removes `.hspec/tasks/<slug>/` from disk, resets `active_task` to `null`, and lands a single dedicated commit so the deletion is auditable via git history alone. There is no "cemitério" on disk and no motivo capturado (D7) — recovery is git-native (`reflog` / `revert` / `checkout <sha>~1 -- path`).

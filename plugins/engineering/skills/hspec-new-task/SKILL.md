@@ -3,6 +3,8 @@ name: hspec-new-task
 description: Use when starting a new engineering task with the hspec framework — no active task exists in .hspec/state.json and the user has a goal to spec out. Captures raw intent verbatim, agent-interpreted goal, scope hints, and open questions into TASK.md so the next command (hspec-grill) starts with a well-formed point of departure.
 ---
 
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+
 ## Pre-conditions and state transitions
 
 This skill is the entry point of the hspec flow — there is no prior task state to assert against. Instead, it bootstraps the workspace and registers a new active task.

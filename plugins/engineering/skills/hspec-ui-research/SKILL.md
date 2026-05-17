@@ -3,6 +3,8 @@ name: hspec-ui-research
 description: UI research gate paralelo — dispara Codex em background para a vertente programática e conduz o visual companion (foreground, subset etapas 2-4 de brainstorming) para a vertente visual. Sintetiza ambos em UI-RESEARCH.md. Não transiciona status. A partir da fase 03, hspec-create-plan bloqueia até este gate ter rodado quando state.json.ui.required é true.
 ---
 
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+
 # /engineering:hspec-ui-research
 
 ## Visão geral

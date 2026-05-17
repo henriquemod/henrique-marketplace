@@ -3,6 +3,8 @@ name: web-research
 description: Shared protocol for hspec skills (hspec-grill, hspec-create-plan, hspec-audit) to delegate open external questions to a research backend (Gemini CLI, Codex CLI, or Claude-internal fallback) with a fixed briefing input and a fixed output schema. Use when a consumer skill needs current external facts that the codebase and the current conversation cannot provide.
 ---
 
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+
 Contracts: see ./CONTRACTS.md
 
 This SKILL defines the protocol consumer skills follow when they need to delegate an open question to an external research backend. The data contracts (briefing input + fixed output schema) live in `./CONTRACTS.md` and are the single source of truth — this file orchestrates *how* to use them.

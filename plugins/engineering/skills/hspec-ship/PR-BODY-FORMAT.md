@@ -1,5 +1,7 @@
 # HSPEC Default PR Body Format
 
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+
 This document is the prescriptive spec for the **fallback PR body** emitted by
 `build-pr-body.sh` (T-07) when no repo-level PR template is detected
 (`.github/PULL_REQUEST_TEMPLATE.md`, `.github/pull_request_template.md`,

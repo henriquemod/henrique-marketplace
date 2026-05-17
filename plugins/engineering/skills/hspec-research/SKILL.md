@@ -3,6 +3,8 @@ name: hspec-research
 description: Codex-only research gate that produces RESEARCH.md for an hspec task. Invocação manual nesta fase; a partir da fase 03, hspec-create-plan bloqueia até este gate ter rodado quando required=true. Não transiciona status.
 ---
 
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+
 ## Overview
 
 `hspec-research` é uma skill satélite cujo único output é `RESEARCH.md` para a task hspec ativa. Ela executa o gate de pesquisa Codex-only que antes vivia inline em `## Step 1.5 — Research gate (pre-planning)` da skill `hspec-create-plan` — relocação fiel, sem alterar comportamento.

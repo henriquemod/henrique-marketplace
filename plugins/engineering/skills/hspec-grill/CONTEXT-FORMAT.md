@@ -1,5 +1,7 @@
 # CONTEXT.md Format
 
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+
 ## Structure
 
 ```md

@@ -1,5 +1,7 @@
 # Audit Format
 
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+
 Canonical structure for `.hspec/tasks/<slug>/AUDIT.md`. Written by `hspec-audit` at the end of a task. The audit traces the **causal chain** from original intent to final code, exposing where the chain held and where it broke.
 
 This is the technical companion to `DEBRIEFING.md`. Where DEBRIEFING is the narrative for defending the PR, AUDIT is the forensic trail for future reference.

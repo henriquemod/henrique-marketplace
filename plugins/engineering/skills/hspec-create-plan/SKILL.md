@@ -3,6 +3,8 @@ name: hspec-create-plan
 description: Generate an executable plan for a grilled hspec task. Auto-detects single vs multi-phase; runs a 3-iteration revision loop with parallel feasibility + alignment judges. Requires an active task in 'grilled' state. Accepts --skip-ui-phase / --skip-research to bypass blocking gates explicitly.
 ---
 
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+
 ## Pre-conditions and state transitions
 
 Before doing any planning work, validate state and transition into `planning`:
