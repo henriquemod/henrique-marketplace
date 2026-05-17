@@ -1,0 +1,13 @@
+{
+  "verdict": "PASS",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "O agente decidiu sozinho",
+      "problem": "Referências a 'phase 01', 'T-04', '16 tasks restantes' e ao hash 'ea9ecf8' flertam com a deny-list de DEBRIEFING-FORMAT.md (volumetria/cronologia de processo), embora sirvam de âncora causal.",
+      "evidence": "DEBRIEFING.md: 'phase 01 T-04, commit `ea9ecf8`' e 'seguiu sequential pelas 16 tasks restantes'.",
+      "suggested_fix": "Remover hashes e contagens de tasks; substituir por âncora de comportamento (ex.: 'no smoke test do research gate')."
+    }
+  ],
+  "summary": "DEBRIEFING cobre decisões estruturais (#1, #3, #5, #6/#8, #9, #11) com rationale fiel a decisions.json/FINDINGS.md, voz dev-to-dev consistente, sem fabricações. 'Ficou em aberto' omitido corretamente (todos os open-for-planner resolvidos no AUDIT). 'O agente decidiu sozinho' contém itens de implementação genuínos. Único reparo: âncoras de phase/task/hash flertam com telemetria de processo — minor, não bloqueante."
+}
