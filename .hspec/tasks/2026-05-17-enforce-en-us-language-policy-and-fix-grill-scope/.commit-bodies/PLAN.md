@@ -1,0 +1,3 @@
+- Centralizing the policy in a single LANGUAGE-POLICY.md with short pointers prevents the drift we already see today, where the same rule appears thrice inside hspec-grill/SKILL.md.
+- Prose-only enforcement was chosen over regex/langdetect because brittle false positives are far more expensive to remove from daily-use scripts than to add later once the policy has lived through real use.
+- Resolved Scope lands in FINDINGS.md §Scope (resolved) instead of mutating TASK.md so the intake snapshot remains immutable evidence for AUDIT.md's causal trace; the grill only rewrites the placeholder line into a pointer.
