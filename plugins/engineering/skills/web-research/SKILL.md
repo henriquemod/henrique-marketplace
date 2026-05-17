@@ -7,6 +7,12 @@ Contracts: see ./CONTRACTS.md
 
 This SKILL defines the protocol consumer skills follow when they need to delegate an open question to an external research backend. The data contracts (briefing input + fixed output schema) live in `./CONTRACTS.md` and are the single source of truth — this file orchestrates *how* to use them.
 
+### Scope: ad-hoc Q&A, NOT the pre-plan research gate
+
+This skill is the **multi-backend (gemini / codex / claude-internal) ad-hoc Q&A protocol** used opportunistically during `hspec-grill` and `hspec-audit` to answer a single open question with current external facts. Backend choice is user-driven via AskUserQuestion, and the output is consumed inline by the calling skill.
+
+It is **NOT** the pre-plan research gate. The pre-plan gate is a separate, structurally distinct mechanism implemented in `plugins/engineering/skills/hspec-create-plan/SKILL.md` (see *"Step 1.5 — Research gate"*): it is **Codex-only**, runs deterministically before planning starts, and emits a fixed schema artifact that gates plan generation. If you are looking for that gate, read `hspec-create-plan/SKILL.md` — do not extend this skill to cover it.
+
 ### When to offer
 
 Offer web-research only when the question requires information that the current session cannot answer. Heuristics:
