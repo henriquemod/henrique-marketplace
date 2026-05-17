@@ -25,6 +25,11 @@ hspec_valid_types() {
 #   grill | create-plan | audit | debrief  -> docs
 #   new-task | archive | update-ticket     -> chore
 #   implement-plan | implement             -> (vazio: caller infere)
+#
+# Nota: `pr-review` NÃO aparece em nenhum branch que ecoe tipo (cai no default
+# vazio). É intencional: uma rodada de pr-review mistura fix, refactor, chore,
+# perf e docs por commit conforme a natureza do comentário sendo resolvido, então
+# exigimos `--type` explícito a cada commit para forçar a decisão consciente.
 hspec_stage_default_type() {
   local stage="${1:-}"
   case "$stage" in
@@ -47,6 +52,11 @@ hspec_stage_default_type() {
 # Retorna 0 (true) para: grill, create-plan, implement-plan, implement, audit,
 # debrief, update-ticket.
 # Retorna 1 (false) para: new-task, archive (e quaisquer outros).
+#
+# Nota: `pr-review` NÃO aparece na lista que retorna 0 — body é opcional para
+# este stage. Cada commit de pr-review resolve um comentário isolado e o subject
+# já carrega o contexto; forçar corpo gerava ruído (bullets reescrevendo o
+# título) na maioria dos casos.
 hspec_stage_requires_body() {
   local stage="${1:-}"
   case "$stage" in
@@ -145,7 +155,7 @@ hspec_validate_subject() {
 
   # Forbidden standalone tokens (stage names leaking into commit subjects).
   # Match as whitespace/colon/end-delimited tokens, longest first.
-  if [[ "$subject" =~ (^|[[:space:]])(implement-plan|grill|plan|audit|implement|debrief)([[:space:]]|:|$) ]]; then
+  if [[ "$subject" =~ (^|[[:space:]])(implement-plan|pr-review|grill|plan|audit|implement|debrief)([[:space:]]|:|$) ]]; then
     echo "hspec_validate_subject: contains forbidden stage token '${BASH_REMATCH[2]}': ${subject}" >&2
     return 1
   fi
