@@ -34,7 +34,7 @@ die() {
 usage() {
   cat >&2 <<'EOF'
 Uso:
-  research-dispatch.sh <backend> <caminho-para-briefing.json>
+  research-dispatch.sh [--strict] <backend> <caminho-para-briefing.json>
 
 Backends suportados: gemini, codex, claude.
 O briefing precisa ser um JSON valido contendo as chaves:
@@ -60,13 +60,25 @@ slugify_query() {
 }
 
 # ---------- argument parsing ----------
-if [[ $# -ne 2 ]]; then
+# `--strict` pode aparecer em qualquer posicao; filtramos antes do parse posicional
+# para manter o contrato base "<backend> <briefing.json>". Em modo --strict, a
+# falha dupla de schema vira exit nao-zero (sem fallback Markdown). Decisao 3 do plano.
+STRICT=0
+POS_ARGS=()
+for arg in "$@"; do
+  case "$arg" in
+    --strict) STRICT=1 ;;
+    *) POS_ARGS+=("$arg") ;;
+  esac
+done
+
+if [[ ${#POS_ARGS[@]} -ne 2 ]]; then
   usage
   exit 2
 fi
 
-BACKEND="$1"
-BRIEFING_PATH="$2"
+BACKEND="${POS_ARGS[0]}"
+BRIEFING_PATH="${POS_ARGS[1]}"
 
 # ---------- backend validation ----------
 case "$BACKEND" in
@@ -289,9 +301,92 @@ dispatch() {
   esac
 }
 
+# ---------- schema validation (T-04) ----------
+# validate_schema <arquivo-json>
+# Aplica o output_schema canonico definido pela skill web-research:
+#   { summary: string, findings: [{claim: string, source: string}, ...],
+#     confidence: "high"|"medium"|"low", gaps: [string, ...] }
+# Decisao 3 do plano: backends 1M devem obedecer ao schema; em caso de miss,
+# fazemos exatamente 1 retry com instrucao reforcada antes de cair para fallback
+# Markdown (ou exit nao-zero quando --strict). Retorna 0 em sucesso, nao-zero em
+# falha, sempre emitindo a primeira assercao quebrada em pt-BR no stderr.
+validate_schema() {
+  local file="$1"
+  if ! jq -e 'type == "object"' "$file" >/dev/null 2>&1; then
+    echo "schema invalido: topo deve ser objeto JSON" >&2
+    return 1
+  fi
+  if ! jq -e '.summary | type == "string"' "$file" >/dev/null 2>&1; then
+    echo "schema invalido: .summary deve ser string" >&2
+    return 1
+  fi
+  if ! jq -e '.findings | type == "array"' "$file" >/dev/null 2>&1; then
+    echo "schema invalido: .findings deve ser array" >&2
+    return 1
+  fi
+  if ! jq -e 'all(.findings[]; type == "object" and (.claim | type == "string") and (.source | type == "string"))' "$file" >/dev/null 2>&1; then
+    echo "schema invalido: cada item de .findings deve ter .claim (string) e .source (string)" >&2
+    return 1
+  fi
+  if ! jq -e '.confidence | type == "string" and (. == "high" or . == "medium" or . == "low")' "$file" >/dev/null 2>&1; then
+    echo "schema invalido: .confidence deve ser high|medium|low" >&2
+    return 1
+  fi
+  if ! jq -e '.gaps | type == "array" and all(.[]; type == "string")' "$file" >/dev/null 2>&1; then
+    echo "schema invalido: .gaps deve ser array de strings" >&2
+    return 1
+  fi
+  return 0
+}
+
+# dispatch_with_retry_instruction <backend> <briefing> <outfile>
+# Reinjeta o briefing com uma linha extra de instrucao reforcando o schema. Como
+# o prompt e composto a partir do JSON, geramos um briefing temporario com a
+# instrucao extra anexada ao campo `context` para nao depender de assinaturas
+# diferentes em invoke_*.
+dispatch_with_retry_instruction() {
+  local backend="$1"
+  local briefing="$2"
+  local outfile="$3"
+  local retry_briefing
+  retry_briefing="$(mktemp -t research-dispatch-retry-brief.XXXXXX)"
+  jq '.context = (.context + "\n\nATENCAO: a tentativa anterior nao respeitou o schema. Responda APENAS com JSON conforme o schema.")' \
+    "$briefing" >"$retry_briefing"
+  dispatch "$backend" "$retry_briefing" "$outfile"
+  rm -f "$retry_briefing"
+}
+
 # ---------- main flow ----------
 OUTPUT_TMPFILE="$(mktemp -t research-dispatch-output.XXXXXX)"
 dispatch "$BACKEND" "$BRIEFING_PATH" "$OUTPUT_TMPFILE"
-# T-03: por enquanto so imprime o caminho do tempfile. T-04 substitui isto pela
-# validacao do output_schema; T-05 persiste em .hspec/tasks/<slug>/research/.
-printf '%s\n' "$OUTPUT_TMPFILE"
+
+FINAL_TMPFILE="$OUTPUT_TMPFILE"
+FINAL_EXT="json"
+
+if ! validate_schema "$OUTPUT_TMPFILE"; then
+  # Primeira falha de schema — retry exatamente 1x com instrucao reforcada.
+  echo "Aviso: schema invalido na primeira tentativa; refazendo com instrucao reforcada." >&2
+  RETRY_TMPFILE="$(mktemp -t research-dispatch-output-retry.XXXXXX)"
+  dispatch_with_retry_instruction "$BACKEND" "$BRIEFING_PATH" "$RETRY_TMPFILE"
+  if validate_schema "$RETRY_TMPFILE"; then
+    FINAL_TMPFILE="$RETRY_TMPFILE"
+    FINAL_EXT="json"
+  else
+    # Segunda falha. Em --strict, morre. Caso contrario, fallback Markdown
+    # persistindo o output da segunda tentativa (decisao do implementador:
+    # preservar a tentativa mais recente, que ja recebeu a instrucao reforcada).
+    if [[ "$STRICT" -eq 1 ]]; then
+      die "modo --strict: backend $BACKEND falhou o schema duas vezes consecutivas" 6
+    fi
+    echo "Aviso: schema invalido apos retry; usando fallback Markdown com output bruto da segunda tentativa." >&2
+    FALLBACK_TMPFILE="$(mktemp -t research-dispatch-output-fallback.XXXXXX).md"
+    cp "$RETRY_TMPFILE" "$FALLBACK_TMPFILE"
+    FINAL_TMPFILE="$FALLBACK_TMPFILE"
+    FINAL_EXT="md"
+  fi
+fi
+
+# T-03/T-04: stdout = caminho do tempfile (com extensao .json ou .md). T-05
+# move este artefato para .hspec/tasks/<slug>/research/ e finaliza o contrato.
+: "$FINAL_EXT" # documenta a variavel; T-05 podera consumi-la.
+printf '%s\n' "$FINAL_TMPFILE"
