@@ -224,11 +224,19 @@ For every task that survived 2.1 in the worktree lane:
    that doc verbatim inside the prompt so cwd-drift, HEAD assertion, and
    absolute-path guards apply.
 
-Stage transitions follow the enum from T-01: `dispatched` →
-`executor-finished-verifier-pending` → `verifier-passed` /
-`verifier-flagged-minor` / `verifier-flagged-major` → `committed` → `merged`
-(or `failed`). Update via `hspec-state.sh set-worktree-stage` after each
+Stage transitions follow the canonical chain documented at
+`plugins/engineering/scripts/hspec-state.sh:32-39` (source of truth):
+spawned → committed → rebased → merged → removed. `failed` and
+`blocked_on_rebase_conflict` are terminal error stages reachable from any
+upstream stage. Update via `hspec-state.sh set-worktree-stage` after each
 transition.
+
+> Legacy note: earlier iterations of this skill documented a verifier-centric
+> chain (`dispatched → executor-finished-verifier-pending → verifier-passed |
+> verifier-flagged-* → committed → merged`). Those stage names were removed
+> from the `WORKTREE_STAGES` enum in `hspec-state.sh` during Phase 01 of the
+> context-engineering backlog (F-DW-12) and are no longer valid — refer to
+> `hspec-state.sh:134-147` for the live enum.
 
 ### Step 2.3 — Verifier inline + hybrid deviation policy
 

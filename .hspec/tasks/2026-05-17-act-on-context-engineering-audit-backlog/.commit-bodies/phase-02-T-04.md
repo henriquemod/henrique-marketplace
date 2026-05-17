@@ -1,0 +1,2 @@
+- Reconciles the worktree-stage chain narrative in `hspec-implement-plan/SKILL.md` with the canonical chain in `hspec-state.sh:32-39` (`spawned → committed → rebased → merged → removed`) — the previous narrative cited verifier-flagged stages that Phase 01 already removed from the enum, making the skill self-contradictory at read time.
+- Keeps the legacy chain visible as a labelled aside so future readers can match historical commits / archived state shapes without confusion.
