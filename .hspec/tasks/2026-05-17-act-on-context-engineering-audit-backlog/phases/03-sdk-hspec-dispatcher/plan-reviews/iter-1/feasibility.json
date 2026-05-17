@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "extract-plan.sh emitted well-formed canonical JSON for all 15 tasks (T-01 through T-15). Every task has a non-empty id matching T-NN, a non-empty name, a non-empty description, a non-empty files_to_touch array of strings, a valid depends_on array (all references resolve to existing ids), and a non-empty verification_criteria array of mechanically checkable strings (grep/test/exit-code/bash -n assertions). No duplicate ids, no circular dependencies. The wave structure is mechanically sound: Wave 1 is a strict chain T-01 -> T-02 -> T-03 -> T-04; Wave 2 fans out into seven parallel namespace migrations (T-05..T-11) each depending only on T-04; Wave 3 funnels T-05..T-11 into T-12, then T-13 and T-14 each depend on T-12 (parallel), and T-15 joins on both T-13 and T-14. A wave-based dispatcher can execute this plan without ambiguity.",
+  "issues": []
+}

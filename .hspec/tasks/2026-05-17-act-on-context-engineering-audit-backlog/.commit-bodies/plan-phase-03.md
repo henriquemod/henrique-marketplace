@@ -1,0 +1,3 @@
+- Optamos por dispatcher Bash puro com sete namespaces (`bin/hspec`) porque toda a superfície atual já é shell+python e adicionar runtime novo (Node/Python CLI) quebraria a homogeneidade sem ganho real.
+- TDD obrigatório na Wave 2 (sete subagents paralelos escrevendo `.bats` antes da implementação) absorve o risco de Bash sem teste; flock em `tests/.W2-commit.lock` serializa os commits sem matar paralelismo.
+- Shims permanecem vivos por três fases (esta + B-03 + B-04) e morrem só em B-05 — adia o cutover dos call-sites legados (8 scripts) para depois que os SKILL.md já estiverem migrados, evitando rewrite duplo.
