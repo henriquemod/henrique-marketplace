@@ -17,3 +17,17 @@ evidence and the decision to leave the code untouched.
 **Decision:** F-DW-13's premise ("no consumer exists") is wrong as of 2026-05-17. The `pr-review` stage is a live, exercised path in `hspec-pr-comments-review`. Deleting the stage would break a deployed skill. The task spec for T-13 explicitly allows this exit ("If a consumer surfaces, ABORT this task and flag a scope conflict — F-DW-13 would then be a false positive").
 
 **Follow-up:** none. F-DW-13 should be marked as a false positive in any retro of the originating context-engineering audit. No code change in this phase.
+
+## F-DW-16 / T-16 — `--strict` flag in `research-dispatch.sh`
+
+**Status:** false positive — code NOT modified.
+
+**Evidence found at execution time:**
+
+- `plugins/engineering/scripts/tests/test_research_dispatch.sh:215` exercises `bash "$DISPATCH_SH" --strict gemini "$BRIEF"` (Scenario E asserts double-miss + strict aborts).
+- `plugins/engineering/scripts/tests/test_research_dispatch.sh:185, :198, :211, :219` reference the flag in scenario comments and exit-code expectations.
+- `plugins/engineering/scripts/tests/research-dispatch-smoke.sh:145` conditionally appends `--strict` to dispatcher args when `STRICT=1` is set in the environment.
+
+**Decision:** F-DW-16's premise ("no surveyed consumer passes `--strict`") was narrow — it surveyed only `web-research`, `hspec-research`, `hspec-ui-research` (the production callers). The task spec for T-16 widens the check to "across `plugins/engineering/` including skills AND other scripts"; the test harness counts under that wider net. Deleting `--strict` would break Scenario E and the strict-propagation path of the smoke test.
+
+**Follow-up:** none beyond marking F-DW-16 as a false positive in any retro of the originating context-engineering audit. The audit could be revised to scope its consumer survey explicitly (production callers only) or to treat the test harness as a first-class consumer.
