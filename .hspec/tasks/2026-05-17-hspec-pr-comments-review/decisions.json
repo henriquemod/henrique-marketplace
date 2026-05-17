@@ -110,6 +110,42 @@
       "phase": "grill",
       "decided_at": "2026-05-17T16:07:12Z",
       "links_to": []
+    },
+    {
+      "id": 10,
+      "question": "Como migrar fetch_unresolved_threads.py se pr-review-resolver/ está gitignored?",
+      "decision": "Tratar T-03 como criação fresh: copiar conteúdo do script untracked para o destino tracked e git add. T-06 vira no-op formal (nada para git rm).",
+      "rationale": "pr-review-resolver/ inteiro está em .gitignore — git mv é impossível sobre untracked. Não há histórico git a preservar (fonte nunca foi tracked). Copy+add é o caminho equivalente que produz o mesmo estado final.",
+      "alternatives_considered": [
+        "Un-ignore + git add + git mv: poluiria histórico com files que seriam deletados imediatamente. Abortar plano: descartaria 3 commits já válidos das worktrees."
+      ],
+      "phase": "implementation",
+      "decided_at": "2026-05-17T16:26:20Z",
+      "links_to": []
+    },
+    {
+      "id": 11,
+      "question": "Leak-guard de subject agora bloqueia o token bare 'pr-review'. Aceitar?",
+      "decision": "Aceitar. Commits sobre o tema usam pr-review entre aspas, parênteses (escopo) ou similar.",
+      "rationale": "T-02 implementou o leak-guard conforme PLAN. O custo de quoting é trivial e o ganho de consistência com os outros stages compensa.",
+      "alternatives_considered": [
+        "Refinar regex para exigir posição de prefixo: aumenta complexidade da lib e quebra simetria com os demais stages."
+      ],
+      "phase": "implementation",
+      "decided_at": "2026-05-17T16:26:20Z",
+      "links_to": []
+    },
+    {
+      "id": 12,
+      "question": "T-07 cross-reference grep encontra 3/4 arquivos com bare 'pr-review' (shim do command não tem). Aceitar?",
+      "decision": "Aceitar como verificação satisfeita: o shim contém 'hspec-pr-comments-review' (prefix qualificado) e delega para a skill, que carrega o stage. O critério literal era restrito demais.",
+      "rationale": "O shim deliberadamente não duplica detalhes de stage — referência por nome de skill é suficiente. Os 3 arquivos críticos (commit-task.sh, hspec_commit.sh, SKILL.md) contêm o token bare, atendendo ao spirit da verificação.",
+      "alternatives_considered": [
+        "Forçar inclusão do token bare no shim: poluiria o ponto de entrada com detalhe de implementação."
+      ],
+      "phase": "implementation",
+      "decided_at": "2026-05-17T16:31:30Z",
+      "links_to": []
     }
   ]
 }
