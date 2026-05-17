@@ -85,33 +85,61 @@ After 3 attempts without PASS → AskUserQuestion: "3 tentativas sem aprovação
 
 AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the audit MUST be committed via `commit-task.sh`. This is commit point #1 of two.
 
-1. Author the commit body at `.hspec/tasks/<slug>/.commit-bodies/audit.md` using this REQUIRED template:
+1. Compose a thematic subject of the form `docs(<thematic-scope>): <thematic-description>` derived from the audit verdict subject matter. The scope reflects the topic the audit covers; the description states the verdict in prose. NEVER use `audit <slug>`, NEVER include the slug, NEVER include the standalone word `audit` as a token.
+
+   Concrete example (for a task about commit enforcement):
 
    ```
-   # audit: <slug>
-
-   ## Outcome
-   <one paragraph: was the task delivered as specified? notable gaps?>
-
-   ## Decisions revisited
-   - <decision-id>: still-valid | revised | superseded — note
-   - (one bullet per locked decision)
-
-   ## Verification trail
-   - plan task T-01: PASS | FAIL — <one-line>
-   - plan task T-02: PASS | FAIL — <one-line>
-
-   ## Follow-ups (optional)
-   - <bullet>
+   docs(commits): registrar veredito do audit sobre enforcement de bodies
    ```
 
-2. Invoke `plugins/engineering/scripts/commit-task.sh --stage=audit --subject="audit <slug>" --body-file=.hspec/tasks/<slug>/.commit-bodies/audit.md`:
+2. Author the commit body at `.hspec/tasks/<slug>/.commit-bodies/audit.md` using the new 0-3 bullet template. The previous structure (`## Verdict` + `## Findings` + `## Recommendations`) is collapsed into 1-3 prose bullets explaining the verdict, blockers, and follow-ups. Each bullet is prose — never a filename, never an H2 heading, never a PASS/FAIL list.
+
+   Body shape (0 to 3 bullets max):
 
    ```
-   plugins/engineering/scripts/commit-task.sh --stage=audit --subject="audit <slug>" --body-file=.hspec/tasks/<slug>/.commit-bodies/audit.md
+   - veredito X porque Y
+   - blocker Z (se houver)
+   - follow-up W (se houver)
    ```
 
-   `commit-task.sh` defaults `--type=docs` for the audit stage. Body is REQUIRED.
+   Concrete example body:
+
+   ```
+   - veredito PASS: cadeia causal entre intent → decisões → código fechada sem chain breaks
+   - blocker: judge narrativa apontou que a seção 5 do AUDIT.md omite a decisão D-04 — reabrir antes de arquivar
+   - follow-up: revisitar o regex de validação de body num próximo ciclo se o cap de 3 bullets gerar fricção
+   ```
+
+   A body of zero bullets is legal when the audit verdict is trivially PASS with nothing to add.
+
+   **Forbidden in the audit commit body and subject:**
+   - `## Verdict`, `## Findings`, `## Recommendations`, `## Outcome`, `## Decisions revisited`, `## Verification trail`, `## Follow-ups`, or any other `^## ` H2 heading.
+   - Bulleted file lists (`- src/foo.ts`, `- path/with/slashes`, bare `- script.sh`).
+   - PASS/FAIL trail lists (`- plan task T-01: PASS`).
+   - Any `Spec-*` trailer (the legacy `Spec-…Task`, `Spec-…Stage`, `Spec-…Plan` family is abolished — no `Spec-` lines of any kind).
+   - Slug-in-scope (`docs(2026-05-17-...): ...`) — scope must be thematic.
+   - Stage-name-in-subject — the standalone token `audit` MUST NOT appear in the subject.
+
+3. Invoke `commit-task.sh` with the new structured flags. Body source is either the file at `.commit-bodies/audit.md` (default) or an inline `--body` override:
+
+   ```
+   plugins/engineering/scripts/commit-task.sh \
+     --stage audit \
+     --subject "docs(commits): registrar veredito do audit sobre enforcement de bodies" \
+     --body-file .hspec/tasks/<slug>/.commit-bodies/audit.md
+   ```
+
+   Or with an inline body when no file is needed:
+
+   ```
+   plugins/engineering/scripts/commit-task.sh \
+     --stage audit \
+     --subject "docs(commits): registrar veredito do audit sobre enforcement de bodies" \
+     --body "- veredito PASS sem chain breaks"
+   ```
+
+   `commit-task.sh` defaults `--type=docs` for the audit stage. `--stage audit` is consumed internally only — it selects the default type and drives the state transition; it is NEVER written into the commit message.
 
 3. Invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero exit, STOP — propagate stderr as-is and do not proceed to the archive prompt.
 

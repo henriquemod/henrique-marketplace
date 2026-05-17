@@ -239,53 +239,42 @@ The executor — running inside its isolated worktree — performs the per-task 
 
 The body file is REQUIRED (decision 3). Procedure:
 
-   a. **Author the body source** at `.hspec/tasks/<slug>/.commit-bodies/T-XX.md` using this template:
+   a. **Author the body source** at `.hspec/tasks/<slug>/.commit-bodies/T-XX.md` using the 0-3 bullet, prose-only template. Each bullet explains WHY the change matters — never a file path, never an H2 heading, never a PASS/FAIL list, never a "Wave summary" block. Bodies of 0 bullets (empty) are valid when the subject alone carries the rationale.
+
+      Template (Markdown source):
 
       ```
-      # implement-plan: <slug> T-XX
-
-      ## Plan task
-      - id: T-XX
-      - name: <plan task name>
-
-      ## Intent
-      <one paragraph: what this task was supposed to do, traced to FINDINGS and decisions>
-
-      ## Acceptance / verification
-      - <verification_criteria bullet 1, with PASS or FAIL>
-      - <verification_criteria bullet 2, with PASS or FAIL>
-
-      ## Files touched
-      - <path>
-      - <path>
-
-      ## Wave summary (ONLY in the body of the LAST per-task commit of a wave)
-      - tasks executed this wave: T-0A, T-0B, T-0C
-      - dependency graph layer: N
-      - outcomes:
-        - T-0A: <one-line outcome>
-        - T-0B: <one-line outcome>
-      - cross-cutting notes: <one paragraph: integration friction, deferred follow-ups, anything the audit will want>
+      - <one prose sentence explaining the change's intent and why it matters; traces to FINDINGS / decisions if relevant>
+      - <optional second bullet: integration consequence or follow-up worth recording>
+      - <optional third bullet: WHY this approach over alternatives>
       ```
 
-      The "Wave summary" section is **OMITTED entirely** from the bodies of all per-task commits except the LAST one in the wave. The orchestrator determines "last in wave" from the dependency graph layer returned by `compute-waves.sh` and appends the section to that single commit body before the executor invokes `commit-task.sh`.
+      Concrete example for a task that consolidates body validation:
 
-   b. **Pick the Conventional Commits type** for the task from the set `feat|fix|refactor|test|perf` — pure tests → `test`; pure refactor → `refactor`; new behavior → `feat`; bug fix → `fix`; perf optimization → `perf`. There is **NO generic fallback** (decision 2). `chore`, `docs`, `style`, `build`, `ci` are forbidden under `--stage=implement-plan`. If the orchestrator cannot confidently pick a type, it MUST AskUserQuestion before instructing the executor — never guess and never fall back to a forbidden type.
+      ```
+      - Centraliza a validação de body em `lib/commit-body-validate.sh` para eliminar a duplicação entre stages.
+      - Remove o caminho-feliz silencioso onde bodies inválidos passavam por falta de chamada explícita ao validador.
+      - Escolhido refactor (não feat) porque o contrato externo do `commit-task.sh` permanece idêntico.
+      ```
 
-   c. **Invoke** (the executor runs this inside its worktree):
+   b. **Subject form.** The subject MUST be `<type>(<thematic-scope>): <thematic-description>` where `<type>` is the Conventional Commits type that best matches the change. The subject NEVER includes the task slug, and NEVER includes the standalone word `implement` or `implement-plan` (those are stage names, not subject content). Example: `refactor(commits): consolidate body validation in lib`.
+
+   c. **Pick the Conventional Commits type** for the task from the set `feat|fix|refactor|test|docs|chore|perf` — pure tests → `test`; pure refactor → `refactor`; new behavior → `feat`; bug fix → `fix`; perf optimization → `perf`; doc-only change → `docs`; mechanical bookkeeping (configs, lockfiles, scaffolding) → `chore`. If the orchestrator cannot confidently pick a type, it MUST AskUserQuestion before instructing the executor — never guess.
+
+   d. **Invoke** (the executor runs this inside its worktree):
 
       ```
       plugins/engineering/scripts/commit-task.sh \
-        --stage=implement-plan \
-        --type=<feat|fix|refactor|test|perf> \
-        --subject="<imperative short summary>" \
-        --body-file=.hspec/tasks/<slug>/.commit-bodies/T-XX.md \
-        --plan-task=T-XX
+        --stage implement-plan \
+        --type <conv-type> \
+        --subject "<type>(<thematic-scope>): <thematic-description>" \
+        --body-file .hspec/tasks/<slug>/.commit-bodies/T-XX.md \
+        --plan-task T-XX
       ```
 
       The script owns the canonical commit-message prefix and slug resolution — the skill MUST NOT format the prefix itself. If the script rejects a `--type` or `--stage` value, re-invoke with the correction; do NOT fall back to `git commit`.
 
-   d. **Assert clean tree** after the commit (still inside the worktree):
+   e. **Assert clean tree** after the commit (still inside the worktree):
 
       ```
       plugins/engineering/scripts/assert-clean-tree.sh
@@ -293,7 +282,7 @@ The body file is REQUIRED (decision 3). Procedure:
 
       On non-zero exit, surface the script's stderr verbatim and STOP the wave — do not dispatch the next task.
 
-**There is NO separate wave-summary commit.** The wave recap lives inside the body of the last per-task commit of the wave. Do NOT invoke `commit-task.sh` a second time after the last per-task commit just to record a summary. In particular, the type `chore` is forbidden under `--stage=implement-plan` (decision 2), so a chore-typed summary invocation is doubly disallowed.
+**There is NO separate wave-summary commit, and NO `## Wave summary` H2 block in any commit body.** The wave recap lives in `IMPLEMENTATION.md` (canonical location). If a per-task commit body needs to acknowledge cross-task context, fold it into a single prose bullet — never as an H2 section, never as a bulleted list of task IDs with PASS/FAIL outcomes. Do NOT invoke `commit-task.sh` a second time after the last per-task commit just to record a summary.
 
 #### Cherry-pick merge-back (orchestrator)
 
@@ -318,10 +307,10 @@ Reached when `use_worktrees=false`, when the user picked the non-worktree
 answer in Q1, when a wave was downgraded by overlap, or for a specific
 task that touches a submodule. Behavior is identical to the pre-worktree
 skill: dispatch in-process, verifier inline, then the **orchestrator**
-performs the per-task commit procedure from Step 2.4 (steps a–d: body
-file, type selection, `commit-task.sh --stage=implement-plan ...`,
+performs the per-task commit procedure from Step 2.4 (steps a–e: body
+file, subject form, type selection, `commit-task.sh --stage implement-plan ...`,
 `assert-clean-tree.sh`) directly on the main hspec branch — no worktree,
-no cherry-pick. The wave-summary-in-last-commit-body rule still applies.
+no cherry-pick. The wave recap lives in `IMPLEMENTATION.md`, not in any commit body H2.
 
 ### Executor subagent prompt skeleton
 
@@ -343,15 +332,17 @@ Commit your work via the per-task commit procedure documented in Step 2.4
 of the orchestrator skill:
 
   plugins/engineering/scripts/commit-task.sh \
-    --stage=implement-plan \
-    --type=<feat|fix|refactor|test|perf> \
-    --subject="<imperative short summary>" \
-    --body-file=.hspec/tasks/<slug>/.commit-bodies/T-XX.md \
-    --plan-task=T-XX
+    --stage implement-plan \
+    --type <conv-type> \
+    --subject "<type>(<thematic-scope>): <thematic-description>" \
+    --body-file .hspec/tasks/<slug>/.commit-bodies/T-XX.md \
+    --plan-task T-XX
 
-inside this worktree only. The orchestrator provides the body file path
-and the Conventional Commits type — do NOT pick a type yourself, and do
-NOT fall back to `git commit` or `commit-task.sh -m "..."`. After the
+inside this worktree only. The orchestrator provides the body file path,
+the Conventional Commits type, and the subject — do NOT pick a type
+yourself, do NOT include the slug or the word `implement`/`implement-plan`
+in the subject, and do NOT fall back to `git commit` or
+`commit-task.sh -m "..."`. After the
 commit, run plugins/engineering/scripts/assert-clean-tree.sh to confirm
 no residue. The orchestrator will cherry-pick your commit back to the
 main hspec branch and clean up the worktree.
@@ -395,7 +386,7 @@ After the last wave completes:
 
 7. **No manual plan parsing.** Only `extract-plan.sh` / `compute-waves.sh` may read `plan.md`. Their stderr aborts the skill.
 
-8. **Never run `git commit` directly during implement-plan.** Each plan task ends with `commit-task.sh --stage=implement-plan --type=<feat|fix|refactor|test|perf> --plan-task=T-XX`. There is NO wave-summary commit — fold the wave recap into the body of the last per-task commit of the wave. If `commit-task.sh` rejects a type or stage, re-invoke with the correction — do NOT use `git commit` as a fallback, and do NOT pick a type outside `feat|fix|refactor|test|perf`.
+8. **Never run `git commit` directly during implement-plan.** Each plan task ends with `commit-task.sh --stage implement-plan --type <conv-type> --plan-task T-XX`. There is NO wave-summary commit and NO `## Wave summary` H2 block in any commit body — the wave recap lives in `IMPLEMENTATION.md`. If `commit-task.sh` rejects a type or stage, re-invoke with the correction — do NOT use `git commit` as a fallback.
 
 ## File outputs
 
@@ -422,6 +413,19 @@ Git history has N commits produced by `commit-task.sh`, one per task.
 - ❌ Auto-accepting `major` deviations to "keep things moving" — destroys the audit trail.
 - ❌ Cross-wave parallelism — violates dependency contract.
 - ❌ Running `git commit` directly during implement-plan — bypasses `commit-task.sh` validation and audit trail.
-- ❌ Emitting a separate wave-summary commit (especially with `--type=chore`) — `chore` is forbidden under `--stage=implement-plan` (decision 2); fold the summary into the body of the LAST per-task commit of the wave.
-- ❌ Picking a Conventional Commits type outside `feat|fix|refactor|test|perf` for a per-task commit — there is NO generic fallback; ask the user if unsure.
+- ❌ Emitting a separate wave-summary commit — there is no such commit; the wave recap lives in `IMPLEMENTATION.md`.
+- ❌ Picking a Conventional Commits type outside `feat|fix|refactor|test|docs|chore|perf` for a per-task commit — ask the user if unsure.
 - ❌ Skipping `assert-clean-tree.sh` after a per-task commit — uncommitted residue contaminates the next task's diff.
+
+## Forbidden in commit bodies and subjects
+
+The migration to `commit-task.sh --stage implement-plan` enforces a strict 0-3 bullet, prose-only body. The following are forbidden:
+
+- ❌ `## Wave summary` H2 section anywhere in the body — the wave recap lives in `IMPLEMENTATION.md`, never in a commit body.
+- ❌ `## Files touched` H2 section or any bulleted list of file paths — `git show --stat` already surfaces touched files.
+- ❌ Any other H2 section in the body (`## Plan task`, `## Intent`, `## Acceptance / verification`, `## Outcome`, `## Decisions`, `## Findings`, `## Recommendations`) — bodies are prose bullets, not structured sub-documents.
+- ❌ PASS / FAIL lists of verification criteria — verifier output already lives in state and IMPLEMENTATION.md.
+- ❌ Trailers of the form `Spec-Task:`, `Spec-Stage:`, `Spec-Plan-Task:` — these are no longer part of the contract; `commit-task.sh` owns prefixing.
+- ❌ Subjects containing the task slug (e.g. `2026-05-17-...`) — the prefix from `commit-task.sh` already carries the slug.
+- ❌ Subjects containing the standalone word `implement` or `implement-plan` — those are stage names, not subject content.
+- ❌ Subjects of the form `implement-plan T-XX: ...` — use `<type>(<thematic-scope>): <thematic-description>`.
