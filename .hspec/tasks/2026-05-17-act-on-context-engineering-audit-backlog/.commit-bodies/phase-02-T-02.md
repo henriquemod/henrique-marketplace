@@ -1,0 +1,2 @@
+- Routes `hspec-open-ticket`'s rename commit through `commit-task.sh` so the Jira-linking flow stops being the last skill emitting a raw `git commit -m` HEREDOC with a legacy `[hspec/<NEW>]` subject.
+- Registers `open-ticket` as a first-class stage (usage, allowlist, default type `chore`) so the new SKILL invocation is accepted by the validator.

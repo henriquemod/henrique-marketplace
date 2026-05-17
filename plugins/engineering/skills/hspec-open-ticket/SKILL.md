@@ -111,18 +111,14 @@ git mv .hspec/tasks/<OLD>/ .hspec/tasks/<NEW>/
 
 Atualizar `.hspec/state.json` setando `active_task = "<NEW>"` via `jq` atomic write.
 
-`git add .hspec/state.json` e commitar via HEREDOC:
+`git add .hspec/state.json` e commitar via `commit-task.sh`:
 
 ```bash
-git commit -m "$(cat <<'EOF'
-[hspec/<NEW>] rename folder to ticket key
-
-Linked Jira <TICKET>. Folder renamed from <OLD> to <NEW>.
-EOF
-)"
+plugins/engineering/scripts/commit-task.sh \
+  --stage=open-ticket \
+  --subject "chore(hspec): link ticket <TICKET> for <NEW>" \
+  --body "Linked Jira <TICKET>. Folder renamed from <OLD> to <NEW>."
 ```
-
-Subject literal: `[hspec/<NEW>] rename folder to ticket key`.
 
 ### 7. Reportar sucesso
 
