@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import glob
 import re
 import subprocess
 import sys
@@ -337,16 +338,211 @@ def handle_context_get(args: argparse.Namespace) -> int:
     return 1
 
 
+_ADR_SLUG_NONALNUM_RE = re.compile(r"[^a-z0-9]+")
+_ADR_SECTION_RE = re.compile(
+    r"^## (Status|Context|Decision|Consequences)\s*$", re.MULTILINE
+)
+
+
+def _slugify_title(title: str) -> str:
+    """Lowercase, replace runs of non-[a-z0-9]+ with `-`, strip leading/trailing `-`."""
+    return _ADR_SLUG_NONALNUM_RE.sub("-", title.lower()).strip("-")
+
+
+def _local_adr_dir(root: str) -> str:
+    return os.path.join(root, "docs", "adr")
+
+
+def _vault_adr_dir(vault_root: str, owner: str, repo: str) -> str:
+    return os.path.join(vault_root, owner, repo, "adr")
+
+
+def _find_adr_file(directory: str, adr_id: str) -> str | None:
+    """Glob `<directory>/<adr_id>-*.md` and return the first match (sorted)."""
+    matches = sorted(glob.glob(os.path.join(directory, f"{adr_id}-*.md")))
+    return matches[0] if matches else None
+
+
+def _extract_section(content: str, section: str) -> str | None:
+    """Return the section block (header `## <section>` exclusive of header line,
+    body until next `## ` or EOF). Returns None if section is absent.
+    """
+    pattern = re.compile(
+        rf"^## {re.escape(section)}\s*$", re.MULTILINE
+    )
+    m = pattern.search(content)
+    if m is None:
+        return None
+    body_start = m.end()
+    # Skip newline after header
+    if body_start < len(content) and content[body_start] == "\n":
+        body_start += 1
+    # Find next `## ` header
+    next_re = re.compile(r"^## ", re.MULTILINE)
+    n = next_re.search(content, body_start)
+    body_end = n.start() if n else len(content)
+    return content[body_start:body_end]
+
+
+def _replace_or_append_section(content: str, section: str, body: str) -> str:
+    """Replace `## <section>` block with normalized content; append if absent."""
+    body_norm = body.rstrip("\n")
+    new_block = f"## {section}\n\n{body_norm}\n"
+
+    pattern = re.compile(
+        rf"^## {re.escape(section)}\s*$", re.MULTILINE
+    )
+    m = pattern.search(content)
+    if m is None:
+        # Append. Ensure content ends with exactly one newline before separator.
+        prefix = content
+        if not prefix.endswith("\n"):
+            prefix += "\n"
+        return prefix + "\n" + new_block
+
+    start = m.start()
+    body_end_search_start = m.end()
+    next_re = re.compile(r"^## ", re.MULTILINE)
+    n = next_re.search(content, body_end_search_start)
+    end = n.start() if n else len(content)
+    return content[:start] + new_block + content[end:]
+
+
 def handle_adr_new(args: argparse.Namespace) -> int:
-    return _emit_stub("adr new", args)
+    title = args.title
+    adr_id = args.id
+    slug = _slugify_title(title)
+    filename = f"{adr_id}-{slug}.md"
+
+    body = ""
+    if args.body is not None or args.body_file is not None:
+        body = _read_body(args)
+
+    root = repo_root()
+    local_dir = _local_adr_dir(root)
+    local_path = os.path.join(local_dir, filename)
+
+    if os.path.exists(local_path):
+        sys.stderr.write(f"[hspec] ADR já existe: {local_path}\n")
+        return 1
+
+    body_text = body.rstrip("\n")
+    if body_text:
+        content = f"# {title}\n\n{body_text}\n"
+    else:
+        content = f"# {title}\n\n\n"
+
+    os.makedirs(local_dir, exist_ok=True)
+    with open(local_path, "w", encoding="utf-8") as fh:
+        fh.write(content)
+
+    vault_root = vault_enabled()
+    if vault_root is not None:
+        owner, repo = detect_owner_repo(root)
+        vault_dir = _vault_adr_dir(vault_root, owner, repo)
+        vault_path = os.path.join(vault_dir, filename)
+        try:
+            os.makedirs(vault_dir, exist_ok=True)
+            with open(vault_path, "w", encoding="utf-8") as fh:
+                fh.write(content)
+        except Exception as err:  # noqa: BLE001
+            sys.stderr.write(
+                f"[hspec] falha ao espelhar ADR no vault: {err} — "
+                "escrita local preservada.\n"
+            )
+    return 0
 
 
 def handle_adr_get(args: argparse.Namespace) -> int:
-    return _emit_stub("adr get", args)
+    adr_id = args.id
+    section = args.section
+    root = repo_root()
+    vault_root = vault_enabled()
+
+    found_path: str | None = None
+    if vault_root is not None:
+        owner, repo = detect_owner_repo(root)
+        vault_dir = _vault_adr_dir(vault_root, owner, repo)
+        found_path = _find_adr_file(vault_dir, adr_id)
+        if found_path is None:
+            sys.stderr.write(
+                f"[hspec] ADR '{adr_id}' não encontrado no vault — "
+                "caindo para docs/adr local.\n"
+            )
+    else:
+        sys.stderr.write(
+            "[hspec] SPEC_OBSIDIAN_VAULT não setado — lendo docs/adr local.\n"
+        )
+
+    if found_path is None:
+        found_path = _find_adr_file(_local_adr_dir(root), adr_id)
+
+    if found_path is None:
+        sys.stderr.write(f"[hspec] ADR '{adr_id}' não encontrado.\n")
+        return 1
+
+    with open(found_path, "r", encoding="utf-8") as fh:
+        content = fh.read()
+
+    if section is None:
+        sys.stdout.write(content)
+        return 0
+
+    body = _extract_section(content, section)
+    if body is None:
+        sys.stderr.write(
+            f"[hspec] seção '{section}' não encontrada em {found_path}.\n"
+        )
+        return 1
+    sys.stdout.write(body)
+    return 0
 
 
 def handle_adr_set_section(args: argparse.Namespace) -> int:
-    return _emit_stub("adr set-section", args)
+    section = args.section
+    if section not in ADR_SECTIONS:
+        sys.stderr.write(
+            f"[hspec] seção inválida: '{section}'. "
+            f"Use uma de: {', '.join(ADR_SECTIONS)}.\n"
+        )
+        return 2
+
+    adr_id = args.id
+    root = repo_root()
+    local_dir = _local_adr_dir(root)
+    local_path = _find_adr_file(local_dir, adr_id)
+    if local_path is None:
+        sys.stderr.write(
+            f"[hspec] ADR '{adr_id}' não existe localmente — use `adr new`.\n"
+        )
+        return 1
+
+    body = _read_body(args)
+
+    with open(local_path, "r", encoding="utf-8") as fh:
+        content = fh.read()
+
+    new_content = _replace_or_append_section(content, section, body)
+
+    if new_content != content:
+        with open(local_path, "w", encoding="utf-8") as fh:
+            fh.write(new_content)
+
+    vault_root = vault_enabled()
+    if vault_root is not None:
+        owner, repo = detect_owner_repo(root)
+        vault_dir = _vault_adr_dir(vault_root, owner, repo)
+        vault_path = os.path.join(vault_dir, os.path.basename(local_path))
+        try:
+            os.makedirs(vault_dir, exist_ok=True)
+            with open(vault_path, "w", encoding="utf-8") as fh:
+                fh.write(new_content)
+        except Exception as err:  # noqa: BLE001
+            sys.stderr.write(
+                f"[hspec] falha ao espelhar ADR no vault: {err} — "
+                "escrita local preservada.\n"
+            )
+    return 0
 
 
 # ---------------------------------------------------------------------------
