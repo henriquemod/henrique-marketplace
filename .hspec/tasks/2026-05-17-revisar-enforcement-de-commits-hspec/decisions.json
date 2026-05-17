@@ -104,6 +104,26 @@
         "decision:5",
         "decision:6"
       ]
+    },
+    {
+      "id": 8,
+      "question": "T-01 and T-02 are independent in plan.md depends_on but together brick the commit tool mid-execution. Sequence as one or two commits?",
+      "decision": "Bundle T-01 + T-02 into a single atomic commit during implement-plan execution. The plan tasks stay logically separate (one per concern), but a single commit covers both refactors so the orchestrator never lands a state where the old commit-task.sh sources the new hspec_commit.sh without the matching commit-task.sh update.",
+      "rationale": "Old commit-task.sh calls hspec_build_subject with 3 args and hspec_build_trailers — both removed/changed by T-01. Committing T-01 alone would leave commit-task.sh broken until T-02's own commit, producing a malformed intermediate commit and breaking the wave. User explicitly chose the bundle option when the deviation was surfaced.",
+      "alternatives_considered": [
+        "(a) inline shim in T-01 keeping old signatures back-compat — rejected",
+        "diverges from T-01 spec; (b) abort and re-plan — rejected",
+        "the bundle is a minimal known-safe deviation; (c) proceed with broken intermediate commit — rejected",
+        "contaminates audit."
+      ],
+      "phase": "implementation",
+      "decided_at": "2026-05-17T02:43:37Z",
+      "links_to": [
+        "plan.md T-01",
+        "plan.md T-02",
+        "plugins/engineering/scripts/commit-task.sh:197",
+        "245"
+      ]
     }
   ]
 }
