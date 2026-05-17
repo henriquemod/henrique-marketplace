@@ -1,0 +1,49 @@
+{
+  "task_slug": "2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au",
+  "decisions": [
+    {
+      "id": 1,
+      "question": "Como garantir que a mutação de state.json feita por hspec-state.sh transition não suje a working tree após o assert-clean-tree do stage?",
+      "decision": "Em TODAS as etapas com commit terminal (grill, create-plan, implement-plan, audit, archive, etc.), a transição --to <next-status> roda ANTES do commit-task.sh, e state.json é staged junto com os demais artefatos do stage. assert-clean-tree.sh roda como passo verdadeiramente final, sempre depois do commit que já absorveu a transição.",
+      "rationale": "O bug observado é state.json modificado fora de qualquer commit porque a transição é feita depois do assert-clean-tree. Bundlar a transição dentro do commit do stage torna a operação atômica e mantém assert-clean-tree como canário inalterado (que é exatamente o contrato declarado em TASK.md: o script está correto, o bug está na ordem das chamadas no SKILL.md).",
+      "alternatives_considered": [
+        "commit dedicado pós-transição (mais ruído de commits); internalizar transição no commit-task.sh (out-of-scope por TASK.md)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T14:11:35Z",
+      "links_to": [
+        "task:scope"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "Como tratar hspec-ship, que não tem commit terminal próprio e portanto deixa state.json sujo após a transição --to shipped + set-ship-fields?",
+      "decision": "hspec-ship NÃO ganha commit dedicado nesta task. As mutações em state.json feitas por set-ship-fields e transition --to shipped permanecem sem commit até o próximo skill rodar. O archive (quando acontecer) fica responsável por garantir que TODOS os changes pendentes — incluindo os deixados por ship — sejam absorvidos pelo seu commit terminal antes do assert-clean-tree final.",
+      "rationale": "O usuário reconhece o gap conscientemente: ship cria PR mas archive só roda depois. Adicionar commit em ship agora seria escopo extra sem benefício imediato. O contrato fica: cada skill com commit terminal absorve toda dirt acumulada upstream, não apenas a sua própria.",
+      "alternatives_considered": [
+        "commit dedicado em ship (rejeitada por escopo); deixar state.json sujo indefinidamente (rejeitada — quebra assert-clean-tree downstream)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T14:14:48Z",
+      "links_to": [
+        "decision:1",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 3,
+      "question": "Concretamente, qual a responsabilidade do archive commit em relação às mutações sujas deixadas por ship (per-task state.json com status=shipped, pr_url, shipped_commit_sha)?",
+      "decision": "O archive commit (B.5 em hspec-audit/SKILL.md, e o equivalente em hspec-archive standalone se existir/quando existir) DEVE explicitamente stage todos os state.json modificados — tanto o root .hspec/state.json (active_task=null) quanto o per-task .hspec/tasks/<slug>/state.json (que pode estar dirty desde ship). O git mv da pasta da task NÃO basta sozinho, pois preserva modificações unstaged. A SKILL.md do archive precisa explicitar git add do per-task state.json após a rename.",
+      "rationale": "Sem isso, assert-clean-tree final do archive (B.6) ainda falha mesmo com D1 aplicada nos outros stages, porque a dirt herdada de ship sobrevive ao git mv. Esta é a contrapartida concreta da decisão D2 de deixar ship sem commit.",
+      "alternatives_considered": [
+        "fazer git add -A no archive (perigoso — pode arrastar lixo); deixar ship limpar antes (rejeitado em D2)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T14:15:22Z",
+      "links_to": [
+        "decision:2",
+        "task:scope"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+- Travamos que toda skill hspec com commit terminal próprio executa `transition --to <next>` ANTES de `commit-task.sh`, com `state.json` staged junto aos artefatos do stage, para que o commit absorva a transição atomicamente e `assert-clean-tree.sh` permaneça canário inalterado.
+- Aceitamos conscientemente que `hspec-ship` não ganha commit próprio nesta task — o gap entre PR criado e archive futuro fica documentado, e `archive` herda o ônus de absorver as mutações de `state.json` deixadas por ship.
+- Exigimos que o commit de archive faça `git add` explícito do per-task `state.json` após o `git mv`, porque rename de diretório não carrega modificações unstaged junto, e sem isso `assert-clean-tree` final do lifecycle ainda quebraria.
