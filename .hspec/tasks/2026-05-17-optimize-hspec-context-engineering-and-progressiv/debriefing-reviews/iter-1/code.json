@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "issues": [],
+  "summary": "All factual claims in the DEBRIEFING.md are corroborated by the diff: 56 findings (DUP=10, PD=12, DW=18, XS=8, EXT=8) exist in AUDIT-REPORT.md; both delivery paths are present in the diff; no skill or script files were modified; the mirror at docs/hspec/audits/2026-05-17-context-engineering.md is byte-identical (699 insertions each); and the backlog contains exactly five TASKs (B-01 through B-05). No fabrications detected."
+}
