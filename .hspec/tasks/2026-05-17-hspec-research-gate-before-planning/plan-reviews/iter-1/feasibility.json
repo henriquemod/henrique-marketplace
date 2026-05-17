@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "extract-plan.sh emitted well-formed canonical JSON for all 6 tasks. Every task satisfies the hard rules: T-NN ids are unique and well-formed (T-01..T-06), names and descriptions are non-empty strings, files_to_touch is a non-empty array of strings on each task, depends_on is an array referencing only existing ids (T-02->T-01; T-04->T-01,T-03; T-05->T-04; T-06->T-04), and verification_criteria is a non-empty array on every task. No duplicate ids and no dependency cycles detected. The plan is mechanically executable by the wave-based dispatcher.",
+  "issues": []
+}
