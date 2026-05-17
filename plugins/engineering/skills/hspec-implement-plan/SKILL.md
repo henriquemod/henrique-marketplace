@@ -356,19 +356,40 @@ explicitly requires it.
 
 ## Step 3 — Conclusion
 
-After the last wave completes:
+After the last wave completes, fechar o stage com um commit terminal dedicado ao `IMPLEMENTATION.md` + transição (D1 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`). A ordem é obrigatória e espelha o padrão de hspec-audit Step 3:
 
 1. Write `IMPLEMENTATION.md` summarizing:
    - Number of waves and tasks executed.
    - Per-wave timing (optional).
    - All deviations recorded (with link to decisions.json ids).
    - Final commit range (`<first-sha>..<last-sha>`).
-2. Transition state machine:
-   ```
+
+2. **Transitionar o estado ANTES do commit terminal** e stage tanto `IMPLEMENTATION.md` quanto o per-task `state.json`:
+
+   ```bash
    plugins/engineering/scripts/hspec-state.sh transition --to implemented
+   git add .hspec/tasks/<slug>/IMPLEMENTATION.md .hspec/tasks/<slug>/state.json
    ```
-   stderr is propagated as-is.
-3. Suggest: `Próximo passo: /engineering:hspec-audit`.
+
+3. **Invocar o commit terminal** via `commit-task.sh --stage implement-plan`. Este commit é deliberadamente análogo ao audit commit do Step 3 de hspec-audit — ele NÃO é um wave-summary (Hard rule #8 continua valendo: nada de `## Wave summary` no body). O subject é temático, o body é 0-3 bullets em prosa explicando o porquê:
+
+   ```bash
+   plugins/engineering/scripts/commit-task.sh \
+     --stage implement-plan \
+     --type chore \
+     --subject "chore(<thematic-scope>): fechar implementação do plano" \
+     --body-file .hspec/tasks/<slug>/.commit-bodies/implementation.md
+   ```
+
+4. **Truly-final clean-tree assertion**:
+
+   ```bash
+   plugins/engineering/scripts/assert-clean-tree.sh
+   ```
+
+   stderr é propagado as-is em qualquer falha.
+
+5. Suggest: `Próximo passo: /engineering:hspec-audit`.
 
 ## Hard rules
 
