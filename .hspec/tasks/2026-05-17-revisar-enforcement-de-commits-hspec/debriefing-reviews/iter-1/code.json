@@ -1,0 +1,13 @@
+{
+  "verdict": "PASS",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "Por que o enforcement é mecânico via regex, não só guideline?",
+      "problem": "Document states the validator test suite has 46 cases; the actual file contains 44 test_assert_* invocations.",
+      "evidence": "DEBRIEFING.md: 'suite de 46 casos só pra eles'; test_hspec_commit_validators.sh: 22 subject assertions (S1-S8d) + 22 body assertions (B1-B11) = 44 total",
+      "suggested_fix": "Change '46 casos' to '44 casos' or recount from the file."
+    }
+  ],
+  "summary": "All major behaviour and decision claims are supported by the diff: hspec_validate_subject and hspec_validate_body exist in lib/hspec_commit.sh, trailers were removed, bundle commits match the stated SHAs and file stats, and the anti-file regex patterns are present in the code. One minor numeric discrepancy on test case count (44 vs 46)."
+}
