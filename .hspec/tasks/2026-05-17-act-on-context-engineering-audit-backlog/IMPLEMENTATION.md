@@ -1,80 +1,80 @@
-# IMPLEMENTATION — Phase 01 (B-02 dead-weight delete)
+# IMPLEMENTATION — Phase 02 (B-01 reconcile stage chain)
 
-> Scope of this implementation: Phase 01 only. Phases 02–06 remain `pending`
-> per `ROADMAP.md` and will be implemented in subsequent invocations of
-> `/engineering:hspec-implement-plan`.
+> Scope of this implementation: Phase 02 only. Phase 01 closed in a prior
+> invocation (commit range `7083047..6583821`). Phases 03–06 remain
+> `pending` per `ROADMAP.md` and will be implemented in subsequent
+> invocations of `/engineering:hspec-implement-plan`.
 
 ## Lane
 
-Sequential-on-main (no worktrees). Downgrade decision recorded at the start
-of execution because `worktree-helpers.sh detect_intra_wave_overlap` has a
-jq bug that silently misses overlapping `files_to_touch` when the JSON's
-`tasks` field is shaped as an array (which is what `extract-plan.sh`
-emits). Specifically T-09 and T-15 both target
-`hspec-ui-research/SKILL.md` and would conflict on parallel merge-back.
-The bug itself is out-of-scope for B-02 (dead-weight delete).
+Sequential-on-main (no worktrees). Same downgrade rationale as Phase 01:
+`worktree-helpers.sh detect_intra_wave_overlap` has a jq bug that silently
+misses overlapping `files_to_touch` when the canonical JSON's `tasks` field
+is array-shaped, AND `compute_max_wave_width` aborts on the same input
+(`jq: Cannot iterate over null`). T-01/T-02/T-03 all touch
+`plugins/engineering/scripts/commit-task.sh` (allowlist + usage edits), so a
+parallel worktree lane would have merge-conflicted on the same lines. The
+helper bug itself is tracked in the broader B-02/B-01 backlog as residue,
+not a Phase 02 concern.
 
 ## Waves executed
 
-A single linear sequence T-01 → T-20. No intra-wave parallelism because of
-the lane downgrade. Dependency ordering (T-03→T-02, T-19→T-13, T-20→T-12 +
-T-19) is satisfied by the natural T-NN order.
+`compute-waves.sh` returned two waves:
+
+- **Wave 1:** T-01, T-02, T-03, T-04 (no `depends_on`).
+- **Wave 2:** T-05 (`depends_on=T-01,T-02,T-03`).
+
+Both waves were executed serially on the main branch in the order
+T-01 → T-02 → T-03 → T-04 → T-05 because of the lane downgrade. The
+`depends_on` contract is satisfied trivially by this serial ordering.
 
 ## Per-task outcome
 
-| Task  | Outcome              | Notes                                                                                                         |
-|-------|----------------------|---------------------------------------------------------------------------------------------------------------|
-| T-01  | DONE                 | F-DW-01: removed architectural-ambiguity TODO from `hspec-audit/SKILL.md`.                                    |
-| T-02  | DONE                 | F-DW-02: removed Bootstrap caveat from `hspec-implement-plan/SKILL.md`.                                       |
-| T-03  | DONE                 | F-DW-03: removed reversal-of-D6 callout in `hspec-implement-plan/SKILL.md`.                                   |
-| T-04  | DONE                 | F-DW-04: removed state-oracle defensive section in `hspec-new-task/SKILL.md`.                                 |
-| T-05  | DONE                 | F-DW-05: extracted Recovery to `hspec-nuke/RECOVERY.md` (lazy-loaded post-destruction).                       |
-| T-06  | DONE                 | F-DW-06: extracted Failure semantics to `hspec-open-ticket/FAILURE-RECOVERY.md`.                              |
-| T-07  | DONE                 | F-DW-07: trimmed trigger-phrase bloat in `hspec-pr-comments-review` frontmatter description (154 chars).      |
-| T-08  | DONE                 | F-DW-08: removed restated jira-non-blocking hard rule 8 in `hspec-ship/SKILL.md`.                             |
-| T-09  | DONE                 | F-DW-09: removed manual-invocation tolerance disclaimer in `hspec-ui-research/SKILL.md`.                      |
-| T-10  | DONE                 | F-DW-10: extracted state-write failure to `hspec-update-ticket/FAILURE-RECOVERY.md`.                          |
-| T-11  | DONE                 | F-DW-11: removed no-cascade gloss in `web-research/SKILL.md`.                                                 |
-| T-12  | DONE                 | F-DW-12: purged five legacy worktree stages + permissive branch in `hspec-state.sh`.                          |
-| T-13  | DONE (false-positive)| F-DW-13: `pr-review` stage is live (consumed by `hspec-pr-comments-review`). Recorded in `FALSE-POSITIVES.md`.|
-| T-14  | DONE                 | F-DW-14: deleted `_emit_stub`, `vault_adr_path`, and dated docstring from `grill_vault.py`.                   |
-| T-15  | DONE                 | F-DW-15: dropped broken `--background` flag from dispatcher call in `hspec-ui-research/SKILL.md`.             |
-| T-16  | DONE (false-positive)| F-DW-16: `--strict` is exercised by `test_research_dispatch.sh` + `research-dispatch-smoke.sh`. Recorded.     |
-| T-17  | DONE (false-positive)| F-DW-17: `--validate-only` has 3 consumers (`plan-builder.md`, `hspec-create-plan/SKILL.md`, test). Recorded. |
-| T-18  | DONE                 | F-DW-18: relocated T-07 sandbox/workdir comment to archived task notes.                                       |
-| T-19  | DONE                 | F-XS-07 dead-stage closure noted in `PHASE-NOTES.md`; remainder deferred to B-01.                             |
-| T-20  | DONE                 | F-XS-08 legacy-stages closure noted; schema column deferred to B-01.                                          |
+| Task | Outcome | Notes                                                                                                             |
+|------|---------|-------------------------------------------------------------------------------------------------------------------|
+| T-01 | DONE    | F-XS-03 (partial): `hspec-nuke` now commits via `commit-task.sh --stage=nuke`; stage registered (allowlist + chore default). |
+| T-02 | DONE    | F-XS-03 (partial): `hspec-open-ticket` rename commit routed through `commit-task.sh --stage=open-ticket`; stage registered.  |
+| T-03 | DONE    | F-XS-02: dropped bogus `scripts/lib/` segment from `hspec-update-ticket/SKILL.md` references (commit-task + assert-clean-tree). |
+| T-04 | DONE    | F-XS-01: worktree-stage-chain narrative in `hspec-implement-plan/SKILL.md` reconciled with canonical `hspec-state.sh:32-39`. |
+| T-05 | DONE    | F-XS-04/05/06 bundle: ui/research schema parity in `hspec-state.sh`; PLAN.md schema citations + id-width fix; `add-decision.sh` shared `find_hspec_root`; `grill_vault.py` docstring env-var; ADR-section enum citation in `hspec-grill/SKILL.md`. |
 
 ## Deviations
 
-Three findings (F-DW-13, F-DW-16, F-DW-17) flipped from "delete code" to
-"record false positive" at execution time. Each task spec explicitly
-anticipated this branch via a CONFIRM-BEFORE-DELETING clause, so the
-deviation is contract-internal, not a violation of the plan. All three are
-documented in
-`.hspec/tasks/2026-05-17-act-on-context-engineering-audit-backlog/phases/01-b02-dead-weight-delete/FALSE-POSITIVES.md`.
+T-05 was flagged `minor` by `plan-vs-code-verifier` on first pass because
+`hspec-create-plan/SKILL.md` was listed in `files_to_touch` but the executor
+judged its line 158 unchanged (PLAN-FORMAT.md re-export sufficed). Verifier
+disagreed: line 158 still carried `<task id="T-NN">`. Fixed in-band by
+amending the SKILL line to `<task id="T-NN+">` with a cross-reference to
+`extract-plan.sh:71`, then committed as part of T-05's single atomic commit.
+No `decisions.json` entry was needed because the fix matched the plan
+verbatim rather than diverging from it.
 
-No `decisions.json` entries were added during execution because each
-deviation was already anticipated by the plan; no new decision had to be
-locked.
+No `major` deviations. No `decisions.json` entries added during Phase 02
+execution.
 
 ## Cross-phase coordination
 
-- F-DW-12 / T-12 deletes the legacy worktree stage chain; the documentation
-  in `hspec-implement-plan/SKILL.md` that still references those stages
-  remains as a known temporary contradiction — owned by F-XS-01 in phase
-  B-01 per `ROADMAP.md` ordering (D1: B-02 → B-01).
-- F-XS-07 (additive type whitelist) and F-XS-08 (`post_transition_commit_required`
-  column) are deferred to B-01 per `PHASE-NOTES.md`.
+- T-01/T-02 registered `nuke` and `open-ticket` in `commit-task.sh`'s stage
+  allowlist; both stages now route through the canonical entry point. The
+  `post_transition_commit_required` column work for F-XS-08 stays deferred
+  to B-05 (per Phase 02 PLAN T-03 notes and audit line 697).
+- T-04 only reconciles the chain narrative in `hspec-implement-plan/SKILL.md`;
+  the live `--stage dispatched` call site at line 219 (and similar legacy
+  permissive references in the rebase-conflict flow) is OUT OF SCOPE for
+  Phase 02 per the T-04 notes. Phase 01's F-DW-12 already removed the
+  permissive stages from the canonical enum, so those call sites are
+  effectively dead code — a follow-up cleanup, not B-01 work.
+- T-05's `find_hspec_root` consolidation completes the producer/consumer
+  alignment for `decisions.json`; no shared/ extraction (that is B-03).
 
 ## Commit range
 
-`7083047..651978e` (20 task commits, all under
-`/engineering:hspec-implement-plan` stage). Preceded by `09442f2`
-(state-transition commit) and followed by the terminal close commit
-written by this skill's Step 3.
+`71b5b83..7f43146` (5 task commits, all under
+`/engineering:hspec-implement-plan` stage). Followed by the terminal close
+commit written by this skill's Step 3.
 
 ## Next step
 
-`/engineering:hspec-audit` may now be invoked. Phase 01 is closed; phases
-02–06 remain `pending` for future invocations.
+Phase 02 is closed; phases 03–06 remain `pending` for future invocations
+of `/engineering:hspec-implement-plan`. Per ROADMAP §"Phase order", the
+next phase is **Phase 03 — SDK hspec dispatcher**.
