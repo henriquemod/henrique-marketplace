@@ -33,6 +33,23 @@
 #     model             id do modelo (ex: "gpt-5.4") ou null
 #     reasoning_effort  "medium" ou null
 #     skipped_reason    flag | no-marker-in-findings | user-aborted-after-failure ou null
+#     required          bool — escrito pela synthesis-check do grill (D4); leitores
+#                       devem assumir false quando o bloco ou o campo ausente
+#                       (tasks predando o schema; default ditado por FINDINGS
+#                       "Open for planner"). NÃO confundir com `status`: required
+#                       é a flag que arma o gatekeeper de hspec-create-plan;
+#                       status é o resultado da execução do gate.
+#   ui                  bloco flat top-level paralelo a `research`, sem `status`
+#     required          bool (ui.required) — escrito pela synthesis-check do grill
+#                       (D4) quando anchor terms de UI batem em TASK.md/FINDINGS.md/
+#                       decisions.json.
+#                       Leitores DEVEM tratar bloco ausente como `required: false`
+#                       (default de tasks predando o schema, por D3 + FINDINGS
+#                       "Open for planner"). Completude do gate UI é inferida
+#                       pela PRESENÇA do arquivo UI-RESEARCH.md na raiz da task,
+#                       NÃO por um campo `completed` aqui — artifact-on-disk-as-truth.
+#                       "Skip" é uma decisão de runtime (flag --skip-ui-phase de
+#                       hspec-create-plan) e NUNCA é persistida neste bloco.
 #
 # Exit codes:
 #   0  ok
