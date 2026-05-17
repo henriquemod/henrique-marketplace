@@ -627,32 +627,73 @@ Named best practices for context engineering and progressive disclosure in spec-
 
 ### Skills (14)
 
-- [ ] hspec-audit
-- [ ] hspec-create-plan
-- [ ] hspec-grill
-- [ ] hspec-implement-plan
-- [ ] hspec-new-task
-- [ ] hspec-nuke
-- [ ] hspec-open-ticket
-- [ ] hspec-pr-comments-review
-- [ ] hspec-research
-- [ ] hspec-ship
-- [ ] hspec-ui-research
-- [ ] hspec-update-ticket
-- [ ] shared
-- [ ] web-research
+- [x] hspec-audit
+- [x] hspec-create-plan
+- [x] hspec-grill
+- [x] hspec-implement-plan
+- [x] hspec-new-task
+- [x] hspec-nuke
+- [x] hspec-open-ticket
+- [x] hspec-pr-comments-review
+- [x] hspec-research
+- [x] hspec-ship
+- [x] hspec-ui-research
+- [x] hspec-update-ticket
+- [x] shared
+- [x] web-research
 
 ### Critical scripts (8)
 
-- [ ] hspec-state.sh
-- [ ] commit-task.sh
-- [ ] check-gates.sh
-- [ ] grill_vault.py
-- [ ] research-dispatch.sh
-- [ ] add-decision.sh
-- [ ] compute-waves.sh
-- [ ] extract-plan.sh
+- [x] hspec-state.sh
+- [x] commit-task.sh
+- [x] check-gates.sh
+- [x] grill_vault.py
+- [x] research-dispatch.sh
+- [x] add-decision.sh
+- [x] compute-waves.sh
+- [x] extract-plan.sh
 
 ## 8. Backlog
 
-<!-- BACKLOG: filled by T-13 -->
+Prioritized follow-up TASK suggestions, ordered by highest quick-win score among covered findings (matching the executive-summary ordering: high/S → high/M → high/L → med/S → med/M → med/L → low/S → low/L). Text-only — no TASK.md stubs are created.
+
+### B-01 — Fix broken paths, drop bypass prefixes, and route every stage through `commit-task.sh`
+
+- **Title:** Reconcile stage chain and `commit-task.sh` path/prefix drift.
+- **Raw intent:**
+  > Three stage skills are off the commit gateway: `hspec-update-ticket` calls `commit-task.sh` via a non-existent `lib/` path, while `hspec-nuke` and `hspec-open-ticket` shell out to raw `git commit` with the abolished `[hspec/<slug>]` subject prefix. Fix the path, retire the legacy prefix, and route both bypass skills through `commit-task.sh` (introducing a `--stage=nuke|rename-folder` if needed). Align `hspec-implement-plan`'s documented worktree stage chain with the canonical sequence in `hspec-state.sh` so the two stop citing mutually incompatible enums.
+- **Covered finding IDs:** F-XS-01, F-XS-02, F-XS-03, F-XS-04, F-XS-05, F-XS-06.
+- **Priority:** high (quick-win 29, F-XS-02).
+
+### B-02 — Eliminate unused CLI flags and legacy enum surface
+
+- **Title:** Remove dead flags, dead stages, and dead helpers across scripts and skills.
+- **Raw intent:**
+  > Several CLI surfaces are documented but unwired: `hspec-ui-research` calls `research-dispatch.sh --background` which has no parser entry; `research-dispatch.sh --strict` and `extract-plan.sh --validate-only` are unused; `commit-task.sh` validates a `pr-review` stage no skill invokes; `hspec-state.sh` still defines the legacy permissive worktree stages (`dispatched`, `executor-finished-verifier-pending`, `verifier-passed`, `verifier-flagged-*`) that `hspec-implement-plan/SKILL.md` cites as active; and `grill_vault.py` retains `_emit_stub` and `vault_adr_path` as orphan helpers. Remove the unused surface, purge legacy enum references from skills, and trim accompanying TODO/architectural-ambiguity callouts.
+- **Covered finding IDs:** F-DW-01, F-DW-02, F-DW-03, F-DW-04, F-DW-05, F-DW-06, F-DW-07, F-DW-08, F-DW-09, F-DW-10, F-DW-11, F-DW-12, F-DW-13, F-DW-14, F-DW-15, F-DW-16, F-DW-17, F-DW-18.
+- **Priority:** high (quick-win 29, F-DW-15).
+
+### B-03 — Extract shared instruction payload into a `shared/` reference library
+
+- **Title:** Centralize commit-protocol, forbidden-subject list, language policy, JSON schema, and stage enum.
+- **Raw intent:**
+  > The same blocks are restated four to six times across stage skills and scripts: the `commit-task.sh + assert-clean-tree.sh` recipe, the forbidden-subject/body anti-pattern list, the "scripts emit en-US; translate when surfacing" boilerplate, per-skill pre-conditions blocks, the web-research scope disclaimer, the `commit-task.sh` stage enum, the `lib/hspec_common.sh`-style helpers across `add-decision.sh`/`compute-waves.sh`/`extract-plan.sh`, the research-dispatch JSON schema, and the worktree stage enum. Create `shared/COMMIT-PROTOCOL.md`, `shared/COMMIT-FORBIDDEN.md`, `shared/LANGUAGE-POLICY.md`, `shared/PRECONDITIONS.md`, and `lib/research-schema.json`; expose stage enums via `hspec-state.sh stages --json` and `commit-task.sh`; replace embedded copies with pointers.
+- **Covered finding IDs:** F-DUP-01, F-DUP-02, F-DUP-03, F-DUP-04, F-DUP-05, F-DUP-06, F-DUP-07, F-DUP-08, F-DUP-09, F-DUP-10.
+- **Priority:** high (quick-win 29, F-DUP-02).
+
+### B-04 — Adopt declarative `<required_reading>` and context-budget doctrine
+
+- **Title:** Bring GSD-style declarative includes, context-budget rules, gate taxonomy, and trigger-surface format into hspec.
+- **Raw intent:**
+  > External comparison shows hspec lacks four GSD-grade scaffolds: declarative `<required_reading>` blocks that pull companions on demand, a `shared/CONTEXT-BUDGET.md` doctrine with read-depth and alarm thresholds plus a four-signal dead-weight rubric, a `shared/GATES.md` documenting gate taxonomy and stall detection, and skill descriptions rewritten as WHAT+WHEN+positive+negative trigger surfaces. Author these shared reference files and refactor existing SKILL.md preambles to consume them. Plan `bin/hspec-sdk` consolidation and context/loop instrumentation hooks as follow-on phases.
+- **Covered finding IDs:** F-EXT-01, F-EXT-02, F-EXT-03, F-EXT-04, F-EXT-05, F-EXT-06, F-EXT-07, F-EXT-08.
+- **Priority:** high (quick-win 29, F-EXT-03).
+
+### B-05 — Split oversized SKILL.md files via progressive disclosure
+
+- **Title:** Break the five largest SKILL.md files into stage + companion files following the `*-FORMAT.md`/`*-PROTOCOL.md` convention.
+- **Raw intent:**
+  > Five SKILL.md files dominate the context budget: `hspec-implement-plan` (576 lines), `hspec-create-plan` (415), `hspec-grill` (340), `hspec-update-ticket` (283), `hspec-audit` (279). Each embeds self-contained sub-procedures (executor prompt, gatekeeper sub-flow, synthesis-check, UI anchor regex, transition resolution, archive commit, Jira shape blocks, Agent A/B prompts, sentinel-fill prose, oversized `VISUAL-COMPANION.md`). Extract them into companion files (`WORKTREE-LANE.md`, `LEGACY-LANE.md`, `EXECUTOR-PROMPT.md`, `GATEKEEPER.md`, `SYNTHESIS-CHECK.md`, `TRANSITION-PROTOCOL.md`, `ARCHIVE-COMMIT.md`, `JIRA-SHAPES.md`), chunk `hspec-state.sh`'s 83-line header into per-subcommand `--help` payloads, externalize research-dispatch model IDs into `lib/research-config.sh`, and add `post_transition_commit_required` + per-stage Conventional-Commit-type metadata to the canonical transition tables.
+- **Covered finding IDs:** F-PD-01, F-PD-02, F-PD-03, F-PD-04, F-PD-05, F-PD-06, F-PD-07, F-PD-08, F-PD-09, F-PD-10, F-PD-11, F-PD-12, F-XS-07, F-XS-08.
+- **Priority:** high (quick-win 28, F-PD-01).
+
