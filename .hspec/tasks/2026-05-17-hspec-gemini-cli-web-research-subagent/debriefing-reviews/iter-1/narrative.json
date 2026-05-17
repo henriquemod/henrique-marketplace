@@ -1,0 +1,20 @@
+{
+  "verdict": "REVISE",
+  "issues": [
+    {
+      "severity": "major",
+      "location": "O agente decidiu sozinho — Body-file no commit da task",
+      "problem": "Item leaks hspec execution telemetry and per-task commit chronology (T-IDs, 'cada commit de task'), which DEBRIEFING-FORMAT.md deny-list forbids ('Contagem de commits, phases, arquivos editados' and 'Narrativa cronológica do desenvolvimento').",
+      "evidence": "'Body-file no commit da task — a partir de T-03, cada commit de task incluiu o .commit-bodies/T-XX.md no próprio commit.'",
+      "suggested_fix": "Remove this item entirely — it is hspec process telemetry, not a design choice relevant to PR defense."
+    },
+    {
+      "severity": "major",
+      "location": "Ficou em aberto — Path-safety em modo worktree / cleanup_worktree_silent",
+      "problem": "Bullets describe hspec executor/worktree execution telemetry (drift entre executores, 'T-04 commitou direto na main', 'orquestrador teve que unlockar manualmente entre waves'). DEBRIEFING-FORMAT.md deny-list explicitly forbids hspec state/execution telemetry and dev-side chronology.",
+      "evidence": "'Vários executores tiveram drift de cwd... T-04 foi um passo além e commitou direto na main' / 'o orquestrador teve que unlockar manualmente entre waves'",
+      "suggested_fix": "Either remove both bullets or rewrite them so they describe a code-level risk reviewers care about, with no mention of waves, executores, worktrees, T-IDs, or orquestrador behavior."
+    }
+  ],
+  "summary": "Narrative coverage, fidelity to decisions.json, voice and section structure are all on-brand. Two deny-list violations concentrated in 'O agente decidiu sozinho' and 'Ficou em aberto' should be removed or rewritten to focus on code-level risk rather than hspec process volumetry."
+}

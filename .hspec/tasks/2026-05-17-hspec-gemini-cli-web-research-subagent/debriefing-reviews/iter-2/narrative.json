@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "issues": [],
+  "summary": "Iter-2 fixes hold: 'O agente decidiu sozinho' now contains two code-level rationales (single-file dispatcher layout, schema-retry via briefing.context) with no T-IDs or commit chronology; 'Ficou em aberto' covers enforcement of decision #2 in the shared skill and absence of a cache layer — both framed as code/design risks, no worktree/executor/wave telemetry. Coverage of grill decisions 1-11 is complete in 'O que pode pegar', rationales align with decisions.json, and voice stays first-person plural with Slack-cadence paragraphs. No deny-list leaks detected."
+}
