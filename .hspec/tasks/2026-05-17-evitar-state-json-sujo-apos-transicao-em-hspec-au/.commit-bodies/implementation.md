@@ -1,0 +1,2 @@
+- Fecha o stage implement-plan absorvendo IMPLEMENTATION.md e a transição `--to implemented` no mesmo commit terminal, evitando deixar o per-task `state.json` dirty para o próximo skill — exatamente o anti-padrão que esta task elimina nos demais stages.
+- O recap por-wave fica em IMPLEMENTATION.md; o body deste commit é puramente prosa sobre o porquê do fechamento, sem listagem de tasks ou H2 de wave summary.
