@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# research-dispatch-smoke.sh — smoke test LIVE contra os backends reais (gemini,
+# codex). Diferente de test_research_dispatch.sh (hermetico, com stubs), este
+# script chama as CLIs verdadeiras e julga a QUALIDADE do output, nao so o
+# schema. Use para validar configuracao de modelo, effort e tier sempre que
+# bumpar GEMINI_MODEL_ID / CODEX_MODEL_ID ou trocar CODEX_REASONING_EFFORT /
+# CODEX_SERVICE_TIER em research-dispatch.sh.
+#
+# Saida: tabela por backend com findings_count, confidence, sources_ok,
+# summary_len, verdict. Exit 0 se todos PASS; nao-zero se algum WARN/FAIL.
+#
+# Uso:
+#   research-dispatch-smoke.sh                 # roda todos backends instalados
+#   research-dispatch-smoke.sh gemini codex    # subconjunto
+#   STRICT=1 research-dispatch-smoke.sh        # propaga --strict ao dispatcher
+
+set -euo pipefail
+IFS=$'\n\t'
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DISPATCH_SH="$(cd "$SCRIPT_DIR/.." && pwd)/research-dispatch.sh"
+[[ -x "$DISPATCH_SH" ]] || { echo "research-dispatch.sh nao encontrado em $DISPATCH_SH" >&2; exit 2; }
+command -v jq >/dev/null || { echo "jq obrigatorio" >&2; exit 2; }
+
+BACKENDS=("$@")
+if [[ ${#BACKENDS[@]} -eq 0 ]]; then
+  BACKENDS=(gemini codex)
+fi
+
+# Thresholds de qualidade (ajuste conforme padrao do time).
+MIN_FINDINGS=3
+MIN_SUMMARY_LEN=200
+ALLOWED_CONFIDENCE='^(high|medium)$'   # "low" reprovado
+URL_REGEX='^(https?://|doi:|arxiv:)'
+
+# ---------- workspace hspec efemero ----------
+WORK="$(mktemp -d -t research-smoke.XXXXXX)"
+if [[ "${KEEP:-0}" == "1" ]]; then
+  echo "KEEP=1: workspace preservado em $WORK" >&2
+  trap 'echo "artefatos preservados em $WORK" >&2' EXIT
+else
+  trap 'rm -rf "$WORK"' EXIT
+fi
+SLUG="smoke-test"
+mkdir -p "$WORK/.hspec/tasks/$SLUG"
+printf '{"active_task":"%s"}\n' "$SLUG" >"$WORK/.hspec/state.json"
+
+# ---------- briefing fixo ----------
+BRIEF="$WORK/briefing.json"
+cat >"$BRIEF" <<'JSON'
+{
+  "question": "Quais sao as principais diferencas entre React Server Components e Client Components no Next.js 15 App Router, e quando usar cada um?",
+  "sub_questions": [
+    "Quais boundaries definem onde server vs client roda?",
+    "Como dados (fetch, cookies, auth) atravessam essa fronteira?",
+    "Quais sao armadilhas comuns ao misturar os dois?"
+  ],
+  "context": "Smoke test do research-dispatch. A pesquisa deve produzir conteudo fundamentado em fontes oficiais (nextjs.org, react.dev) e citar pelo menos 3 fatos verificaveis com URL.",
+  "success_criteria": [
+    "summary com >= 200 caracteres explicando a distincao em pt-BR ou en",
+    "ao menos 3 findings, cada um com claim citavel e source URL real",
+    "confidence != 'low' (sinaliza pesquisa rasa)"
+  ],
+  "output_schema": "{ summary: string, findings: [{claim: string, source: string}], confidence: 'high'|'medium'|'low', gaps: [string] }"
+}
+JSON
+
+# ---------- runner por backend ----------
+declare -a ROWS
+OVERALL_FAIL=0
+
+run_backend() {
+  local backend="$1"
+  if ! command -v "$backend" >/dev/null 2>&1; then
+    ROWS+=("$backend|SKIP|cli nao instalado|-|-|-|-")
+    return
+  fi
+
+  local args=()
+  [[ "${STRICT:-0}" == "1" ]] && args+=(--strict)
+  args+=("$backend" "$BRIEF")
+
+  local persisted_path
+  if ! persisted_path="$(cd "$WORK" && "$DISPATCH_SH" "${args[@]}" 2>"$WORK/$backend.stderr" | tail -n1)"; then
+    local err; err="$(tr '\n' ' ' <"$WORK/$backend.stderr" | head -c 200)"
+    ROWS+=("$backend|FAIL|dispatcher exit nao-zero|-|-|-|stderr: $err")
+    OVERALL_FAIL=1
+    return
+  fi
+
+  local ext="${persisted_path##*.}"
+  if [[ "$ext" == "md" ]]; then
+    ROWS+=("$backend|FAIL|fallback markdown (schema falhou 2x)|-|-|-|$persisted_path")
+    OVERALL_FAIL=1
+    return
+  fi
+
+  # Qualidade
+  local findings_count summary_len confidence sources_ok bad_urls
+  findings_count="$(jq -r '.findings | length' "$persisted_path")"
+  summary_len="$(jq -r '.summary | length' "$persisted_path")"
+  confidence="$(jq -r '.confidence' "$persisted_path")"
+  bad_urls="$(jq -r --arg re "$URL_REGEX" '[.findings[].source | select(test($re) | not)] | length' "$persisted_path")"
+  if [[ "$bad_urls" == "0" ]]; then sources_ok="yes"; else sources_ok="no($bad_urls bad)"; fi
+
+  local verdict="PASS" reasons=""
+  if (( findings_count < MIN_FINDINGS )); then verdict="WARN"; reasons+="findings<$MIN_FINDINGS; "; fi
+  if (( summary_len < MIN_SUMMARY_LEN )); then verdict="WARN"; reasons+="summary<$MIN_SUMMARY_LEN; "; fi
+  if ! [[ "$confidence" =~ $ALLOWED_CONFIDENCE ]]; then verdict="WARN"; reasons+="confidence=$confidence; "; fi
+  if [[ "$sources_ok" != "yes" ]]; then verdict="WARN"; reasons+="bad_sources; "; fi
+  [[ "$verdict" != "PASS" ]] && OVERALL_FAIL=1
+
+  ROWS+=("$backend|$verdict|${reasons:--}|$findings_count|$confidence|$sources_ok|$summary_len|$persisted_path")
+}
+
+for be in "${BACKENDS[@]}"; do
+  echo ">>> rodando $be ..." >&2
+  run_backend "$be"
+done
+
+# ---------- relatorio ----------
+printf '\n%-8s %-6s %-40s %-9s %-7s %-10s %-7s %s\n' \
+  BACKEND VERDICT REASONS FINDINGS CONF SOURCES SUM_LEN ARTIFACT
+printf '%s\n' "------------------------------------------------------------------------------------------------------------------------"
+for row in "${ROWS[@]}"; do
+  IFS='|' read -r backend verdict reasons findings conf sources sumlen artifact <<<"$row"
+  printf '%-8s %-6s %-40.40s %-9s %-7s %-10s %-7s %s\n' \
+    "$backend" "$verdict" "$reasons" "${findings:--}" "${conf:--}" "${sources:--}" "${sumlen:--}" "${artifact:--}"
+done
+
+exit "$OVERALL_FAIL"

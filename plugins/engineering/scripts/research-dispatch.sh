@@ -15,8 +15,15 @@ IFS=$'\n\t'
 # current 1M-context model id; similarly `codex --help` (or `codex exec --help`)
 # or OpenAI docs for codex. Update these constants when providers rotate model
 # ids. Do NOT auto-fallback between providers on failure (decision 7).
-GEMINI_MODEL_ID="gemini-2.5-pro"   # placeholder — confirm against `gemini --help` at apply-time
-CODEX_MODEL_ID="gpt-5-codex"        # placeholder — confirm against `codex exec --help` at apply-time
+GEMINI_MODEL_ID="gemini-3.1-flash-lite-preview"   # placeholder — confirm against `gemini --help` at apply-time
+CODEX_MODEL_ID="gpt-5.4"        # placeholder — confirm against `codex exec --help` at apply-time
+
+# Codex tuning — explicitos para NAO depender de ~/.codex/config.toml.
+# codex exec nao tem flags dedicadas; tudo passa via `-c key=value` (TOML override).
+#   CODEX_REASONING_EFFORT: minimal|low|medium|high
+#   CODEX_SERVICE_TIER: "fast" liga o fast mode (equivalente ao toggle /fast no TUI)
+CODEX_REASONING_EFFORT="low"
+CODEX_SERVICE_TIER="fast"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/hspec_common.sh
@@ -235,16 +242,28 @@ invoke_gemini() {
   if ! command -v gemini >/dev/null 2>&1; then
     die "gemini CLI nao instalado" 4
   fi
-  local prompt err_tmp
+  local prompt err_tmp raw_tmp
   prompt="$(compose_prompt "$briefing")"
   err_tmp="$(mktemp -t research-dispatch-gemini-err.XXXXXX)"
-  if ! gemini -p "$prompt" -o json --model "$GEMINI_MODEL_ID" >"$outfile" 2>"$err_tmp"; then
+  raw_tmp="$(mktemp -t research-dispatch-gemini-raw.XXXXXX)"
+  # --skip-trust: aceita o CWD como trusted para a sessao (sem essa flag, o
+  # gemini recusa rodar fora de um workspace previamente confiado).
+  if ! gemini --skip-trust -p "$prompt" -o json --model "$GEMINI_MODEL_ID" >"$raw_tmp" 2>"$err_tmp"; then
     local err_contents
     err_contents="$(cat "$err_tmp" 2>/dev/null || true)"
-    rm -f "$err_tmp"
+    rm -f "$err_tmp" "$raw_tmp"
     die "falha ao invocar gemini (modelo=$GEMINI_MODEL_ID): $err_contents" 5
   fi
   rm -f "$err_tmp"
+  # Gemini -o json embrulha a resposta em um envelope { session_id, response: "<JSON string>", stats }.
+  # Extraimos .response (string) para entregar JSON cru ao validador. Se nao houver
+  # envelope (ex.: outro formato), passa o raw direto e deixa o validador opinar.
+  if jq -e '.response | type == "string"' "$raw_tmp" >/dev/null 2>&1; then
+    jq -r '.response' "$raw_tmp" >"$outfile"
+  else
+    cp "$raw_tmp" "$outfile"
+  fi
+  rm -f "$raw_tmp"
 }
 
 # invoke_codex <briefing> <output-tempfile>
@@ -261,11 +280,22 @@ invoke_codex() {
   err_tmp="$(mktemp -t research-dispatch-codex-err.XXXXXX)"
   # `codex exec` e o modo headless; --model fixa o id. Caso o shape do CLI mude,
   # ajustar aqui (ver comentario no topo sobre refresh).
-  if ! codex exec --model "$CODEX_MODEL_ID" "$prompt" >"$outfile" 2>"$err_tmp"; then
+  # Effort/tier via -c overrides — explicitos para nao depender de config global.
+  # --skip-git-repo-check: permite rodar fora de repo git (ex.: workspace
+  # efemero do smoke test) ou em repos nao-trusted.
+  # --sandbox read-only: dispatch nao precisa escrever; mantem o blast radius
+  # minimo mesmo se o modelo tentar tool-use.
+  if ! codex exec \
+       --skip-git-repo-check \
+       --sandbox read-only \
+       -c model_reasoning_effort="$CODEX_REASONING_EFFORT" \
+       -c service_tier="$CODEX_SERVICE_TIER" \
+       --model "$CODEX_MODEL_ID" \
+       "$prompt" >"$outfile" 2>"$err_tmp"; then
     local err_contents
     err_contents="$(cat "$err_tmp" 2>/dev/null || true)"
     rm -f "$err_tmp"
-    die "falha ao invocar codex (modelo=$CODEX_MODEL_ID): $err_contents" 5
+    die "falha ao invocar codex (modelo=$CODEX_MODEL_ID, effort=$CODEX_REASONING_EFFORT, tier=$CODEX_SERVICE_TIER): $err_contents" 5
   fi
   rm -f "$err_tmp"
 }
