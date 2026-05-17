@@ -1,0 +1,2 @@
+- veredito PASS: cadeia causal entre intent → decisões → código fechada; único chain break é a decisão D2 deliberada de não dar commit terminal ao ship
+- judges code e narrative aprovaram na primeira iteração; sem blockers

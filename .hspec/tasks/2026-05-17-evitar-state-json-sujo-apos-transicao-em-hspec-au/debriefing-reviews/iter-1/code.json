@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "issues": [],
+  "summary": "All factual claims in the document are supported by the diff. The four SKILL.md files (grill, create-plan, audit, implement-plan) show transition-before-commit with explicit git add; hspec-ship shows the documented gap note; hspec-archive.md shows the standalone D3 caveat note; the implement-plan terminal commit subject matches the actual commit e3cc1fd exactly."
+}
