@@ -10,6 +10,14 @@
 set -euo pipefail
 IFS=$'\n\t'
 
+# GEMINI_MODEL_ID / CODEX_MODEL_ID — pinned 1M-context model identifiers.
+# Refresh procedure: run `gemini --help` (or visit Google AI docs) to find the
+# current 1M-context model id; similarly `codex --help` (or `codex exec --help`)
+# or OpenAI docs for codex. Update these constants when providers rotate model
+# ids. Do NOT auto-fallback between providers on failure (decision 7).
+GEMINI_MODEL_ID="gemini-2.5-pro"   # placeholder — confirm against `gemini --help` at apply-time
+CODEX_MODEL_ID="gpt-5-codex"        # placeholder — confirm against `codex exec --help` at apply-time
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/hspec_common.sh
 source "$SCRIPT_DIR/lib/hspec_common.sh"
@@ -174,5 +182,116 @@ fi
 # este script via `source`, caso a estrategia evolua. Por enquanto, apenas log.
 export TASK_SLUG TASK_DIR
 
-# ---------- stub success line (substituido por T-05) ----------
-printf 'ok backend=%s briefing=%s\n' "$BACKEND" "$BRIEFING_PATH"
+# ---------- backend invocations (T-03) ----------
+# Compose o prompt unico a partir das chaves do briefing. Cada secao tem cabecalho
+# em pt-BR para orientar o backend e termina ordenando saida JSON estrita conforme
+# o output_schema literal embutido no briefing. Saida final em $1 (tempfile).
+compose_prompt() {
+  local briefing="$1"
+  local question sub_questions context success_criteria output_schema
+  question="$(jq -r '.question' "$briefing")"
+  sub_questions="$(jq -r '.sub_questions | map("- " + .) | join("\n")' "$briefing")"
+  context="$(jq -r '.context' "$briefing")"
+  success_criteria="$(jq -r '.success_criteria | map("- " + .) | join("\n")' "$briefing")"
+  output_schema="$(jq -r '.output_schema' "$briefing")"
+  cat <<EOF
+# Pergunta
+$question
+
+# Sub-perguntas
+$sub_questions
+
+# Contexto
+$context
+
+# Criterios de sucesso
+$success_criteria
+
+# Schema de saida (siga EXATAMENTE)
+$output_schema
+
+Responda EXCLUSIVAMENTE com JSON conforme o schema acima.
+EOF
+}
+
+# invoke_gemini <briefing> <output-tempfile>
+# Precondicao: `gemini` no PATH. Falha com exit 4 ("gemini CLI nao instalado")
+# ou exit 5 (erro do backend, surfaceando stderr capturado em pt-BR).
+invoke_gemini() {
+  local briefing="$1"
+  local outfile="$2"
+  if ! command -v gemini >/dev/null 2>&1; then
+    die "gemini CLI nao instalado" 4
+  fi
+  local prompt err_tmp
+  prompt="$(compose_prompt "$briefing")"
+  err_tmp="$(mktemp -t research-dispatch-gemini-err.XXXXXX)"
+  if ! gemini -p "$prompt" -o json --model "$GEMINI_MODEL_ID" >"$outfile" 2>"$err_tmp"; then
+    local err_contents
+    err_contents="$(cat "$err_tmp" 2>/dev/null || true)"
+    rm -f "$err_tmp"
+    die "falha ao invocar gemini (modelo=$GEMINI_MODEL_ID): $err_contents" 5
+  fi
+  rm -f "$err_tmp"
+}
+
+# invoke_codex <briefing> <output-tempfile>
+# Simetrico a invoke_gemini. Usa `codex exec` (modo nao-interativo). Refresh:
+# rode `codex exec --help` para confirmar flags antes de bumpar $CODEX_MODEL_ID.
+invoke_codex() {
+  local briefing="$1"
+  local outfile="$2"
+  if ! command -v codex >/dev/null 2>&1; then
+    die "codex CLI nao instalado" 4
+  fi
+  local prompt err_tmp
+  prompt="$(compose_prompt "$briefing")"
+  err_tmp="$(mktemp -t research-dispatch-codex-err.XXXXXX)"
+  # `codex exec` e o modo headless; --model fixa o id. Caso o shape do CLI mude,
+  # ajustar aqui (ver comentario no topo sobre refresh).
+  if ! codex exec --model "$CODEX_MODEL_ID" "$prompt" >"$outfile" 2>"$err_tmp"; then
+    local err_contents
+    err_contents="$(cat "$err_tmp" 2>/dev/null || true)"
+    rm -f "$err_tmp"
+    die "falha ao invocar codex (modelo=$CODEX_MODEL_ID): $err_contents" 5
+  fi
+  rm -f "$err_tmp"
+}
+
+# invoke_claude <briefing> <output-tempfile>
+# Sentinela interno: sempre sucesso. Indica ao consumidor que a pesquisa deve
+# ser executada inline pelo Claude que chamou o subagent (sem CLI externo).
+invoke_claude() {
+  local _briefing="$1"
+  local outfile="$2"
+  jq -n '{
+    summary: "<delegated to inline Claude>",
+    findings: [],
+    confidence: "low",
+    gaps: ["search not performed; caller must execute inline"],
+    delegated: "claude-internal"
+  }' >"$outfile"
+}
+
+# dispatch <backend> <briefing> <output-tempfile>
+# Roteador fail-closed: NUNCA tenta um backend alternativo em caso de falha
+# (decisao 7 do plano). O consumidor do script (skill web-research) e quem
+# decide se promove o usuario a escolher outro backend.
+dispatch() {
+  local backend="$1"
+  local briefing="$2"
+  local outfile="$3"
+  case "$backend" in
+    gemini) invoke_gemini "$briefing" "$outfile" ;;
+    codex)  invoke_codex  "$briefing" "$outfile" ;;
+    claude) invoke_claude "$briefing" "$outfile" ;;
+    *) die "backend desconhecido em dispatch: $backend" 2 ;;
+  esac
+}
+
+# ---------- main flow ----------
+OUTPUT_TMPFILE="$(mktemp -t research-dispatch-output.XXXXXX)"
+dispatch "$BACKEND" "$BRIEFING_PATH" "$OUTPUT_TMPFILE"
+# T-03: por enquanto so imprime o caminho do tempfile. T-04 substitui isto pela
+# validacao do output_schema; T-05 persiste em .hspec/tasks/<slug>/research/.
+printf '%s\n' "$OUTPUT_TMPFILE"
