@@ -1,0 +1,109 @@
+{
+  "task_slug": "2026-05-17-revisar-enforcement-de-commits-hspec",
+  "decisions": [
+    {
+      "id": 1,
+      "question": "Que princípios externos guiam o redesenho dos commit bodies do hspec?",
+      "decision": "Adotar como invariantes: (a) body explica por quê, não o quê; (b) artefatos externos linkam via trailers, não duplicam; (c) lista de arquivos e lista de testes-que-passaram são ruído e devem sair; (d) narração de processo (ex.: Wave summary) é anti-pattern.",
+      "rationale": "Pesquisa via Gemini consolidou prática 2024-2026: Conventional Commits + body 'why' + trailers permanece padrão dominante; estudos e blogs de engenharia tratam duplicação com PR/diff/CI como ruído. Validado por múltiplas fontes (conventionalcommits.org, cbea.ms/git-commit, aider docs, git-scm trailers).",
+      "alternatives_considered": [
+        "manter templates atuais; substituir Conventional Commits por outro padrão; documentar manualmente sem ancorar em fontes externas"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T02:13:14Z",
+      "links_to": [
+        "research:20260517T021237Z-quais-so-as-prticas-atuais-2025-2026-recomendadas-pela-comun"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "Bodies podem assumir que artefatos .hspec/ estão versionados e linkáveis?",
+      "decision": "Não. .hspec/ pode estar gitignored em repos consumidores; bodies devem ser auto-suficientes e NÃO referenciar paths em .hspec/ (nem em trailers nem em prosa). Trailers ficam restritos a identificadores: Spec-Task, Spec-Stage, Spec-Plan-Task.",
+      "rationale": "hspec é plugin instalado em repos arbitrários. Um time pode legitimamente gitignorar .hspec/ tratando como scratch pessoal. Trailers/prosa apontando pra .hspec/ viram dead links pra qualquer leitor que não seja o autor original. Descarta a parte B previamente aprovada (Spec-Findings/Spec-Plan/Spec-Audit/Spec-Debriefing).",
+      "alternatives_considered": [
+        "comportamento condicional via git check-ignore (rejeitado: cria 2 formatos divergentes",
+        "viola preferência rígida do usuário); manter trailers de path mesmo com risco de dead link"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T02:18:05Z",
+      "links_to": [
+        "decision:1"
+      ]
+    },
+    {
+      "id": 3,
+      "question": "Que filosofia de commit body adotar?",
+      "decision": "Adotar a estrutura GSD ('commit outcomes, not process') mas manter a cadência atual do hspec (commit por stage transition). Body = subject Conventional Commits + 1 a 3 bullets de key changes/outcomes em prosa curta, sem seções nominais (## Outcome, ## Verification, ## Files touched, ## Wave summary), sem listas de PASS, sem listas de arquivos, sem narração de processo.",
+      "rationale": "GSD (referência inspiradora do hspec) optou por bodies terssos de 3 bullets mesmo otimizando explicitamente pro consumo de agente, citando grep-ability e bisectability como o que importa. Pesquisa Gemini corrobora (body explica 'por quê' em forma curta; listas de PASS/arquivos são ruído; narrar processo é anti-pattern). Diferença: hspec mantém commit por stage porque os stages do hspec produzem outcomes semânticos distintos (decisões locked, plan formal, audit verdict) — não são todos intermediários como em GSD.",
+      "alternatives_considered": [
+        "α: só encolher mantendo bodies multi-seção; γ: adotar filosofia GSD inteira inclusive cadência (rejeitado: hspec tem stages com outcome semântico real que merecem boundary)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T02:21:51Z",
+      "links_to": [
+        "decision:1",
+        "decision:2"
+      ]
+    },
+    {
+      "id": 4,
+      "question": "Trailers Spec-Task/Spec-Stage/Spec-Plan-Task entram no body?",
+      "decision": "Não. Trailers são removidos integralmente. Commits não devem expor o hspec como framework no histórico público; devem ler como commits normais focados no código alterado.",
+      "rationale": "Trailers Spec-* são instrumentação interna do framework e poluem git log de quem não usa hspec. O histórico precisa parecer commits de engenharia comuns, não pegada cerimonial de ferramental. Reforça a filosofia 'commit outcomes, not process' já travada.",
+      "alternatives_considered": [
+        "manter trailers como hoje; manter só Spec-Task como ID estável; usar trailers padrão tipo Refs: ou Co-authored-by:"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T02:25:35Z",
+      "links_to": [
+        "decision:3"
+      ]
+    },
+    {
+      "id": 5,
+      "question": "Slug do hspec entra no subject do commit?",
+      "decision": "Não. Subject segue Conventional Commits puro: type(area-do-código): texto. Escopo é a área do código alterada (ex.: skills/web-research, commit-task, grill-template), nunca o slug datado da task. Slug deixa de existir no histórico público; rastreabilidade fica restrita a .hspec/tasks/<slug>/.",
+      "rationale": "Princípio 'focado no código alterado' aplicado coerentemente: se trailers expõem framework, o slug datado no escopo também expõe — e ainda mais visivelmente. Conventional Commits canônico usa área do código como escopo. Reviewer humano de PR não precisa decifrar slug de task pra entender o commit.",
+      "alternatives_considered": [
+        "manter slug no escopo só pra rastreabilidade interna (rejeitado pela mesma razão dos trailers); usar scopo híbrido tipo type(area)[task] (rejeitado: ruído visual)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T02:26:58Z",
+      "links_to": [
+        "decision:4"
+      ]
+    },
+    {
+      "id": 6,
+      "question": "Nome do stage hspec aparece no commit message?",
+      "decision": "Não. Stage é gatilho interno do commit-task.sh (escolhe type default, valida body, dispara transição de state), mas nunca aparece como texto no subject ou body. Subject descreve o ASSUNTO da mudança (extraído do conteúdo do artefato ou do diff), com escopo Conventional Commits sendo a área do código/tópico tratado. Body de stages cerimoniais com .hspec/ tracked descreve o conteúdo do artefato em 0-3 bullets, não a operação do framework.",
+      "rationale": "Mudanças em artefatos hspec são mudanças reais e merecem commits significativos descritivos. O escopo Conventional Commits canônico é a área temática, não o nome da operação interna. 'docs(commits): registrar decisões sobre filosofia X' é commit normal; 'docs(.hspec/grill): ...' seria leak de framework.",
+      "alternatives_considered": [
+        "usar escopo planning ou .hspec (leak fraco); pular esses commits inteiramente (rejeitado: artefatos são mudanças reais)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T02:28:55Z",
+      "links_to": [
+        "decision:4",
+        "decision:5"
+      ]
+    },
+    {
+      "id": 7,
+      "question": "commit-task.sh aplica enforcement mecânico das regras de subject/body?",
+      "decision": "Sim. commit-task.sh deve: (1) não emitir trailers Spec-* nunca; (2) não prefixar slug no subject; (3) não construir subject a partir do nome do stage — recebe subject pronto da skill orquestradora; (4) validar subject (≤72 warning, ≤200 hard, já existente); (5) validar body — rejeitar linhas '## ' (sem seções nominais), rejeitar >5 bullets '- ' (hard), warning >3 bullets, rejeitar bullets que casam '^- [^ ]+\\.(ts|js|sh|md|json|py)$' (lista de arquivos).",
+      "rationale": "Agentes deslizam entre sessões. Sem freio mecânico, anti-patterns ('## Outcome', 'Files touched', '## Wave summary') re-emergem porque parecem 'melhores' isoladamente. Regex catch são baratos de implementar e mantêm consistência cross-session — exatamente o tipo de invariante que a memória de feedback do usuário recomenda (templates rígidos > flexibilidade).",
+      "alternatives_considered": [
+        "só guidelines documentadas (rejeitado: degrada em 2 sessões); enforcement só de (1)-(3) deixando body livre (rejeitado: bodies são o vetor primário de bloat)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T02:30:22Z",
+      "links_to": [
+        "decision:3",
+        "decision:4",
+        "decision:5",
+        "decision:6"
+      ]
+    }
+  ]
+}
