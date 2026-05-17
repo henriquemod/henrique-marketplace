@@ -1,6 +1,6 @@
 ---
 name: hspec-pr-comments-review
-description: "Resolve comentários não-resolvidos de review do PR de uma task hspec em estado 'shipped' — analisa cada thread, classifica validade com tier de confiança, aplica fixes e/ou posta rebuttals em pt-BR sempre sob confirmação explícita do usuário. Use sempre que o usuário mencionar revisão de PR, comentários não-resolvidos, threads de review, resolver feedback de pull request, endereçar comentários de revisor, triagem de comentários do GitHub — mesmo que não diga 'pr-comments-review' explicitamente. Também acione quando o usuário fornecer URL/número de PR e pedir para 'corrigir comentários', 'endereçar feedback', 'rodar nova rodada de review', 'tratar reviews', 'passar pelo PR'. NÃO acione para abrir PR (use hspec-ship) nem para criar bug a partir de issue GitHub (use github-to-jira-bug)."
+description: "Resolve comentários de review do PR de uma task hspec em estado 'shipped' — triagem por thread com confirmação explícita do usuário."
 ---
 
 > **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
