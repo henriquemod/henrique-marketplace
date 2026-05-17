@@ -93,7 +93,25 @@ If multi-phase confirmed: write `ROADMAP.md` per the multi-phase variant in [PLA
 
 ## Research gate (delegated to sibling skill)
 
-O antigo gate inline de research (que materializava `RESEARCH.md` via Codex antes do loop de revisao) foi extraido para a skill irma `/engineering:hspec-research` (referencia: `plugins/engineering/skills/hspec-research/SKILL.md`). Nesta fase, `hspec-create-plan` NAO auto-invoca a sibling: quando o planejamento precisar de fatos externos, o usuario roda `/engineering:hspec-research` manualmente antes de `/engineering:hspec-create-plan`. A skill irma e quem produz `RESEARCH.md` e persiste o bloco `research` em `state.json` da task. A fase 03 deste retrofit introduz o gatekeeper compartilhado que bloqueara `hspec-create-plan` quando a task declarar research obrigatorio e o artefato estiver ausente; ate la, o acoplamento entre as duas skills e puramente convencional (responsabilidade do usuario).
+O antigo gate inline de research (que materializava `RESEARCH.md` via Codex antes do loop de revisao) foi extraido para a skill irma `/engineering:hspec-research` (referencia: `plugins/engineering/skills/hspec-research/SKILL.md`). Nesta fase, `hspec-create-plan` NAO auto-invoca a sibling: quando o planejamento precisar de fatos externos, o usuario roda `/engineering:hspec-research` manualmente antes de `/engineering:hspec-create-plan`. A skill irma e quem produz `RESEARCH.md` e persiste o bloco `research` em `state.json` da task.
+
+### Lazy schema migration
+
+Tasks predando o schema podem nao ter os blocos `ui` / `research` em `state.json`. Antes do gatekeeper (proximo bloco), materialize os blocos com default `required: false` para que skills downstream e a synthesis-check do grill possam mutar idempotentemente sem branch especial de "create-on-write". O snippet abaixo eh idempotente — o operador `//` retorna o bloco existente quando ele ja existe:
+
+```bash
+# Lazy schema migration: backfill ui/research blocks with required:false
+# for tasks predating the schema. Idempotent (jq // {required:false}).
+TS=$(jq -r '.active_task' .hspec/state.json)
+SF=".hspec/tasks/$TS/state.json"
+TMP="$SF.tmp"
+jq '
+  .ui = (.ui // {required: false})
+  | .research = (.research // (.research // {required: false}))
+' "$SF" > "$TMP" && mv "$TMP" "$SF"
+```
+
+Este bloco roda incondicionalmente a cada invocacao (e barato e idempotente).
 
 ## Step 2 — Per-plan revision loop
 
