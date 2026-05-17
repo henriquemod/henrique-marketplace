@@ -227,7 +227,7 @@ Preencher determinísticamente a partir do state:
 Executa:
 
 ```
-plugins/engineering/scripts/lib/commit-task.sh \
+plugins/engineering/scripts/commit-task.sh \
   --stage=update-ticket \
   --subject="sync ticket TICKET-ID for <slug>" \
   --body-file=.hspec/tasks/<slug>/.commit-bodies/ticket.md
@@ -240,7 +240,7 @@ Defaults para `--type=chore`. Substituir `TICKET-ID` e `<slug>` pelos valores re
 Como **último passo absoluto** do skill, invocar:
 
 ```
-plugins/engineering/scripts/lib/assert-clean-tree.sh
+plugins/engineering/scripts/assert-clean-tree.sh
 ```
 
 Se a árvore não estiver limpa após o commit, surface a saída verbatim e aborta — sinaliza artefato não trackeado que escapou do commit.

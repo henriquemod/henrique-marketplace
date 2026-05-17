@@ -1,0 +1,1 @@
+- Fixes the bogus `scripts/lib/` segment in `hspec-update-ticket/SKILL.md` so the documented invocations point at the real on-disk locations of `commit-task.sh` and `assert-clean-tree.sh` — the previous paths would have failed every time the skill ran them verbatim.
