@@ -100,6 +100,10 @@ On `gh pr create` success:
 
    where `TICKET` is the literal ticket key read from `jira.ticket`. This suggestion is non-blocking: it does not gate ship success, does not alter `gh pr create` behavior, and does not change state. **Scope:** emitted only in the reentrancy branches that just transitioned to `shipped` — specifically branch 2 (task just transitioned `audited → shipped` after this step's successful `gh pr create`). Do not emit in branch 3 (already `shipped`, body-update path) or branch 4 (failure).
 
+### Gap consciente: ship não comita (D2)
+
+Por decisão consciente (D2 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`), `hspec-ship` **NÃO** possui commit terminal próprio. As mutações de `set-ship-fields` (passo 3) e `transition --to shipped` (passo 4) ficam no working tree SEM commit até o próximo skill rodar. Quem absorve essa dirt é o archive commit em `hspec-audit` Step 5/B.3, que faz `git add` explícito do per-task `state.json` (D3) depois do `git mv` — é por isso que aquele stage explícito existe lá. Não há invocação de script de commit terminal nem de assert de árvore limpa aqui: ship é deliberadamente um stage sem commit próprio, e a contrapartida vive em hspec-audit.
+
 On `gh pr create` failure:
 
 1. **Do not transition.** State stays on `audited`.
