@@ -20,7 +20,14 @@
 # Stage enum (worktrees[].stage):
 #   dispatched | executor-finished-verifier-pending | verifier-passed |
 #   verifier-flagged-minor | verifier-flagged-major | spawned | committed |
-#   rebased | merged | removed | failed
+#   rebased | merged | removed | failed | blocked_on_rebase_conflict
+#
+# Stage `blocked_on_rebase_conflict` (decisão #7, T-08): aplicado pelo
+# orquestrador quando o executor deixa um `.hspec-rebase-conflict.json` no
+# worktree. A transição para esse stage EXIGE `--rebase-conflict-report-path`
+# (a sub-rotina rejeita com exit não-zero se ausente). Preserva o worktree em
+# disco — caller NÃO deve chamar cleanup. Alcançável a partir de qualquer
+# stage não-terminal; terminal (sem transições de saída automatizadas).
 #
 # Sequência canônica do stage do worktree (executor → orquestrador):
 #   spawned → committed → rebased → merged → removed
@@ -136,6 +143,7 @@ WORKTREE_STAGES=(
   merged
   removed
   failed
+  blocked_on_rebase_conflict
 )
 
 # Transições legais para stages de worktree.
@@ -146,12 +154,13 @@ WORKTREE_STAGES=(
 legal_worktree_stage_transitions() {
   local from="$1"
   case "$from" in
-    spawned)   echo "committed failed" ;;
-    committed) echo "rebased failed" ;;
-    rebased)   echo "merged failed" ;;
+    spawned)   echo "committed failed blocked_on_rebase_conflict" ;;
+    committed) echo "rebased failed blocked_on_rebase_conflict" ;;
+    rebased)   echo "merged failed blocked_on_rebase_conflict" ;;
     merged)    echo "removed failed" ;;
     removed)   echo "" ;;
     failed)    echo "" ;;
+    blocked_on_rebase_conflict) echo "" ;;
     # Stages legados: aceitam qualquer stage válido (sem validação estrita).
     dispatched|executor-finished-verifier-pending|verifier-passed|verifier-flagged-minor|verifier-flagged-major)
       echo "${WORKTREE_STAGES[*]}"
@@ -430,6 +439,12 @@ case "$SUBCMD" in
       echo "Erro: stage inválido '$WT_STAGE'. Valores válidos: $(worktree_stages_pretty)" >&2
       exit 13
     fi
+    if [[ "$WT_STAGE" == "blocked_on_rebase_conflict" ]]; then
+      if [[ "$WT_REBASE_CONFLICT_REPORT_PATH_SET" != "1" || -z "$WT_REBASE_CONFLICT_REPORT_PATH" ]]; then
+        echo "Erro: stage 'blocked_on_rebase_conflict' exige --rebase-conflict-report-path <path> não-vazio (decisão #7, T-08)" >&2
+        exit 13
+      fi
+    fi
     TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     TMP="$(mktemp "${TASK_STATE}.XXXXXX")"
     jq \
@@ -479,6 +494,12 @@ case "$SUBCMD" in
     if ! is_valid_worktree_stage "$WT_STAGE"; then
       echo "Erro: stage inválido '$WT_STAGE'. Valores válidos: $(worktree_stages_pretty)" >&2
       exit 13
+    fi
+    if [[ "$WT_STAGE" == "blocked_on_rebase_conflict" ]]; then
+      if [[ "$WT_REBASE_CONFLICT_REPORT_PATH_SET" != "1" || -z "$WT_REBASE_CONFLICT_REPORT_PATH" ]]; then
+        echo "Erro: stage 'blocked_on_rebase_conflict' exige --rebase-conflict-report-path <path> não-vazio (decisão #7, T-08)" >&2
+        exit 13
+      fi
     fi
     EXISTS="$(jq -r --arg tid "$WT_TASK_ID" '
       (.implementation.worktrees // []) | map(.task_id) | index($tid) // "missing"

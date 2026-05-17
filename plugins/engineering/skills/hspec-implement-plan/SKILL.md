@@ -288,7 +288,26 @@ Sequência canônica (executor → orquestrador):
    worktree no estado de conflito para inspeção.
 5. **Orquestrador**, ao receber o controle:
    - Se existir `<worktree-root>/.hspec-rebase-conflict.json` → aplica a
-     política de aborto da decisão #7 (T-08) e NÃO faz merge.
+     **política de abort wave** da decisão #7 (T-08) e NÃO faz merge. Em
+     detalhe, ao terminar CADA executor o orquestrador checa o arquivo e,
+     se presente:
+     a. **Abort wave** imediatamente — encerra a wave em curso e NÃO
+        dispatcha nenhuma das tasks restantes da wave (nem da próxima).
+     b. NÃO chama `cleanup_worktree_silent` em NENHUM worktree da wave
+        (nem no que falhou, nem nos demais ainda em disco) — todos os
+        worktrees são preservados para forensics.
+     c. Emite em stderr (i) o conteúdo do JSON em formato legível
+        (resumo: branch, target, conflict_files, head_sha, target_sha) e
+        (ii) a string literal de cleanup manual, uma por worktree
+        preservado, via `plugins/engineering/scripts/worktree-helpers.sh print_manual_cleanup_cmd <path> <branch>`.
+     d. Marca a task no state como stage=`blocked_on_rebase_conflict` via
+        `hspec-state.sh set-worktree-stage --task-id <id> --stage blocked_on_rebase_conflict --rebase-conflict-report-path <abs-path-do-json>`.
+        O campo `rebase_conflict_report_path` é OBRIGATÓRIO nessa
+        transição — `hspec-state.sh` rejeita a chamada se ausente.
+     Sem downgrade automático para a lane sequencial e sem re-dispatch
+     do executor com hint. O usuário resolve fora-de-banda e re-entra
+     manualmente; o estado do disco (worktree + JSON + stage) é a fonte
+     da verdade.
    - Se não existir (rebase OK) → executa, em ordem estrita:
      1. `assert_orchestrator_branch` (guard a/b/c de T-03).
      2. `assert_no_unexpected_deletions` (guard d).
@@ -369,8 +388,12 @@ linear que vinha da decisão #6.
   worktree em disco, emite `print_manual_cleanup_cmd` literal. Stage
   permanece no último passo bem-sucedido; usuário resolve manualmente antes
   de re-entrar.
-- **`.hspec-rebase-conflict.json` presente no worktree** → ABORT antes
-  mesmo de chamar qualquer guard (política da decisão #7, detalhes em T-08).
+- **`.hspec-rebase-conflict.json` presente no worktree** → **abort wave**
+  antes mesmo de chamar qualquer guard (política da decisão #7, detalhes
+  em T-08): preserva TODOS os worktrees da wave (sem
+  `cleanup_worktree_silent`), emite o resumo do JSON + `print_manual_cleanup_cmd`
+  para cada worktree preservado, e marca a task como
+  `blocked_on_rebase_conflict` com `rebase_conflict_report_path` populado.
 
 ### Step 2.5 — Legacy sequential-on-main lane
 
