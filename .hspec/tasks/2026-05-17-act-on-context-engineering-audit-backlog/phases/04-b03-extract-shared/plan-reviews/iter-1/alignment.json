@@ -1,0 +1,61 @@
+{
+  "verdict": "PASS",
+  "iteration": 1,
+  "phase": "04-b03-extract-shared",
+  "reviewer": "plan-alignment-judge",
+  "summary": "Phase 4 PLAN.md aligns with TASK.md, FINDINGS.md, and decisions.json (especially D1, D2, D7, D8, D9). All ten F-DUP-* findings are covered: F-DUP-01/02/03/04/05/06/10 via direct shared/ extraction + consumer migration; F-DUP-07/08 via structural resolution from Phase 3's shim cutover (verified by reading Phase 3 PLAN.md T-12, which replaces commit-task.sh and the three outlier scripts with thin shims that exec the SDK, removing the duplicated within-script stage enum and find_hspec_root/die helpers from the now-shim bodies); F-DUP-09 via T-01 canonical chain in COMMIT-PROTOCOL.md + T-09 inline removal from hspec-implement-plan. D9 frontmatter/body split is honored: every Wave-2 task includes a frontmatter-unchanged awk/diff check, no parent+companion structures introduced, no description: field touched. SDK-surface citation is mandated from day one (hspec commit run, hspec tree assert-clean, shared/lib/research-schema.json). D8 file+consumer granularity hits 12 tasks; the two bundled tasks (T-10 small consumers, T-11 research cluster + schema wiring) record principled grouping rationale in their notes. No frontmatter rewrites, no body splits, no SDK source changes, no shim deletions, no <required_reading>, no CONTEXT-BUDGET.md — all later-phase scope correctly deferred and explicitly listed under 'Hard prohibitions honored'. Plan invents no findings beyond F-DUP-01..F-DUP-10.",
+  "blockers": [],
+  "major_issues": [],
+  "minor_issues": [
+    {
+      "id": "M-01",
+      "category": "suggested_entry_points",
+      "description": "FINDINGS §Suggested entry points names 'every plugins/engineering/skills/hspec-*/SKILL.md (14 files)' for B-03. The plan touches 12 of those (the ones the audit cited under F-DUP-01..F-DUP-10). The two untouched skill folders (e.g. hspec-ui-research and any other not in the audit findings) are silently omitted rather than explicitly noted in the plan summary. The omission is correct (those folders don't carry Axis-A duplications), but the plan would be tighter if T-12's global completeness assertion explicitly enumerated the universe being checked. The current verification only iterates the 12 cited folders, not all 14.",
+      "severity": "minor",
+      "evidence": "T-12 verification_criteria loop enumerates exactly the 12 audit-cited folders; FINDINGS §4 (Suggested entry points) names '14 files' as the entry-point universe."
+    }
+  ],
+  "checks": {
+    "no_contradictions_with_decisions": {
+      "status": "pass",
+      "notes": "Plan respects D1 (B-03 phase position, post-SDK pre-B-04), D2 (total coverage of F-DUP-01..F-DUP-10 — all ten addressed), D7 (shims kept alive through phase 5, deletion deferred to phase 6 — T-11 explicitly forbids touching research-dispatch.sh shim and verifies via git diff), D8 (file+consumer granularity, ~12 tasks — exactly 12 tasks delivered, bundled groupings justified in notes), D9 (frontmatter owned by B-04, body owned by B-05; Phase 4 only does body-level inline-block replacement — confirmed by frontmatter-unchanged verification in every migration task and explicit 'no body splits' in Summary)."
+    },
+    "no_contradictions_with_adrs": {
+      "status": "n/a",
+      "notes": "No docs/adr/ directory exists in this repository."
+    },
+    "goal_coverage": {
+      "status": "pass",
+      "notes": "TASK Goal item B-03 (centralize duplicated payloads in shared/) is fully addressed across T-01..T-12. The five shared files named in FINDINGS Narrative (COMMIT-PROTOCOL.md, COMMIT-FORBIDDEN.md, LANGUAGE-POLICY.md, PRECONDITIONS.md, lib/research-schema.json) are each created in Wave 1 and consumed by Wave 2 migrations. F-DUP-07 and F-DUP-08 'structurally resolved by SDK cutover' claim verified against Phase 3 T-12, which replaces commit-task.sh (where F-DUP-07 within-script duplication lived) and add-decision.sh/compute-waves.sh/extract-plan.sh (where F-DUP-08 outlier helpers lived) with thin shims that source legacy-shim.sh and exec bin/hspec — the duplicated code no longer exists in the shim bodies."
+    },
+    "open_for_planner_handling": {
+      "status": "pass",
+      "notes": "FINDINGS §Open for planner items are owned by other phases: SDK W2 coordination (Phase 3), bats-core dependency (Phase 3), trigger-diff fixture (Phase 6/B-05), context-budget thresholds (Phase 5/B-04), shim deprecation warning format (Phase 3), audit storage convention revisit (post-task debriefing). The plan explicitly states 'this phase has no FINDINGS items dedicated to it' and records one judgement call (drift-winner choice during verbatim extraction) with executor guidance and tie-breaker rules. No silent absorption of later-phase items detected."
+    },
+    "out_of_scope_respect": {
+      "status": "pass",
+      "notes": "FINDINGS §Scope Out items (F-EXT-08 instrumentation, audit storage reorganization, net-new features, external caller migration, substantive language-policy rewrite) are honored. T-03 and T-04 explicitly note 'policy text itself is not being substantively rewritten — extraction is verbatim'. No new skills, ceremonies, or stages introduced."
+    },
+    "suggested_entry_points_usage": {
+      "status": "pass_with_minor",
+      "notes": "B-03 entry points are 'every plugins/engineering/skills/hspec-*/SKILL.md (14 files)' per FINDINGS §4. Plan touches 12 of these (all those carrying Axis-A duplications per the audit). The two untouched skill folders are correctly out-of-scope (no F-DUP-* coverage to extract) but not explicitly enumerated. Recorded as minor issue M-01."
+    },
+    "sdk_shim_resolution_claim": {
+      "status": "verified",
+      "notes": "Plan 4's claim that F-DUP-07 (commit-task.sh internal stage enum) and F-DUP-08 (find_hspec_root/die in three outlier scripts) are structurally resolved by Phase 3 was checked against Phase 3 PLAN.md T-12. T-12 explicitly replaces the bodies of commit-task.sh, add-decision.sh, compute-waves.sh, extract-plan.sh (and 5 others) with thin shims that source legacy-shim.sh and exec bin/hspec <ns> <subcommand>. The within-script duplications cited by F-DUP-07/08 are wiped because the script bodies no longer contain that logic — it has moved into lib/cmd-*.sh under the SDK. T-01 of Phase 4 additionally codifies the canonical stage list in COMMIT-PROTOCOL.md, completing F-DUP-07's documentation side. The skill-side F-DUP-07 restatements are removed in T-06/T-07/T-08/T-09. F-DUP-08's only resolution surface was script-internal, and that surface no longer exists post-Phase 3."
+    },
+    "no_new_findings_invented": {
+      "status": "pass",
+      "notes": "Plan references only F-DUP-01..F-DUP-10 from the audit. No invented findings."
+    }
+  },
+  "issues": [
+    {
+      "id": "M-01",
+      "category": "suggested_entry_points",
+      "severity": "minor",
+      "evidence": "T-12 verification_criteria loop enumerates exactly the 12 audit-cited folders; FINDINGS §4 (Suggested entry points) names '14 files' as the entry-point universe.",
+      "problem": "FINDINGS §Suggested entry points names 'every plugins/engineering/skills/hspec-*/SKILL.md (14 files)' for B-03. The plan touches 12 of those (the ones the audit cited under F-DUP-01..F-DUP-10). The two untouched skill folders (e.g. hspec-ui-research and any other not in the audit findings) are silently omitted rather than explicitly noted in the plan summary. The omission is correct (those folders don't carry Axis-A duplications), but the plan would be tighter if T-12's global completeness assertion explicitly enumerated the universe being checked. The current verification only iterates the 12 cited folders, not all 14."
+    }
+  ]
+}

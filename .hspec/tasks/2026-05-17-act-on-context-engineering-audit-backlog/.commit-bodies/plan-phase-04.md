@@ -1,0 +1,3 @@
+- Optamos por cinco docs em `shared/` (`COMMIT-PROTOCOL.md`, `COMMIT-FORBIDDEN.md`, `LANGUAGE-POLICY.md`, `PRECONDITIONS.md`, `lib/research-schema.json`) — exatamente os payloads duplicados que o audit §2 marca, sem inventar arquivos.
+- F-DUP-07 e F-DUP-08 são resolvidos estruturalmente pelo cutover do SDK (fase 3): scripts viram shims thin, então a duplicação dentro de `commit-task.sh` e dos três outliers some sem precisar de task dedicada aqui.
+- Bundling pragmático em T-10 (dois consumers pequenos) e T-11 (research cluster com cmd-research.sh + web-research/SKILL.md) cabe em D8 sem inflar o número de tasks; cada uma carrega rationale no `<notes>` para futura auditoria não acusar preguiça.
