@@ -1,5 +1,10 @@
 {
-  "status": "initialized",
-  "updated_at": "2026-05-17T00:43:51Z",
-  "jira": {"ticket": null, "summary": null, "origin": null, "opted_out": true}
+  "status": "grilled",
+  "updated_at": "2026-05-17T01:02:39Z",
+  "jira": {
+    "ticket": null,
+    "summary": null,
+    "origin": null,
+    "opted_out": true
+  }
 }
