@@ -238,10 +238,10 @@ If it exits non-zero, relay its diagnostic output to the user — scripts emit e
 ## Scope
 
 **In:**
-- <bullets or *A definir durante o grill.*>
+- *A definir durante o grill.*
 
 **Out:**
-- <bullets or *A definir durante o grill.*>
+- *A definir durante o grill.*
 
 ## Open Questions (for grill)
 
