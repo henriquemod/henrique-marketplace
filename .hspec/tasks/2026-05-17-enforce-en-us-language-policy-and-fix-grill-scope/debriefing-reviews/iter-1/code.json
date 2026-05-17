@@ -1,0 +1,13 @@
+{
+  "verdict": "PASS",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "Ficou em aberto",
+      "problem": "Document states the stderr sweep covered '12 arquivos identificados', but the diff shows 22 target files were enumerated and modified (per .scratch/policy-pointer-targets.txt and .scratch/final-sweep.md).",
+      "evidence": "DEBRIEFING.md: 'O sweep de prose de stderr cobriu 12 arquivos identificados'; .scratch/policy-pointer-targets.txt: 22 files listed; .scratch/final-sweep.md: '22 target files in .scratch/policy-pointer-targets.txt; 22 files match'",
+      "suggested_fix": "Replace '12 arquivos' with '22 arquivos' to match the actual enumeration."
+    }
+  ],
+  "summary": "All central claims are supported by the diff: LANGUAGE-POLICY.md was created, pointer lines were added to all skill artifacts, FINDINGS-FORMAT.md gained the Scope (resolved) section, hspec-grill/SKILL.md now instructs two literal TASK.md Edits, and stderr passages were reframed as agent-translated en-US. The only factual gap is a minor count error (12 vs 22 files) in the 'Ficou em aberto' closing note."
+}
