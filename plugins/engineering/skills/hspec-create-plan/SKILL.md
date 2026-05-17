@@ -325,3 +325,9 @@ Multi-phase mode:
 - ❌ Skipping the `.commit-bodies/plan*.md` body file — the body is REQUIRED, not optional.
 - ❌ Batching multiple phase plans into a single commit in multi-phase mode — commit per phase, sequentially, each followed by `assert-clean-tree.sh`.
 - ❌ Forgetting the truly-final `assert-clean-tree.sh` after each commit — it is the gate that proves no stray files leaked.
+
+### External web research
+
+When this phase needs facts that are not in the codebase or in the current conversation, do not search the web inline. Delegate via the shared skill: see `plugins/engineering/skills/web-research/SKILL.md`.
+
+Util no plan-phase quando a viabilidade de uma task depende de uma API ou biblioteca externa cuja documentacao nao esta em contexto.

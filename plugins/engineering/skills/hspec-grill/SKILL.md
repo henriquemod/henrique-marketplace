@@ -240,3 +240,9 @@ If the user picks "Continuar", keep grilling. If "Concluir":
 - ❌ Suggesting `/engineering:hspec-create-plan` before the user picks "Concluir" in the AskUserQuestion.
 - ❌ Running `git commit` (or `git add` + `git commit`) directly to seal the grill — do NOT bypass `commit-task.sh --stage=grill`; the structured commit is what makes the why-trail auditable.
 - ❌ Skipping `assert-clean-tree.sh` after the commit — a dirty tree at this boundary means uncommitted artifacts will contaminate the next phase.
+
+### External web research
+
+When this phase needs facts that are not in the codebase or in the current conversation, do not search the web inline. Delegate via the shared skill: see `plugins/engineering/skills/web-research/SKILL.md`.
+
+Tipico no grill quando uma pergunta aberta exige documentacao externa atual antes de travar uma decisao.
