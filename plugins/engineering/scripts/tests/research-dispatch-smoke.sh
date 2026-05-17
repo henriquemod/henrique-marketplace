@@ -24,7 +24,12 @@ command -v jq >/dev/null || { echo "jq obrigatorio" >&2; exit 2; }
 
 BACKENDS=("$@")
 if [[ ${#BACKENDS[@]} -eq 0 ]]; then
-  BACKENDS=(gemini codex)
+  # `codex` roda com defaults do dispatcher (low + fast tier).
+  # `codex-medium` valida a combinacao T-01 reasoning-effort medium + service-tier default,
+  # propagando os overrides via env vars que research-dispatch.sh consome (CODEX_REASONING_EFFORT,
+  # CODEX_SERVICE_TIER). Mantemos os dois casos lado a lado na tabela final para comparar
+  # qualidade entre tiers no mesmo briefing.
+  BACKENDS=(gemini codex codex-medium)
 fi
 
 # Thresholds de qualidade (ajuste conforme padrao do time).
@@ -71,17 +76,30 @@ OVERALL_FAIL=0
 
 run_backend() {
   local backend="$1"
-  if ! command -v "$backend" >/dev/null 2>&1; then
+
+  # Resolve label -> CLI real + env overrides. `codex-medium` e um pseudo-backend
+  # que reaproveita o CLI `codex` mas força reasoning-effort medium e service-tier default
+  # (equivalente a invocar `research-dispatch.sh codex --reasoning-effort medium --service-tier default`).
+  local cli="$backend"
+  local -a env_overrides=()
+  case "$backend" in
+    codex-medium)
+      cli="codex"
+      env_overrides=(CODEX_REASONING_EFFORT=medium CODEX_SERVICE_TIER=default)
+      ;;
+  esac
+
+  if ! command -v "$cli" >/dev/null 2>&1; then
     ROWS+=("$backend|SKIP|cli nao instalado|-|-|-|-")
     return
   fi
 
   local args=()
   [[ "${STRICT:-0}" == "1" ]] && args+=(--strict)
-  args+=("$backend" "$BRIEF")
+  args+=("$cli" "$BRIEF")
 
   local persisted_path
-  if ! persisted_path="$(cd "$WORK" && "$DISPATCH_SH" "${args[@]}" 2>"$WORK/$backend.stderr" | tail -n1)"; then
+  if ! persisted_path="$(cd "$WORK" && env ${env_overrides[@]+"${env_overrides[@]}"} "$DISPATCH_SH" "${args[@]}" 2>"$WORK/$backend.stderr" | tail -n1)"; then
     local err; err="$(tr '\n' ' ' <"$WORK/$backend.stderr" | head -c 200)"
     ROWS+=("$backend|FAIL|dispatcher exit nao-zero|-|-|-|stderr: $err")
     OVERALL_FAIL=1
@@ -119,12 +137,12 @@ for be in "${BACKENDS[@]}"; do
 done
 
 # ---------- relatorio ----------
-printf '\n%-8s %-6s %-40s %-9s %-7s %-10s %-7s %s\n' \
+printf '\n%-13s %-6s %-40s %-9s %-7s %-10s %-7s %s\n' \
   BACKEND VERDICT REASONS FINDINGS CONF SOURCES SUM_LEN ARTIFACT
 printf '%s\n' "------------------------------------------------------------------------------------------------------------------------"
 for row in "${ROWS[@]}"; do
   IFS='|' read -r backend verdict reasons findings conf sources sumlen artifact <<<"$row"
-  printf '%-8s %-6s %-40.40s %-9s %-7s %-10s %-7s %s\n' \
+  printf '%-13s %-6s %-40.40s %-9s %-7s %-10s %-7s %s\n' \
     "$backend" "$verdict" "$reasons" "${findings:--}" "${conf:--}" "${sources:--}" "${sumlen:--}" "${artifact:--}"
 done
 
