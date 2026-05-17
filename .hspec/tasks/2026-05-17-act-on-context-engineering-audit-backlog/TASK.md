@@ -15,10 +15,10 @@ Executar o backlog completo da auditoria de context engineering arquivada em `.h
 ## Scope
 
 **In:**
-- *A definir durante o grill.*
+- _Resolved in FINDINGS.md §Scope._
 
 **Out:**
-- *A definir durante o grill.*
+- _Resolved in FINDINGS.md §Scope._
 
 ## Open Questions (for grill)
 

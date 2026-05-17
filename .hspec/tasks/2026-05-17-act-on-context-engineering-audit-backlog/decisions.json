@@ -1,0 +1,135 @@
+{
+  "task_slug": "2026-05-17-act-on-context-engineering-audit-backlog",
+  "decisions": [
+    {
+      "id": 1,
+      "question": "Estrutura e ordem de execução do backlog B-01..B-05",
+      "decision": "Multi-phase: 5 fases, uma por backlog item, na ordem B-02 → B-01 → B-03 → B-04 → B-05",
+      "rationale": "Dependências hard: B-03 (shared/) deve preceder B-04 e B-05; B-02 (dead-weight delete) primeiro reduz superfície antes de mexer nela; B-01 conserta paths/prefixo antes de extrair protocolo compartilhado em B-03; B-05 (split SKILL.md) por último consome shared/ de B-03 e doutrina de B-04.",
+      "alternatives_considered": [
+        "single plan monolítico com 56 findings; B-01 antes de B-02; B-05 antes de B-03"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T21:45:35Z",
+      "links_to": [
+        "task:scope"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "Cobertura: todos os 56 findings ou recorte por severidade?",
+      "decision": "Cobertura total dos 56 findings; descarte só admitido em execução se o finding se revelar falso positivo (justificado no PLAN.md da fase)",
+      "rationale": "Os 5 backlog items já cobrem 100% dos findings por construção; recortar dentro de cada item cria buracos (ex.: deletar 3 de 18 dead flags deixa 15 mortas) sem economia real.",
+      "alternatives_considered": [
+        "só severidade high; recorte por eixo"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T21:46:40Z",
+      "links_to": [
+        "decision:1"
+      ]
+    },
+    {
+      "id": 3,
+      "question": "Escopo de B-04: follow-ons F-EXT-07 (bin/hspec-sdk) e F-EXT-08 (instrumentação) entram nesta task?",
+      "decision": "F-EXT-07 (hspec-sdk) ENTRA como fase própria dedicada — game-changing pq agentes erram muito invocando scripts soltos. F-EXT-08 (instrumentação de contexto/loop) DEFERRED para TASK futura.",
+      "rationale": "User: 'SDK seria extremamente valioso se conseguirmos fazer bem feito, podemos ter quantas atividades quisermos, vamos fazer com paralelismo e subagents'. SDK consolida superfície que B-03/B-04/B-05 vão referenciar — fazer DEPOIS desses três custaria rewrite duplo. Instrumentação é feature nova (não refactor), merece design próprio em TASK separada.",
+      "alternatives_considered": [
+        "deferrar SDK também; puxar instrumentação junto; embutir SDK dentro de B-04"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T21:50:59Z",
+      "links_to": [
+        "decision:1",
+        "decision:2"
+      ]
+    },
+    {
+      "id": 4,
+      "question": "Posicionamento e desenho do hspec-sdk (linguagem, surface, estrutura de waves)",
+      "decision": "Posicionamento: SDK entra como fase 3 — ordem final B-02 → B-01 → SDK → B-03 → B-04 → B-05. Linguagem: Bash-puro com dispatcher único 'bin/hspec' e lib/cmd-*.sh (zero dependência nova). Surface: namespaces espelhando scripts atuais — state, commit, decision, plan, research, vault, tree, com 'hspec --help' central. Cutover: scripts legados viram shims thin com warning de deprecação. Execução em 3 waves: W1 estrutura base (bin/hspec + lib/dispatch.sh + testes), W2 paralela com um subagent por namespace, W3 cutover das skills + shims.",
+      "rationale": "Bash-puro mantém homogeneidade com toolchain atual (7 shell + 1 python) e instalação trivial; alternativas Python/Node adicionam runtime sem justificativa. Surface por namespace dá descoberta via tab-completion + --help, reduz erro do agente. SDK antes de B-03/B-04/B-05 evita rewrite duplo dos docs compartilhados. Depois de B-02/B-01 garante que SDK absorve superfície já limpa e roteada. Waves com paralelismo na W2 cabem perfeitamente pq cada namespace é independente.",
+      "alternatives_considered": [
+        "Python CLI (typer/click); Node CLI (estilo gsd-tools.cjs); SDK depois de B-03; SDK como primeiríssima fase antes de B-02"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T21:54:15Z",
+      "links_to": [
+        "decision:3"
+      ]
+    },
+    {
+      "id": 5,
+      "question": "Como validar que split de SKILL.md (B-05) + trigger-surface rewrite (B-04) não quebram acionamento das skills",
+      "decision": "Validação em 3 camadas mecânicas: (a) lint estrutural — frontmatter válido + referências resolvem + zero companion órfã; (b) trigger-surface diff regressivo via fixture YAML de cenários canônicos + agente skill-router-tester; (c) smoke run E2E do caminho feliz de cada skill afetada usando uma task hspec real.",
+      "rationale": "Splitar SKILL.md tem 2 riscos: trigger acuracy (description rewrite pode parar de acionar a skill) e content drift (companion file só lida se inbound reference existir). Validação puramente qualitativa não pega regressão — três camadas mecânicas cobrem estrutura, semântica de trigger, e execução real.",
+      "alternatives_considered": [
+        "só lint estrutural; só smoke E2E sem trigger-diff; validação manual qualitativa"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T21:57:07Z",
+      "links_to": [
+        "decision:1"
+      ]
+    },
+    {
+      "id": 6,
+      "question": "Convenção do mirror docs/hspec/audits/ é tocada neste refactor?",
+      "decision": "NÃO. Convenção permanece intocada. AUDIT-REPORT continua referenciado pelo path do mirror durante execução. Decisão 'mirror canônico vs cópia interna canônica' fica registrada em FINDINGS §Open-for-planner como TASK futura ('revisitar storage de audits no hspec').",
+      "rationale": "Nenhum dos 5 backlog items + SDK depende dessa convenção. Decisão é meta sobre o framework hspec (onde audits vivem), não sobre o conteúdo da auditoria — misturar dilui foco. O DEBRIEFING archived já marcou pra revisitar 'quando rodar a segunda auditoria'.",
+      "alternatives_considered": [
+        "promover mirror a canônico nesta task; embutir audits dentro de shared/ de B-03"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T21:58:34Z",
+      "links_to": [
+        "decision:1"
+      ]
+    },
+    {
+      "id": 7,
+      "question": "Testing strategy do hspec-sdk e lifetime dos shims legados",
+      "decision": "Testing: bats-core como framework de teste do SDK; cada lib/cmd-<ns>.sh ganha tests/cmd-<ns>.bats; TDD obrigatório na W2 (subagent escreve .bats antes de migrar o script). CI roda bats antes de qualquer commit do SDK. Shims: scripts legados viram shims thin com warning de deprecação durante SDK→B-03→B-04, e são DELETADOS na fase B-05 (última) junto com a migração final das skills para 'hspec <ns> <cmd>'.",
+      "rationale": "Bash sem teste é frágil; bats-core é zero-dependência além do binário. TDD na W2 garante cobertura mecânica por construção. Deletar shims em B-05 aproveita a passada que B-03/B-04/B-05 já fariam nos SKILL.md; manter shims após perpetua superfície fragmentada que motivou o SDK.",
+      "alternatives_considered": [
+        "testes ad-hoc shell soltos; smoke E2E sem framework; shims permanentes; shims morrem em TASK futura"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T21:59:29Z",
+      "links_to": [
+        "decision:4"
+      ]
+    },
+    {
+      "id": 8,
+      "question": "Granularidade de tasks no PLAN.md e atomicidade de commits através das 6 fases",
+      "decision": "Uma task por 'unidade reversível de mudança', calibrada por fase: B-02 finding-level (~18 tasks); B-01 skill-affected level (~5); SDK por wave (W1 bootstrap; W2 namespace-level com 7 paralelas TDD; W3 skill-migrada level) (~15); B-03 file+consumer level (~12); B-04 shared-doc + per-skill-frontmatter level (~16); B-05 SKILL.md-splitada level + lint + trigger-diff + smoke + shim-delete (~9). Total ~75 tasks distribuídas em 6 PLAN.md. Cada task = 1 commit atomic via commit-task.sh. Wave-dispatcher paraleliza conforme depends_on permitir.",
+      "rationale": "Atomicidade = reversibilidade: git revert <sha> desfaz exatamente um finding ou uma migração. B-02 é trivial-delete uniforme (ideal finding-level); SDK acopla código+testes+cutover por namespace (namespace-level); split exige pacote SKILL.md+companions+inbound refs juntos (skill-level). Granularidade uniforme cross-fase ou perderia atomicidade real (skill-level em B-02 agruparia deletes não-relacionados) ou exploderia overhead (finding-level no SDK fragmentaria implementação coesa).",
+      "alternatives_considered": [
+        "tudo finding-level uniforme; tudo skill-level uniforme; tasks de tamanho fixo independente da fase"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T22:00:05Z",
+      "links_to": [
+        "decision:1",
+        "decision:4",
+        "decision:7"
+      ]
+    },
+    {
+      "id": 9,
+      "question": "Separação de responsabilidades entre B-04 e B-05 no frontmatter vs corpo das SKILL.md",
+      "decision": "B-04 reescreve o frontmatter (description trigger-surface WHAT+WHEN+positivo+negativo). B-05 toca apenas o corpo (split em SKILL.md mãe + companions references/*.md). Ordem travada em D1 (B-04 antes de B-05) já garante: B-05 valida via trigger-diff (D5 camada b) tendo o description novo como baseline.",
+      "rationale": "Frontmatter pertence à skill como entidade — não muda com split. Inverter ordem faria B-05 validar com description velho prestes a ser reescrito, trabalho duplo. Explicitar a separação evita merge conflict conceitual durante execução.",
+      "alternatives_considered": [
+        "B-05 toca frontmatter para ajustar a description ao novo escopo da SKILL.md mãe; B-04 e B-05 em uma fase fusionada"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-17T22:00:42Z",
+      "links_to": [
+        "decision:1",
+        "decision:5"
+      ]
+    }
+  ]
+}
