@@ -386,7 +386,25 @@ if ! validate_schema "$OUTPUT_TMPFILE"; then
   fi
 fi
 
-# T-03/T-04: stdout = caminho do tempfile (com extensao .json ou .md). T-05
-# move este artefato para .hspec/tasks/<slug>/research/ e finaliza o contrato.
-: "$FINAL_EXT" # documenta a variavel; T-05 podera consumi-la.
-printf '%s\n' "$FINAL_TMPFILE"
+# ---------- persistence (T-05) ----------
+# Move o artefato final (validado ou fallback Markdown) para o diretorio
+# .hspec/tasks/<slug>/research/ sob nome <UTC-timestamp>-<query-slug>.<ext>.
+# Contrato: a ULTIMA linha de stdout deve ser o caminho absoluto persistido.
+# Qualquer outra saida informativa ja foi redirecionada para stderr acima.
+RESEARCH_DIR="$TASK_DIR/research"
+mkdir -p "$RESEARCH_DIR"
+
+TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+QUERY_SLUG="$(slugify_query "$question_value")"
+if [[ -z "$QUERY_SLUG" ]]; then
+  QUERY_SLUG="research"
+fi
+FINAL_NAME="${TIMESTAMP}-${QUERY_SLUG}.${FINAL_EXT}"
+FINAL_PATH="$RESEARCH_DIR/$FINAL_NAME"
+
+mv "$FINAL_TMPFILE" "$FINAL_PATH"
+
+# Resolve para caminho absoluto (sem depender de `realpath`, que pode faltar).
+FINAL_ABS_PATH="$(cd "$(dirname "$FINAL_PATH")" && pwd)/$(basename "$FINAL_PATH")"
+
+printf '%s\n' "$FINAL_ABS_PATH"
