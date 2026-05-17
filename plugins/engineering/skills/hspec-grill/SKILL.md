@@ -19,7 +19,7 @@ Run the state-machine gate via the deterministic script:
 plugins/engineering/scripts/hspec-state.sh assert --expect initialized,grilling
 ```
 
-The script encapsulates the canonical pt-BR error messages and the legal-status enumeration. If the assert fails, propagate the script's stderr to the user as-is and abort — do not rephrase, summarize, or supplement the message. The multi-value `--expect` allows re-entry from a previously interrupted grilling session.
+The script encapsulates the canonical en-US error messages — the agent translates them when relaying and the legal-status enumeration. If the assert fails, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and abort — do not rephrase, summarize, or supplement the message. The multi-value `--expect` allows re-entry from a previously interrupted grilling session.
 
 If `active_task` is null (no active task) the script will surface the canonical "no active task" message; propagate as-is.
 
@@ -100,9 +100,9 @@ After `FINDINGS.md` and `decisions.json` are written and the state has transitio
      --body "Travamos a filosofia em torno do porquê das decisões para preservar trilha auditável."
    ```
 
-   If `commit-task.sh` exits non-zero, surface its pt-BR stderr to the user as-is, correct the invocation, and re-run. Do NOT fall back to `git add` + `git commit`.
+   If `commit-task.sh` exits non-zero, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)), correct the invocation, and re-run. Do NOT fall back to `git add` + `git commit`.
 
-5. **Truly-final clean-tree assertion** — invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero exit, surface its pedagogical stderr to the user and stop. Do NOT attempt any compensating commit.
+5. **Truly-final clean-tree assertion** — invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero exit, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop. Do NOT attempt any compensating commit.
 
 Then output:
 
@@ -289,7 +289,7 @@ If the user picks "Continuar", keep grilling. If "Concluir":
 3. Update `.hspec/tasks/<slug>/state.json` → `{"status": "grilled", "updated_at": "..."}`.
 4. Author `.hspec/tasks/<slug>/.commit-bodies/grill.md` per the 0-3 prose-bullet format described in Step 4 above (file may be empty if no prose bullet is warranted).
 5. Invoke `plugins/engineering/scripts/commit-task.sh --stage grill --subject "docs(<thematic-scope>): <thematic-description>" --body-file .hspec/tasks/<slug>/.commit-bodies/grill.md` (or `--body "..."` for an inline override). The subject is thematic and NEVER includes the slug or the word `grill`.
-6. As truly-final step, invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero, surface stderr and stop.
+6. As truly-final step, invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero exit, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop.
 7. Output: "Grill concluído. N decisões registradas. Próximo passo: `/engineering:hspec-create-plan`."
 
 ## Hard rules
@@ -306,7 +306,7 @@ If the user picks "Continuar", keep grilling. If "Concluir":
 
 6. **Closing AskUserQuestion is mandatory.** Never auto-conclude. The user must explicitly confirm the session is over.
 
-7. **Never run git commit, git commit --amend, or git add followed by git commit.** Always commit through `commit-task.sh --stage grill --subject "docs(...)..."`. If `commit-task.sh` rejects your invocation, read its pt-BR stderr and re-invoke with the correction. The clean-tree assertion (`assert-clean-tree.sh`) is the truly-final orchestration step and must not be skipped.
+7. **Never run git commit, git commit --amend, or git add followed by git commit.** Always commit through `commit-task.sh --stage grill --subject "docs(...)..."`. If `commit-task.sh` rejects your invocation, read its diagnostic output (scripts emit en-US) and re-invoke with the correction. The clean-tree assertion (`assert-clean-tree.sh`) is the truly-final orchestration step and must not be skipped.
 
 ## Forbidden in the commit subject and body
 

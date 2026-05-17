@@ -9,7 +9,7 @@ description: Use when an hspec task is in 'audited' state and ready to become a 
 
 Before doing any ship work, validate state. This skill is the orchestrator previously gated by `/engineering:hspec-ship`.
 
-1. **Validate state.** Run `plugins/engineering/scripts/hspec-state.sh assert --expect audited,shipped`. If the script exits non-zero, propagate its stderr as-is to the user and abort. The script handles the active-task check and produces canonical pt-BR error messages; no prose validation is duplicated here.
+1. **Validate state.** Run `plugins/engineering/scripts/hspec-state.sh assert --expect audited,shipped`. If the script exits non-zero, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and abort. The script handles the active-task check and produces canonical en-US error messages — the agent translates them when relaying; no prose validation is duplicated here.
 2. **Re-entry handling.** If status is already `shipped`, fall through to the PR-detection step (Step 2) — see the four reentrancy branches in `## Reentrancy`. Anything other than `audited` or `shipped` → abort with next valid command.
 3. **No transition yet.** Unlike audit, `hspec-ship` does **not** flip state to an intermediate "shipping" status. State only advances `audited → shipped` after `gh pr create` succeeds (Step 10). A failed ship leaves state on `audited` so the user can retry without manual surgery.
 
@@ -49,7 +49,7 @@ See `## Reentrancy` for the full branch matrix. If an open PR is found and curre
 
 ## Step 3 — Build title
 
-Run `plugins/engineering/scripts/build-pr-title.sh <slug>`. Capture stdout as the PR title. Surface stderr verbatim on non-zero exit and abort.
+Run `plugins/engineering/scripts/build-pr-title.sh <slug>`. Capture stdout as the PR title. Relay the diagnostic output to the user (scripts emit en-US; translate when surfacing) on non-zero exit and abort.
 
 ## Step 4 — Build body
 
@@ -81,7 +81,7 @@ Only proceed if the user approves.
 
 ## Step 8 — Push branch
 
-If the branch has no upstream, push with `git push --set-upstream origin <branch>`. Otherwise `git push`. On failure, surface stderr and abort — do not call `gh pr create` against an unpushed branch.
+If the branch has no upstream, push with `git push --set-upstream origin <branch>`. Otherwise `git push`. On failure, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and abort — do not call `gh pr create` against an unpushed branch.
 
 ## Step 9 — Create PR
 
@@ -109,7 +109,7 @@ Por decisão consciente (D2 da task `2026-05-17-evitar-state-json-sujo-apos-tran
 On `gh pr create` failure:
 
 1. **Do not transition.** State stays on `audited`.
-2. Surface `gh` stderr verbatim.
+2. Relay `gh`'s diagnostic output to the user (scripts emit en-US; translate when surfacing).
 3. Suggest re-running the skill once the user resolves the underlying issue.
 
 ## Reentrancy
@@ -119,7 +119,7 @@ Four branches the orchestrator must handle:
 1. **No open PR + state `audited`** → normal path: Steps 3–10.
 2. **Open PR exists + state `audited`** → adopt the PR (Step 2): persist `pr_url` + commit sha, transition to `shipped`, report "PR adotado". Do not regenerate body.
 3. **Open PR exists + state `shipped`** → AskUserQuestion: "atualizar body via `gh pr edit` / não fazer nada / cancelar". If "atualizar", run Steps 3–7, then `gh pr edit <number> --body <body>` (not `pr create`). If "não fazer nada", exit reporting current PR URL. Do not re-persist or re-transition.
-4. **`gh pr create` fails** (Step 9) → no transition, no `set-ship-fields`, surface gh stderr, exit non-zero.
+4. **`gh pr create` fails** (Step 9) → no transition, no `set-ship-fields`, relay `gh`'s diagnostic output to the user (translate to pt-BR when surfacing), exit non-zero.
 
 ## Hard rules
 
@@ -129,13 +129,13 @@ Four branches the orchestrator must handle:
 
 3. **Draft mode is opt-in only.** Default is ready-for-review. Never infer draft from heuristics.
 
-4. **Pre-flight is non-negotiable.** Any non-zero exit from `hspec-ship-preflight.sh` aborts the skill — propagate pt-BR stderr verbatim.
+4. **Pre-flight is non-negotiable.** Any non-zero exit from `hspec-ship-preflight.sh` aborts the skill — relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)).
 
 5. **Long-body preview falls back to `.hspec/tasks/<slug>/.ship-preview.md`.** Never spam the chat with a > 4000-char body inline.
 
 6. **Idempotent.** Re-running with an existing open PR adopts it (branch 2) or offers a body update (branch 3) — never creates a duplicate.
 
-7. **stderr propagation.** Every helper script's stderr is surfaced verbatim on failure; the skill does not rewrite or swallow error messages.
+7. **Diagnostic-output relay.** Every helper script emits its diagnostics in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). The agent translates them into the user's chat language when surfacing — never silently swallowing the message.
 
 8. **Jira follow-up suggestion is non-blocking.** The `/engineering:hspec-update-ticket` line emitted in Step 10 when `jira.ticket != null` is informational only — it does not affect ship semantics, state transitions, exit codes, or `gh pr create` behavior.
 

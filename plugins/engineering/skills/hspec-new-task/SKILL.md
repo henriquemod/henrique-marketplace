@@ -11,7 +11,7 @@ This skill is the entry point of the hspec flow — there is no prior task state
 
 > Nota: este skill **não** invoca a máquina de estado para uma transição (não há task ativa ainda). A validação de "task ativa em curso" é feita lendo `.hspec/state.json` diretamente após o bootstrap.
 
-> Propagação de erros: a stderr de qualquer script invocado abaixo (`init-hspec.sh`, `gen-slug.sh`, `hspec-state.sh`) é propagada ao usuário **as-is**. Não reescreva nem traduza essas mensagens.
+> Propagação de erros: o diagnóstico de qualquer script invocado abaixo é emitido em en-US (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)); o agente traduz ao relatar ao usuário.
 
 ### Bootstrap
 
@@ -97,7 +97,7 @@ This skill is the entry point of the hspec workflow. It is intentionally lightwe
 
 ## Pre-conditions
 
-1. Bootstrap the workspace by calling `plugins/engineering/scripts/init-hspec.sh --idempotent`. This creates `.hspec/` and `.hspec/state.json` (with `{"active_task": null}`) if missing, and is a no-op otherwise. Propagate the script's stderr as-is on failure.
+1. Bootstrap the workspace by calling `plugins/engineering/scripts/init-hspec.sh --idempotent`. This creates `.hspec/` and `.hspec/state.json` (with `{"active_task": null}`) if missing, and is a no-op otherwise. relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) on failure.
 2. Read `.hspec/state.json`. If `active_task` is non-null → abort with: "Task `<slug>` is currently active (state: <status>). Use `/engineering:hspec-audit` to finish it or `/engineering:hspec-archive` to abort before starting a new one."
 
 ## Inputs you collect
@@ -128,7 +128,7 @@ If none, leave the section with `*Nenhuma identificada de cara — o grill vai d
 
 ## Slug proposal
 
-Generate the slug deterministically by calling `plugins/engineering/scripts/gen-slug.sh "<title>"`, where `<title>` is a short human title derived from the goal (e.g. "evolve engineering plugin"). The script owns all normalization rules and collision handling — do not reimplement them here. Propagate stderr as-is on failure.
+Generate the slug deterministically by calling `plugins/engineering/scripts/gen-slug.sh "<title>"`, where `<title>` is a short human title derived from the goal (e.g. "evolve engineering plugin"). The script owns all normalization rules and collision handling — do not reimplement them here. relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) on failure.
 
 Example: `gen-slug.sh "evolve engineering plugin"` → `2026-05-16-evolve-engineering-plugin`.
 
@@ -208,7 +208,7 @@ plugins/engineering/scripts/commit-task.sh \
 
 When the body file from step 1 exists, append `--body-file=.hspec/tasks/<dirname>/.commit-bodies/new-task.md`. Do **NOT** pass `--type` — it defaults to `chore`, which is correct for new-task.
 
-If `commit-task.sh` exits non-zero, surface its pt-BR stderr to the user verbatim and stop. Do not retry with raw `git commit`.
+If `commit-task.sh` exits non-zero, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop. Do not retry with raw `git commit`.
 
 ### 3. Assert clean tree (truly-final)
 
@@ -218,7 +218,7 @@ As the last action of this skill, invoke:
 plugins/engineering/scripts/assert-clean-tree.sh
 ```
 
-If it exits non-zero, surface its pedagogical stderr to the user and stop — do **NOT** fall back to `git add` + `git commit`.
+If it exits non-zero, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop — do **NOT** fall back to `git add` + `git commit`.
 
 ## TASK.md format
 
@@ -262,7 +262,7 @@ If it exits non-zero, surface its pedagogical stderr to the user and stop — do
 
 4. **Do not start exploring the codebase yet.** That's the grill's job. This skill is purely intake.
 
-5. Never run git commit, git commit --amend, or git add followed by git commit. Always commit through commit-task.sh --stage=new-task. If commit-task.sh rejects your invocation, read its pt-BR stderr and re-invoke with the correction.
+5. Never run git commit, git commit --amend, or git add followed by git commit. Always commit through commit-task.sh --stage=new-task. If commit-task.sh rejects your invocation, read its diagnostic output (scripts emit en-US) and re-invoke with the correction.
 
 6. If the user cancels the new-task flow before any file is written, do NOT invoke commit-task.sh and do NOT invoke assert-clean-tree.sh. There is nothing to commit; no tree mutation occurred. This is the only valid no-commit exit from this skill.
 

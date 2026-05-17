@@ -9,9 +9,9 @@ description: Use when an hspec task is in 'implemented' state and needs audit + 
 
 Before doing any audit work, validate state and transition the task into `auditing`. This section absorbs the orchestration logic previously gated by `/engineering:hspec-audit`.
 
-1. **Validate state.** Run `plugins/engineering/scripts/hspec-state.sh assert --expect implemented,auditing`. If the script exits non-zero, propagate its stderr as-is to the user and abort. The script handles the active-task check and produces canonical pt-BR error messages; no prose validation is duplicated here.
+1. **Validate state.** Run `plugins/engineering/scripts/hspec-state.sh assert --expect implemented,auditing`. If the script exits non-zero, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and abort. The script handles the active-task check and produces canonical en-US error messages — the agent translates them when relaying; no prose validation is duplicated here.
 2. **Re-entry handling.** If status is already `auditing`, AskUserQuestion: "Continuar (regenera os dois docs) / Cancelar". Anything other than `implemented` or `auditing` → abort with next valid command.
-3. **Transition to `auditing`.** Invoke `plugins/engineering/scripts/hspec-state.sh transition --to auditing` to set status. stderr é propagado as-is.
+3. **Transition to `auditing`.** Invoke `plugins/engineering/scripts/hspec-state.sh transition --to auditing` to set status. relatar a diagnóstico do script ao usuário — scripts emitem em en-US; o agente traduz ao surfacing (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)).
 
 After both AUDIT.md and DEBRIEFING.md are written successfully, transition to `audited` via `plugins/engineering/scripts/hspec-state.sh transition --to audited` (see Step 3 below), then prompt via AskUserQuestion whether to archive immediately.
 
@@ -39,7 +39,7 @@ At conclusion, asks via AskUserQuestion whether to archive the task immediately.
 2. Read `.hspec/tasks/<slug>/state.json`. Status must be `implemented` OR `auditing` (re-entry).
    - Anything else → abort with next valid command.
    - Re-entry → AskUserQuestion: "Continuar (regenera os dois docs) / Cancelar".
-3. Invoke `plugins/engineering/scripts/hspec-state.sh transition --to auditing` to set status. stderr é propagado as-is.
+3. Invoke `plugins/engineering/scripts/hspec-state.sh transition --to auditing` to set status. relatar a diagnóstico do script ao usuário — scripts emitem em en-US; o agente traduz ao surfacing (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)).
 
 ## Inputs to load
 
@@ -154,7 +154,7 @@ AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the
 
 5. Capture the audit commit SHA: `AUDIT_SHA=$(git rev-parse HEAD)`. This is used as the pointer in the archive body.
 
-6. Invoke `plugins/engineering/scripts/assert-clean-tree.sh` como passo verdadeiramente final do Step 3. On non-zero exit, STOP — propagate stderr as-is and do not proceed to the archive prompt.
+6. Invoke `plugins/engineering/scripts/assert-clean-tree.sh` como passo verdadeiramente final do Step 3. On non-zero exit, STOP — relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and do not proceed to the archive prompt.
 
 ## Step 4 — Archive prompt
 

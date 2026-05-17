@@ -76,7 +76,7 @@ Se o timeout expirar, dispare AskUserQuestion em pt-BR com 3 opções:
 - **Cancelar Codex e sintetizar sem ele** — o track programmatic é abandonado; a síntese em Step 4 marca a seção `## Programmatic` como `(não disponível — Codex cancelado por timeout)`.
 - **Abortar gate** — exit sem produzir `UI-RESEARCH.md`. Status da task permanece `grilled` (D11).
 
-Se o `.done` aparece com **exit code não-zero** (falha do Codex), surface a stderr capturada e ofereça o mesmo conjunto de 3 opções: Reexecutar / Sintetizar sem / Abortar.
+Se o `.done` aparece com **exit code não-zero** (falha do Codex), relate o diagnóstico capturado ao usuário (scripts emitem en-US; traduzir ao surfacing) e ofereça o mesmo conjunto de 3 opções: Reexecutar / Sintetizar sem / Abortar.
 
 ## Step 4 — Síntese em `UI-RESEARCH.md`
 

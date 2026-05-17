@@ -15,7 +15,7 @@ Before doing any planning work, validate state and transition into `planning`:
    plugins/engineering/scripts/hspec-state.sh assert --expect grilled,planning
    ```
 
-   The script reads `.hspec/state.json` to locate the active task and validates its status; re-entry from a prior `planning` session is allowed. If no task is active or status is unexpected, it exits non-zero. Propagate its stderr to the user as-is (pt-BR messages are canonical inside the script) and abort.
+   The script reads `.hspec/state.json` to locate the active task and validates its status; re-entry from a prior `planning` session is allowed. If no task is active or status is unexpected, it exits non-zero. relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) (pt-BR messages are canonical inside the script) and abort.
 
 2. **Transition the task state to `planning` at skill start** by invoking:
 
@@ -23,7 +23,7 @@ Before doing any planning work, validate state and transition into `planning`:
    plugins/engineering/scripts/hspec-state.sh transition --to planning
    ```
 
-   stderr from the script is propagated as-is; abort the skill on non-zero exit.
+   relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)); abort the skill on non-zero exit.
 
 3. **Re-entry on `grilled` with existing `PLAN.md`** → AskUserQuestion: "Continuar (aditivo) / Recomeçar do zero (arquiva PLAN.md atual em plan-reviews/iter-0-pre-rerun.md) / Cancelar".
 
@@ -39,7 +39,7 @@ Before doing any planning work, validate state and transition into `planning`:
    plugins/engineering/scripts/hspec-state.sh transition --to planned
    ```
 
-   stderr propagated as-is on failure.
+   relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)).
 
 # hspec-create-plan
 
@@ -53,7 +53,7 @@ This skill is the orchestrator for the planning phase. It does not write plans i
 ## Pre-conditions
 
 1. Read `.hspec/state.json` → `active_task` must be non-null.
-2. The command (`/engineering:hspec-create-plan`) already ran `plugins/engineering/scripts/hspec-state.sh assert --expect grilled,planning` at Step 1; if you arrive here the gate has passed. stderr from the script is propagated as-is to the user on failure (no manual whitelist enumeration).
+2. The command (`/engineering:hspec-create-plan`) already ran `plugins/engineering/scripts/hspec-state.sh assert --expect grilled,planning` at Step 1; if you arrive here the gate has passed. relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) to the user on failure (no manual whitelist enumeration).
 3. If re-entry on `grilled` with existing `PLAN.md` → AskUserQuestion: "Continuar (aditivo) / Recomeçar do zero (arquiva PLAN.md atual em plan-reviews/iter-0-pre-rerun.md) / Cancelar".
 4. **Transition the task state to `planning` at skill start** by invoking:
 
@@ -61,7 +61,7 @@ This skill is the orchestrator for the planning phase. It does not write plans i
    plugins/engineering/scripts/hspec-state.sh transition --to planning
    ```
 
-   stderr from the script is propagated as-is; abort the skill on non-zero exit.
+   relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)); abort the skill on non-zero exit.
 
 ## Inputs to load
 
@@ -188,7 +188,7 @@ For iteration N in 1..3:
   6. For EACH verdict JSON received, validate it BEFORE trusting it:
        plugins/engineering/scripts/validate-verdict.sh plan-reviews/iter-N/feasibility.json
        plugins/engineering/scripts/validate-verdict.sh plan-reviews/iter-N/alignment.json
-     If validate-verdict.sh exits non-zero, propagate its stderr as-is and treat that
+     If validate-verdict.sh exits non-zero, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and treat that
      judge's verdict as REVISE for the purposes of loop control (do NOT trust the raw JSON).
   7. Inspect validated verdicts:
        - If both PASS → exit loop ✓
@@ -212,7 +212,7 @@ If the user picks "Abortar planejamento", run:
 plugins/engineering/scripts/hspec-state.sh transition --to grilled
 ```
 
-This is the **only legal backward edge** from `planning`. stderr is propagated as-is.
+This is the **only legal backward edge** from `planning`. relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)).
 
 ### After BLOCK
 
@@ -268,7 +268,7 @@ After `PLAN.md` is written and both judges return PASS (or user-forced acceptanc
      [--body "<inline prose>" | --body-file .hspec/tasks/<slug>/.commit-bodies/PLAN.md]
    ```
 
-   Propagate stderr as-is on non-zero exit and stop.
+   relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) on non-zero exit and stop.
 
 5. **Truly-final step — assert clean tree:**
 
@@ -276,7 +276,7 @@ After `PLAN.md` is written and both judges return PASS (or user-forced acceptanc
    plugins/engineering/scripts/assert-clean-tree.sh
    ```
 
-   On non-zero exit, surface stderr and stop.
+   On non-zero exit, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop.
 
 ### Multi-phase mode
 
@@ -309,7 +309,7 @@ For each phase NN whose `phases/NN-<slug>/PLAN.md` has just passed:
    plugins/engineering/scripts/assert-clean-tree.sh
    ```
 
-   On non-zero exit, surface stderr and stop (do NOT proceed to the next phase).
+   On non-zero exit, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop (do NOT proceed to the next phase).
 
 ## Step 4 — Conclusion
 

@@ -17,7 +17,7 @@ A skill é **idempotente**: rodar de novo sem threads pendentes não cria artefa
 
 ## Pré-condições e transições de state
 
-1. **Validar state.** Rodar `plugins/engineering/scripts/hspec-state.sh assert --expect shipped`. Se sair non-zero, propagar stderr verbatim e abortar. Sem duplicar validação em prosa: o script já produz mensagens pt-BR canônicas.
+1. **Validar state.** Rodar `plugins/engineering/scripts/hspec-state.sh assert --expect shipped`. Se sair non-zero, relatar a diagnóstico do script ao usuário — scripts emitem em en-US; o agente traduz ao surfacing (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) e abortar. Sem duplicar validação em prosa: o script já produz mensagens en-US canônicas — o agente traduz ao relatar.
 2. **Sem transição.** Esta skill NÃO transiciona state. A task continua em `shipped` durante toda a rodada de review e depois dela. Rodadas múltiplas são esperadas.
 3. **Pré-requisitos externos.** `gh` CLI autenticado, `python3` disponível, Agent tool disponível para investigação paralela.
 
@@ -255,7 +255,7 @@ Se Confirmar:
 git push origin <branch>
 ```
 
-Surface stderr verbatim em falha. Se Cancelar, lembrar o usuário de pushar manualmente.
+Relay the diagnostic output to the user (scripts emit en-US; translate when surfacing) em falha. Se Cancelar, lembrar o usuário de pushar manualmente.
 
 ## Step 12 — Resumo final
 

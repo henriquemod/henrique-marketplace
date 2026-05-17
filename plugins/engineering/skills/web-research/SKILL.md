@@ -112,7 +112,7 @@ The artifact basename (filename minus extension) is what gets linked from `decis
 
 ### Handling failure
 
-If `research-dispatch.sh` exits non-zero, the script writes a backend-specific message to stderr (decision 7). Capture that stderr and surface it to the user via a **second** AskUserQuestion in pt-BR — do **not** silently retry with another external CLI:
+If `research-dispatch.sh` exits non-zero, the script writes a backend-specific diagnostic message (decision 7; scripts emit en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)). Capture that output and surface a translated version to the user via a **second** AskUserQuestion authored in pt-BR — do **not** silently retry with another external CLI:
 
 > **`<backend>` falhou: `<stderr>`. Como prosseguir?**
 > - Tentar com Claude interno

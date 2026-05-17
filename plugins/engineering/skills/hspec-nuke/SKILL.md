@@ -28,7 +28,7 @@ Use this only **before** implementation has started. Anything past `planned` mus
    - Opções:
      - **Cancelar** (default, safe) — sai reportando no-op, sem tocar em nada.
      - **Nukear** (destrutivo) — prossegue para o Step 3.
-3. **Remove task tree.** Execute `git rm -rf .hspec/tasks/<slug>/`. Surface stderr verbatim em caso de falha e aborte sem commitar.
+3. **Remove task tree.** Execute `git rm -rf .hspec/tasks/<slug>/`. Relay the diagnostic output to the user (scripts emit en-US; translate when surfacing) em caso de falha e aborte sem commitar.
 4. **Reset active_task atomically.** Atualize `.hspec/state.json` setando `active_task = null` via `jq`, escrevendo num arquivo temporário e renomeando (`mv` / `os.rename`) por cima do destino. Nunca edite o arquivo in-place.
 5. **Stage state.** `git add .hspec/state.json`.
 6. **Commit dedicado.** Crie um único commit com subject `[hspec/<slug>] nuke` usando HEREDOC para o body:

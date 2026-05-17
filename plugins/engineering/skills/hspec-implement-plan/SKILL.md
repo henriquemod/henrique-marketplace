@@ -25,7 +25,7 @@ Run:
 plugins/engineering/scripts/hspec-state.sh assert --expect planned,implementing
 ```
 
-The script reads `.hspec/state.json`, resolves the active task, and confirms its status is in the expected set (`planned` or `implementing` for re-entry). If the assertion fails, abort and surface the script's stderr verbatim to the user — it already contains the actionable next command. Do not re-implement validation prose here.
+The script reads `.hspec/state.json`, resolves the active task, and confirms its status is in the expected set (`planned` or `implementing` for re-entry). If the assertion fails, abort and relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) — it already contains the actionable next command. Do not re-implement validation prose here.
 
 ### Git state validation
 
@@ -73,7 +73,7 @@ This skill is the executor orchestrator. It does NOT write code itself — it di
    ```
    plugins/engineering/scripts/hspec-state.sh transition --to implementing
    ```
-   stderr from this script is propagated as-is and aborts the skill on non-zero exit.
+   relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and aborts the skill on non-zero exit.
 
 4. **Worktree toggle gate.** Read the global toggle:
    ```
@@ -363,7 +363,7 @@ The body file is REQUIRED (decision 3). Procedure:
       plugins/engineering/scripts/assert-clean-tree.sh
       ```
 
-      On non-zero exit, surface the script's stderr verbatim and STOP the wave — do not dispatch the next task.
+      On non-zero exit, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and STOP the wave — do not dispatch the next task.
 
 **There is NO separate wave-summary commit, and NO `## Wave summary` H2 block in any commit body.** The wave recap lives in `IMPLEMENTATION.md` (canonical location). If a per-task commit body needs to acknowledge cross-task context, fold it into a single prose bullet — never as an H2 section, never as a bulleted list of task IDs with PASS/FAIL outcomes. Do NOT invoke `commit-task.sh` a second time after the last per-task commit just to record a summary.
 
@@ -510,7 +510,7 @@ After the last wave completes, fechar o stage com um commit terminal dedicado ao
    plugins/engineering/scripts/assert-clean-tree.sh
    ```
 
-   stderr é propagado as-is em qualquer falha.
+   relatar a diagnóstico do script ao usuário — scripts emitem em en-US; o agente traduz ao surfacing (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) em qualquer falha.
 
 5. Suggest: `Próximo passo: /engineering:hspec-audit`.
 

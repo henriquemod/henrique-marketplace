@@ -22,7 +22,7 @@ Hook pós-ship determinístico. Traduz arquivos→capacidades do `DEBRIEFING.md`
 - `.hspec/state.json` `active_task` non-null.
 - Per-task `state.json.status` MUST equal `"shipped"`. Aborta com erro pt-BR apontando ao próximo comando válido se outro status.
 - `state.json.jira.ticket != null`. Aborta com pt-BR explicando que a task não tem ticket Jira anexado.
-- Env vars `JIRA_API_TOKEN`, `JIRA_USERNAME`, `JIRA_URL` exportadas — validação indireta via scripts da phase-01; surface stderr verbatim, não duplique a checagem.
+- Env vars `JIRA_API_TOKEN`, `JIRA_USERNAME`, `JIRA_URL` exportadas — validação indireta via scripts da phase-01; Relay the diagnostic output to the user (scripts emit en-US; translate when surfacing), não duplique a checagem.
 
 ## Step 1 — Verificar histórico de updates (idempotência)
 
@@ -74,7 +74,7 @@ O draft aprovado é passado via tempfile em `.hspec/tasks/SLUG/.update-ticket-co
 
 Parseia stdout como JSON no contrato D10: `{ok, comment_id}`.
 
-- Em `ok:false` ou exit code não-zero: surface stderr JSON verbatim ao usuário e **aborta** a skill. NÃO acrescenta nada à `jira.updates` array.
+- Em `ok:false` ou exit code não-zero: relatar o diagnóstico JSON ao usuário (scripts emitem en-US; traduzir ao surfacing) e **aborta** a skill. NÃO acrescenta nada à `jira.updates` array.
 - Em sucesso (`ok:true` + `comment_id` presente): prossegue para 3.2.
 
 ### 3.2 — Registrar update em state.json (append-only)
@@ -140,7 +140,7 @@ Lê `state.jira.transitions_resolved` — objeto keyed por `intent`. Exemplo de 
 python3 plugins/engineering/scripts/jira-list-transitions.py --ticket KEY
 ```
 
-Parseia stdout como JSON no contrato D10: `{ok, transitions: [{id, name, to_status}, ...]}`. Em `ok:false` ou exit não-zero: surface stderr verbatim e aborta o step.
+Parseia stdout como JSON no contrato D10: `{ok, transitions: [{id, name, to_status}, ...]}`. Em `ok:false` ou exit não-zero: Relay the diagnostic output to the user (scripts emit en-US; translate when surfacing) e aborta o step.
 
 **Inferência semântica (LLM, NÃO regex):** com a lista de transições em mãos, o agente determina qual transição tem `to_status` que representa semanticamente "PR aberto / aguardando teste". Candidates típicos: `Ready to Test`, `Em Teste`, `QA`, `In Review`. Este é o **único** passo gerativo deste skill — criatividade LLM fora deste ponto específico (template do comentário, escolha de campos, reformulação de mensagens, etc.) é **proibida**.
 
@@ -176,7 +176,7 @@ python3 plugins/engineering/scripts/jira-transition.py --ticket KEY --transition
 Parseia stdout JSON: `{ok, transition_id, from, to}`.
 
 - **Sucesso (`ok:true`):** persiste `state.jira.transitioned_to = <to>` via `jq` atomic. Segue para Step 5.
-- **Falha (`ok:false` ou exit não-zero):** surface stderr **verbatim** ao usuário e **aborta o step**. O comentário do Step 3 **já foi postado** no Jira e permanece intacto; **NÃO retentar** a transição automaticamente (evita estados inconsistentes). O usuário pode rerun manualmente ou transicionar via UI do Jira.
+- **Falha (`ok:false` ou exit não-zero):** relatar o diagnóstico ao usuário (scripts emitem en-US; traduzir ao surfacing) e **aborta o step**. O comentário do Step 3 **já foi postado** no Jira e permanece intacto; **NÃO retentar** a transição automaticamente (evita estados inconsistentes). O usuário pode rerun manualmente ou transicionar via UI do Jira.
 
 
 ## Step 5 — Output final
@@ -239,7 +239,7 @@ plugins/engineering/scripts/lib/commit-task.sh \
   --body-file=.hspec/tasks/<slug>/.commit-bodies/ticket.md
 ```
 
-Defaults para `--type=chore`. Substituir `TICKET-ID` e `<slug>` pelos valores reais do state. stderr/stdout do script são propagados verbatim; falha aborta o skill.
+Defaults para `--type=chore`. Substituir `TICKET-ID` e `<slug>` pelos valores reais do state. o diagnóstico do script é emitido em en-US; o agente traduz ao relatar ao usuário; falha aborta o skill.
 
 ### 6.3 — assert-clean-tree.sh (truly-final)
 
@@ -259,7 +259,7 @@ Se a árvore não estiver limpa após o commit, surface a saída verbatim e abor
 4. **`state.jira.updates[]` é a única fonte de verdade da idempotência**. Decisões de "já postado?" / "qual foi o último comment_id?" leem dessa lista — nunca consultar Jira como fonte primária.
 5. **Inferência semântica de transição é o ÚNICO passo gerativo** desta skill. Geração do corpo do comentário segue template fixo de 4 seções; tudo mais é determinístico.
 6. **`--no-transition` desliga APENAS o Step 4** — Steps 1, 2 e 3 (resolve, draft, post) executam normalmente.
-7. **stderr dos scripts Python é propagado verbatim** ao usuário. Não reformatar, não resumir, não engolir.
+7. **Diagnóstico dos scripts Python é emitido em en-US** (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)); o agente traduz para pt-BR ao relatar ao usuário, sem reformatar, resumir ou engolir o conteúdo.
 8. **Never run `git commit` directly** — proibido invocar `git commit`/`git commit -m`/`git commit --amend` ou qualquer variação manual. O commit do sync **DEVE** passar por `commit-task.sh --stage=update-ticket` com `--body-file` apontando para `.hspec/tasks/<slug>/.commit-bodies/ticket.md`. Após o commit, `assert-clean-tree.sh` é o truly-final step e do NOT pular sob nenhuma circunstância.
 
 ## File outputs
