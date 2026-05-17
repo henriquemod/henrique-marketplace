@@ -1,6 +1,6 @@
 ---
 name: hspec-create-plan
-description: Generate an executable plan for a grilled hspec task. Auto-detects single vs multi-phase; runs a 3-iteration revision loop with parallel feasibility + alignment judges. Requires an active task in 'grilled' state.
+description: Generate an executable plan for a grilled hspec task. Auto-detects single vs multi-phase; runs a 3-iteration revision loop with parallel feasibility + alignment judges. Requires an active task in 'grilled' state. Accepts --skip-ui-phase / --skip-research to bypass blocking gates explicitly.
 ---
 
 ## Pre-conditions and state transitions
@@ -91,9 +91,18 @@ If "Editar fases" → fall back to a short conversation to adjust, then proceed.
 
 If multi-phase confirmed: write `ROADMAP.md` per the multi-phase variant in [PLAN-FORMAT.md](./PLAN-FORMAT.md).
 
-## Research gate (delegated to sibling skill)
+## Step 1.5 — Gatekeeper (pre-planning)
 
-O antigo gate inline de research (que materializava `RESEARCH.md` via Codex antes do loop de revisao) foi extraido para a skill irma `/engineering:hspec-research` (referencia: `plugins/engineering/skills/hspec-research/SKILL.md`). Nesta fase, `hspec-create-plan` NAO auto-invoca a sibling: quando o planejamento precisar de fatos externos, o usuario roda `/engineering:hspec-research` manualmente antes de `/engineering:hspec-create-plan`. A skill irma e quem produz `RESEARCH.md` e persiste o bloco `research` em `state.json` da task.
+Esta skill atua como **gatekeeper puro**: ela NAO dispara Codex nem o visual companion. Ela apenas consulta o estado declarativo dos gates (UI e research) e decide se prossegue para o loop de revisao do Step 2 ou aborta apontando para a skill irma responsavel.
+
+### CLI surface (D12)
+
+Duas flags individuais e explicitas, sem forma generica `--skip-gate <name>` (D12: descoberta sobre extensibilidade abstrata):
+
+- `--skip-ui-phase` → mapeia para `check-gates.sh --skip ui`.
+- `--skip-research` → mapeia para `check-gates.sh --skip research`.
+
+Ambas sao puras decisoes de runtime — NUNCA persistidas em `state.json`. As flags `state.json.{ui,research}.required` sao escritas pela synthesis-check do grill (T-04 desta fase), nao por esta skill.
 
 ### Lazy schema migration
 
@@ -112,6 +121,32 @@ jq '
 ```
 
 Este bloco roda incondicionalmente a cada invocacao (e barato e idempotente).
+
+### Gatekeeper invocation
+
+Apos a migration, chame `check-gates.sh`:
+
+```bash
+plugins/engineering/scripts/check-gates.sh \
+  [--skip ui]    # quando --skip-ui-phase foi passado para hspec-create-plan
+  [--skip research]  # quando --skip-research foi passado
+```
+
+Capture o stdout JSON em uma variavel e parse com `jq`:
+
+- Se `.any_blocking == false` → siga para o Step 2 (revision loop).
+- Se `.any_blocking == true` → ABORTAR. Para cada gate com `.blocking == true`, monte uma mensagem pt-BR usando `name`, `artifact_path` e `skill_to_invoke` do JSON:
+
+  ```
+  Gate bloqueante: <name> requer <artifact_path>.
+  Rode <skill_to_invoke> primeiro, ou passe --skip-<gate-flag> para bypass explicito.
+  ```
+
+  Abortar significa: NAO transicione para `planning`, retorne ao usuario com contexto de exit nao-zero. O gatekeeper NUNCA muta state.
+
+### Escape hatch (D4)
+
+Mesmo apos um gate ter sido bypassado via `--skip-*`, ou em tasks cuja `required` ainda eh `false`, o usuario PODE invocar `/engineering:hspec-ui-research` ou `/engineering:hspec-research` manualmente — as skills irmas nao exigem a flag para rodar. O gatekeeper aqui governa unicamente a decisao "bloquear/seguir" do `hspec-create-plan`; ele nao impede execucoes ad-hoc das siblings.
 
 ## Step 2 — Per-plan revision loop
 
@@ -307,6 +342,8 @@ The following are hard-forbidden in the subject and body the skill emits — `co
 
 10. **Multi-phase commits are per-phase, not batched.** In multi-phase mode commit ONCE PER PHASE PLAN, sequentially, each followed by `assert-clean-tree.sh` before the next phase's revision loop begins.
 
+11. **Gatekeeper is read-only.** `state.json.{ui,research}.required` is set by the grill (synthesis-check), never by this skill. The Step 1.5 gatekeeper only READS `check-gates.sh` output; `--skip-ui-phase` / `--skip-research` are pure runtime decisions, never persisted.
+
 ## File outputs
 
 Single-plan mode:
@@ -348,12 +385,13 @@ Multi-phase mode:
 - ❌ Writing the body as H2 sections (`## Plan summary`, `## Task list`, `## Judge verdicts`, `## Artifacts written`) or filename bullets — the body is 0-3 prose bullets explaining WHY.
 - ❌ Batching multiple phase plans into a single commit in multi-phase mode — commit per phase, sequentially, each followed by `assert-clean-tree.sh`.
 - ❌ Forgetting the truly-final `assert-clean-tree.sh` after each commit — it is the gate that proves no stray files leaked.
+- ❌ Running Codex / visual companion inline from this skill — gates are sibling skills (`hspec-research`, `hspec-ui-research`). The Step 1.5 gatekeeper only consults `check-gates.sh`; it never dispatches the underlying research backends.
 
 ### External web research
 
 Existem dois caminhos distintos para trazer fatos externos para o planning, e eles NAO se substituem:
 
-1. **Skill irma `/engineering:hspec-research`.** Codex-only, deterministico, executada manualmente pelo usuario antes de `hspec-create-plan` quando o planning precisa de fatos externos. Produz `RESEARCH.md` (4 secoes fixas: Contexto externo, Pegadinhas e armadilhas, Analise de codebase, Recomendacoes para o planner; com tags `[VERIFIED]`/`[CITED]`/`[ASSUMED]`) e persiste o bloco `research` em `state.json`. Ver `plugins/engineering/skills/hspec-research/SKILL.md`. Nesta fase, `hspec-create-plan` nao chama a sibling automaticamente; a fase 03 introduzira o gatekeeper compartilhado que bloqueia o planning quando o artefato for obrigatorio e estiver ausente.
+1. **Skills irmas de pre-plan (`/engineering:hspec-research` e `/engineering:hspec-ui-research`).** Cada uma produz seu artefato proprio (`RESEARCH.md` com as 4 secoes fixas Contexto externo / Pegadinhas e armadilhas / Analise de codebase / Recomendacoes para o planner, e `UI-RESEARCH.md` com as secoes `## Programmatic` e `## Visual`). O Step 1.5 desta skill consulta `check-gates.sh` para decidir se bloqueia o planning quando `state.json.{ui,research}.required` eh `true` e o artefato esta ausente. Ver `plugins/engineering/skills/hspec-research/SKILL.md` e `plugins/engineering/skills/hspec-ui-research/SKILL.md`.
 
 2. **Skill `web-research` ad-hoc.** Multi-backend (Codex / Gemini / fallback interno), disparada sob demanda em qualquer fase para Q&A pontual cuja resposta nao esta no codebase nem na conversa atual. Ver `plugins/engineering/skills/web-research/SKILL.md`. Util no plan-phase quando a viabilidade de uma task isolada depende de uma API ou biblioteca externa cuja documentacao nao esta em contexto, mas o caso nao foi capturado em `### Needs external research`.
 
