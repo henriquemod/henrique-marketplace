@@ -250,7 +250,14 @@ After `PLAN.md` is written and both judges return PASS (or user-forced acceptanc
    - Cap mecânico de 5 bullets evita que o body volte a virar relatório de auditoria com o tempo.
    ```
 
-3. **Invoke `commit-task.sh`** with the thematic subject and either the body file or an inline `--body`:
+3. **Transitionar o estado para `planned` ANTES do commit** (D1 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`) e stage o per-task `state.json` para que o commit absorva a mutação:
+
+   ```bash
+   plugins/engineering/scripts/hspec-state.sh transition --to planned
+   git add .hspec/tasks/<slug>/state.json
+   ```
+
+4. **Invoke `commit-task.sh`** with the thematic subject and either the body file or an inline `--body`:
 
    ```bash
    plugins/engineering/scripts/commit-task.sh \
@@ -261,7 +268,7 @@ After `PLAN.md` is written and both judges return PASS (or user-forced acceptanc
 
    Propagate stderr as-is on non-zero exit and stop.
 
-3. **Truly-final step — assert clean tree:**
+5. **Truly-final step — assert clean tree:**
 
    ```bash
    plugins/engineering/scripts/assert-clean-tree.sh
@@ -276,6 +283,14 @@ Commit **ONCE PER PHASE PLAN** written in this invocation, sequentially. Each ph
 For each phase NN whose `phases/NN-<slug>/PLAN.md` has just passed:
 
 1. **Author** `.hspec/tasks/<slug>/.commit-bodies/plan-phase-NN.md` following the same 0-3 prose-bullet contract described in single-plan mode (no H2 sections, no filename bullets, no verdict lists, no trailers). Bullets explain WHY this phase's approach was chosen, not what files it touches.
+
+1.5. **Apenas no último commit da sequência multi-phase**, transicione o estado para `planned` e stage o per-task `state.json` ANTES do `commit-task.sh` (D1 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`). Para os commits de phases intermediárias, o estado segue como `planning` e nenhuma transição ocorre:
+
+   ```bash
+   # Somente no commit do ÚLTIMO phase plan da sequência:
+   plugins/engineering/scripts/hspec-state.sh transition --to planned
+   git add .hspec/tasks/<slug>/state.json
+   ```
 
 2. **Invoke `commit-task.sh`** with a thematic subject that references the phase's substantive scope (NOT the slug, NOT the word `plan`, NOT the phase number standalone — phase context belongs in the description prose):
 
@@ -298,13 +313,13 @@ For each phase NN whose `phases/NN-<slug>/PLAN.md` has just passed:
 
 After every plan artifact has been committed and its post-commit `assert-clean-tree.sh` returned clean:
 
-1. Transition the task state to `planned`:
+1. **Validar** que o estado já está em `planned` — a transição agora acontece DENTRO do Step 3 (single-plan: antes do commit único; multi-phase: antes do commit do último phase plan) por D1 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`. Este step NÃO transiciona de novo; apenas confirma:
 
    ```bash
-   plugins/engineering/scripts/hspec-state.sh transition --to planned
+   plugins/engineering/scripts/hspec-state.sh assert --expect planned
    ```
 
-   stderr propagated as-is on failure.
+   Se o assert falhar, propague stderr e pare — significa que o Step 3 não rodou a transição como contratado.
 2. Show one-line summary: `Plano aprovado na iteração N. Ajustes: [comma-separated findings addressed]. M tasks no plano.`
 3. Suggest: `Próximo passo: /engineering:hspec-implement-plan`.
 
