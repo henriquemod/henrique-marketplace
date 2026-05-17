@@ -137,8 +137,6 @@ Four branches the orchestrator must handle:
 
 7. **Diagnostic-output relay.** Every helper script emits its diagnostics in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). The agent translates them into the user's chat language when surfacing — never silently swallowing the message.
 
-8. **Jira follow-up suggestion is non-blocking.** The `/engineering:hspec-update-ticket` line emitted in Step 10 when `jira.ticket != null` is informational only — it does not affect ship semantics, state transitions, exit codes, or `gh pr create` behavior.
-
 ## File outputs
 
 ```
