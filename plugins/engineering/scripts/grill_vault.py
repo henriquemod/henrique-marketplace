@@ -19,10 +19,6 @@ de grill:
   recente, editável), com fallback para o repo; isso mantém o vault como source of
   truth quando o autor está editando notas localmente no Obsidian.
 
-Este arquivo entrega apenas o esqueleto argparse (P2-T-01). Os handlers são stubs
-que ecoam o subcomando e os argumentos parseados; a implementação real dos
-comportamentos D6/D8 é entregue em P2-T-02 (context), P2-T-03 (adr new/get) e
-P2-T-04 (adr set-section).
 """
 
 from __future__ import annotations
@@ -89,11 +85,6 @@ def vault_context_path(vault_root: str, owner: str, repo: str) -> str:
     return os.path.join(vault_root, owner, repo, "CONTEXT.md")
 
 
-def vault_adr_path(vault_root: str, owner: str, repo: str, adr_id: str) -> str:
-    """Return `<vault_root>/<owner>/<repo>/adr/<adr_id>.md`."""
-    return os.path.join(vault_root, owner, repo, "adr", f"{adr_id}.md")
-
-
 def local_context_path(repo_root: str) -> str:
     """Return `<repo_root>/CONTEXT.md`."""
     return os.path.join(repo_root, "CONTEXT.md")
@@ -128,23 +119,6 @@ def vault_enabled() -> str | None:
     if root and os.path.isdir(root):
         return root
     return None
-
-
-# ---------------------------------------------------------------------------
-# Stub handlers
-# ---------------------------------------------------------------------------
-
-def _emit_stub(subcommand: str, args: argparse.Namespace) -> int:
-    """Print the subcommand label and parsed args dict; return exit code 0.
-
-    Real behavior (D6 dual-write, D8 vault-first reads) lands in P2-T-02/03/04.
-    """
-    payload: dict[str, Any] = {
-        "subcommand": subcommand,
-        "args": {k: v for k, v in vars(args).items() if k != "func"},
-    }
-    print(json.dumps(payload, ensure_ascii=False, sort_keys=True))
-    return 0
 
 
 # CONTEXT-FORMAT.md entries optionally include an `_Avoid_: alias1, alias2` line
