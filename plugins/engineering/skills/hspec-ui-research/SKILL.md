@@ -98,10 +98,6 @@ Os artefatos brutos sob `ui-research/programmatic/` e `ui-research/visual/` perm
 
 Recapitulando D11 explicitamente: esta skill **não modifica `state.json.status` em nenhuma circunstância**. A task entra em `grilled` e sai em `grilled`. Re-entrância após interrupção (Ctrl-C no companion, falha do Codex, etc.) é tratada via o stamp file `.done` (D7) — não via status.
 
-## Tolerância a invocação manual
-
-Conforme questão aberta em FINDINGS resolvida nesta fase: quando o usuário invoca `/engineering:hspec-ui-research` manualmente em uma task cujo `state.json.ui.required` é `false` (ou ausente), a skill **executa normalmente** — não recusa, não muta a flag. Phase 03 pode revisitar este comportamento; phase 02 commita-se a "executar silenciosamente".
-
 ## Regras duras
 
 - **Não** invocar `plugins/engineering/scripts/hspec-state.sh transition` em nenhum caminho.
