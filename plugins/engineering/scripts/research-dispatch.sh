@@ -70,13 +70,56 @@ slugify_query() {
 # `--strict` pode aparecer em qualquer posicao; filtramos antes do parse posicional
 # para manter o contrato base "<backend> <briefing.json>". Em modo --strict, a
 # falha dupla de schema vira exit nao-zero (sem fallback Markdown). Decisao 3 do plano.
+# Flags key/value `--reasoning-effort` e `--service-tier` tambem sao filtradas antes
+# do parse posicional. Sobrescrevem CODEX_REASONING_EFFORT / CODEX_SERVICE_TIER apenas
+# para a invocacao corrente (variaveis locais, sem mutar as constantes globais).
+# Para backends gemini/claude, as flags sao aceitas mas ignoradas com warning no stderr.
 STRICT=0
+REASONING_EFFORT_OVERRIDE=""
+SERVICE_TIER_OVERRIDE=""
 POS_ARGS=()
-for arg in "$@"; do
+i=1
+while [[ $i -le $# ]]; do
+  arg="${!i}"
   case "$arg" in
-    --strict) STRICT=1 ;;
-    *) POS_ARGS+=("$arg") ;;
+    --strict)
+      STRICT=1
+      ;;
+    --reasoning-effort)
+      i=$((i + 1))
+      if [[ $i -gt $# ]]; then
+        echo "Erro: flag --reasoning-effort requer valor (minimal|low|medium|high)" >&2
+        exit 2
+      fi
+      REASONING_EFFORT_OVERRIDE="${!i}"
+      case "$REASONING_EFFORT_OVERRIDE" in
+        minimal|low|medium|high) ;;
+        *)
+          echo "Erro: valor invalido para --reasoning-effort: '$REASONING_EFFORT_OVERRIDE'. Esperado: minimal|low|medium|high." >&2
+          exit 2
+          ;;
+      esac
+      ;;
+    --service-tier)
+      i=$((i + 1))
+      if [[ $i -gt $# ]]; then
+        echo "Erro: flag --service-tier requer valor (fast|priority|default)" >&2
+        exit 2
+      fi
+      SERVICE_TIER_OVERRIDE="${!i}"
+      case "$SERVICE_TIER_OVERRIDE" in
+        fast|priority|default) ;;
+        *)
+          echo "Erro: valor invalido para --service-tier: '$SERVICE_TIER_OVERRIDE'. Esperado: fast|priority|default." >&2
+          exit 2
+          ;;
+      esac
+      ;;
+    *)
+      POS_ARGS+=("$arg")
+      ;;
   esac
+  i=$((i + 1))
 done
 
 if [[ ${#POS_ARGS[@]} -ne 2 ]]; then
@@ -272,6 +315,9 @@ invoke_gemini() {
 invoke_codex() {
   local briefing="$1"
   local outfile="$2"
+  # Effort/tier opcionais por call-site: se vazios, herdam as constantes globais.
+  local effort="${3:-$CODEX_REASONING_EFFORT}"
+  local tier="${4:-$CODEX_SERVICE_TIER}"
   if ! command -v codex >/dev/null 2>&1; then
     die "codex CLI nao instalado" 4
   fi
@@ -288,14 +334,14 @@ invoke_codex() {
   if ! codex exec \
        --skip-git-repo-check \
        --sandbox read-only \
-       -c model_reasoning_effort="$CODEX_REASONING_EFFORT" \
-       -c service_tier="$CODEX_SERVICE_TIER" \
+       -c model_reasoning_effort="$effort" \
+       -c service_tier="$tier" \
        --model "$CODEX_MODEL_ID" \
        "$prompt" >"$outfile" 2>"$err_tmp"; then
     local err_contents
     err_contents="$(cat "$err_tmp" 2>/dev/null || true)"
     rm -f "$err_tmp"
-    die "falha ao invocar codex (modelo=$CODEX_MODEL_ID, effort=$CODEX_REASONING_EFFORT, tier=$CODEX_SERVICE_TIER): $err_contents" 5
+    die "falha ao invocar codex (modelo=$CODEX_MODEL_ID, effort=$effort, tier=$tier): $err_contents" 5
   fi
   rm -f "$err_tmp"
 }
@@ -323,9 +369,11 @@ dispatch() {
   local backend="$1"
   local briefing="$2"
   local outfile="$3"
+  local effort="${4:-}"
+  local tier="${5:-}"
   case "$backend" in
     gemini) invoke_gemini "$briefing" "$outfile" ;;
-    codex)  invoke_codex  "$briefing" "$outfile" ;;
+    codex)  invoke_codex  "$briefing" "$outfile" "$effort" "$tier" ;;
     claude) invoke_claude "$briefing" "$outfile" ;;
     *) die "backend desconhecido em dispatch: $backend" 2 ;;
   esac
@@ -382,13 +430,25 @@ dispatch_with_retry_instruction() {
   retry_briefing="$(mktemp -t research-dispatch-retry-brief.XXXXXX)"
   jq '.context = (.context + "\n\nATENCAO: a tentativa anterior nao respeitou o schema. Responda APENAS com JSON conforme o schema.")' \
     "$briefing" >"$retry_briefing"
-  dispatch "$backend" "$retry_briefing" "$outfile"
+  dispatch "$backend" "$retry_briefing" "$outfile" "$REASONING_EFFORT_OVERRIDE" "$SERVICE_TIER_OVERRIDE"
   rm -f "$retry_briefing"
 }
 
+# ---------- backend-specific flag compatibility ----------
+# As flags --reasoning-effort / --service-tier so afetam codex. Para gemini e
+# claude, emitimos warning em stderr e prosseguimos ignorando os overrides.
+if [[ "$BACKEND" != "codex" ]]; then
+  if [[ -n "$REASONING_EFFORT_OVERRIDE" ]]; then
+    echo "Aviso: flag --reasoning-effort ignorada para backend $BACKEND" >&2
+  fi
+  if [[ -n "$SERVICE_TIER_OVERRIDE" ]]; then
+    echo "Aviso: flag --service-tier ignorada para backend $BACKEND" >&2
+  fi
+fi
+
 # ---------- main flow ----------
 OUTPUT_TMPFILE="$(mktemp -t research-dispatch-output.XXXXXX)"
-dispatch "$BACKEND" "$BRIEFING_PATH" "$OUTPUT_TMPFILE"
+dispatch "$BACKEND" "$BRIEFING_PATH" "$OUTPUT_TMPFILE" "$REASONING_EFFORT_OVERRIDE" "$SERVICE_TIER_OVERRIDE"
 
 FINAL_TMPFILE="$OUTPUT_TMPFILE"
 FINAL_EXT="json"
