@@ -312,16 +312,6 @@ invoke_gemini() {
 # invoke_codex <briefing> <output-tempfile>
 # Simetrico a invoke_gemini. Usa `codex exec` (modo nao-interativo). Refresh:
 # rode `codex exec --help` para confirmar flags antes de bumpar $CODEX_MODEL_ID.
-#
-# T-07 — validacao empirica de sandbox/workdir (2026-05-17):
-#   Confirmado que `codex exec` com as flags abaixo (`--skip-git-repo-check`
-#   + `--sandbox read-only`) le arquivos do workdir corrente por caminho
-#   relativo SEM solicitar confirmacao interativa via tty. O cwd herdado
-#   pelo processo codex equivale a `--cd "$PWD"`. Nao foi necessario
-#   adicionar `--full-auto` ou trocar para `workspace-write`. Sub-caso
-#   `codex-read-workdir` em research-dispatch-smoke.sh exercita esse
-#   contrato continuamente. Se Codex passar a abrir prompt no futuro,
-#   remediacao: trocar `--sandbox read-only` por `--full-auto` aqui.
 invoke_codex() {
   local briefing="$1"
   local outfile="$2"
