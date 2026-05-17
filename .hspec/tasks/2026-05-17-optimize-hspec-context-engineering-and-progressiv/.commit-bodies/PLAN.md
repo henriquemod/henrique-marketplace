@@ -1,0 +1,3 @@
+- Adotamos per-axis intermediate files (findings/axis-<N>-*.md) com uma task de merge dedicada porque os cinco eixos precisam ser sintetizados em paralelo e a alternativa (chain sequencial em AUDIT-REPORT.md) trocaria wall-clock por latência sem ganho de qualidade.
+- Mantemos audit-only neste ciclo e empurramos os refactors para um backlog textual (sem TASK.md stubs) para preservar a separação diagnose/execute e manter histórico legível.
+- Publicamos cópia byte-identical em docs/hspec/audits/ porque tasks futuras do backlog vão precisar citar o relatório depois do archive da task atual.

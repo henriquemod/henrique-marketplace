@@ -1,0 +1,18 @@
+{
+  "verdict": "REVISE",
+  "summary": "All 14 tasks satisfy the per-task structural hard rules (unique T-NN ids, non-empty name/description/files_to_touch/verification_criteria, depends_on arrays referencing existing ids, no cycles). However, the plan is not wave-dispatcher-safe: tasks T-06, T-07, T-08, T-09 share identical depends_on {T-01,T-02,T-05} and T-10 shares {T-03,T-04,T-05}; computed waves will place T-06..T-10 concurrently, and all five write to the same file (.hspec/tasks/.../AUDIT-REPORT.md), violating single-writer-per-file within a wave. Similarly T-11 writes the same file after them. Serialize these synthesis tasks via depends_on chains (e.g. T-07 depends_on T-06, T-08 on T-07, etc.) or split AUDIT-REPORT.md axis sections into per-task files merged later.",
+  "issues": [
+    {
+      "severity": "major",
+      "problem": "Single-writer-per-file violation within wave: T-06, T-07, T-08, T-09, T-10 all list AUDIT-REPORT.md in files_to_touch and have dependency sets that resolve to the same wave. Dispatcher cannot safely run them in parallel. Add sequencing via depends_on (chain T-06 -> T-07 -> T-08 -> T-09 -> T-10) or use per-axis intermediate files."
+    },
+    {
+      "severity": "minor",
+      "problem": "T-11 also writes AUDIT-REPORT.md and depends on T-06..T-10; this is fine since it lands in a later wave, but compounds the contention pattern above. Once axis tasks are serialized, ensure T-11 remains the sole writer in its wave."
+    },
+    {
+      "severity": "minor",
+      "problem": "T-12 writes AUDIT-REPORT.md (files_to_touch lists it) and depends on T-11 only; acceptable as a successor wave, but worth confirming no other task in T-12's wave touches the same file (currently none, so OK after fixing the major issue)."
+    }
+  ]
+}
