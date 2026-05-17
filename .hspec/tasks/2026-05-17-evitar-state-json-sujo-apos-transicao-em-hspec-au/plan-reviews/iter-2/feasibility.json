@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "Canonical JSON from extract-plan.sh parses cleanly. All 8 tasks (T-01..T-08) satisfy every hard rule: ids match T-NN pattern and are unique; name, description, files_to_touch (non-empty arrays of strings), and verification_criteria (non-empty arrays of strings) are all present and well-typed; depends_on is an array on every task; T-07's dependencies (T-01..T-06, T-08) all resolve to existing task ids; no circular dependencies (T-07 is the only task with deps and points only to leaf tasks).",
+  "issues": []
+}
