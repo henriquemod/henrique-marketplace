@@ -1,0 +1,2 @@
+- limpa active_task em .hspec/state.json
+- sincroniza state.json arquivado para status=audited (snapshot final)
