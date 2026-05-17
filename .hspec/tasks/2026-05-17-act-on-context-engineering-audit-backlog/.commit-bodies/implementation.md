@@ -1,0 +1,2 @@
+- Fecha a Fase 01 (B-02 dead-weight delete) com IMPLEMENTATION.md sumarizando 20 tasks executadas — 17 deleções/relocações efetivas, 3 false-positives registrados em FALSE-POSITIVES.md, dois acks de cross-finding (F-XS-07/F-XS-08) em PHASE-NOTES.md.
+- Não transiciona a task para `implemented` porque o ROADMAP tem 6 fases e só a 1 está completa; status permanece `implementing` e a próxima invocação de hspec-implement-plan retoma a Fase 02.
