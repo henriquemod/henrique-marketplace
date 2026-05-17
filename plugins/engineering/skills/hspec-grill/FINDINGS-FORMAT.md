@@ -23,7 +23,26 @@ Cite decision ids inline: "(see decision #3)".
 This is the only place where the grill's *reasoning arc* lives —
 decisions.json captures the points but not the line that connects them.>
 
-## 2. Out of scope (for this task)
+## 2. Scope (resolved)
+
+<This is the canonical post-grill scope for the task. `TASK.md` Scope In/Out
+sub-bullets are rewritten by `hspec-grill` to a literal pointer line that
+reads `_Resolved in FINDINGS.md §Scope._`, pointing here. Two required
+sub-headings:>
+
+**In:**
+
+- <Bullet per item the planner will deliver in this task.>
+
+**Out:**
+
+- <Bullet per item explicitly deferred (next task, future milestone, or
+  never). Distinct from `## 3. Out of scope (for this task)` below, which
+  is reserved for alternatives considered and rejected during the grill;
+  `## 2. Scope (resolved)` is the post-grill snapshot of what the planner
+  is and is not on the hook for.>
+
+## 3. Out of scope (for this task)
 
 <Bullets. Things actively considered during the grill and rejected
 *for this task* — distinct from architectural rejections (those are ADRs).
@@ -32,7 +51,7 @@ Helps the planner not silently include them.>
 
 - ...
 
-## 3. Open for planner
+## 4. Open for planner
 
 <Bullets. Questions the grill deliberately did NOT resolve because
 they are implementation-level details that depend on code reading
@@ -56,7 +75,7 @@ question into specific sub-questions.>
   - If final-only: what is the typical latency for a 4k-token briefing?
 - Latest stable version of `@anthropic-ai/sdk` and any breaking changes since 0.30.x?
 
-## 4. Suggested entry points
+## 5. Suggested entry points
 
 <Bullets. Files/modules/symbols the grill already touched or
 identified as relevant. Helps the planner avoid duplicating
@@ -68,7 +87,7 @@ discovery work. Format: `path/to/file:purpose`.>
 
 ## Hard rules
 
-1. **All four sections must be present**, even if empty. If a section is empty, write a single italic line explaining why (`*Nada deliberadamente fora de escopo — todas alternativas viraram ADRs.*`).
+1. **All five sections must be present**, even if empty. If a section is empty, write a single italic line explaining why (`*Nada deliberadamente fora de escopo — todas alternativas viraram ADRs.*`). The `## 2. Scope (resolved)` section is the canonical post-grill scope and is the target of the literal pointer line `_Resolved in FINDINGS.md §Scope._` that `hspec-grill` writes into `TASK.md`.
 
 2. **Narrative thread cites decision ids**, not paraphrases them. The decisions.json is the source of truth; the narrative is the connective tissue.
 
