@@ -1,0 +1,3 @@
+- Mutações granulares e frequentes de CONTEXT.md e ADRs ganham scripts dedicados em vez de hook implícito porque a operação é semanticamente rica e o agente precisa enxergar o que está acontecendo a cada chamada.
+- Python sobre shell num único `grill_vault.py` com subcomandos abre espaço para hospedar SDKs externos (vetorização, frontmatter, índices) sem refatorar consumidores quando o vault evoluir para corpus otimizado.
+- Leitura vault-first com fallback local materializa a visão do vault como fonte canônica cross-projeto, e o warn pt-BR na queda preserva visibilidade da fonte real sem virar fricção.
