@@ -132,6 +132,16 @@
         "decision:1",
         "decision:4"
       ]
+    },
+    {
+      "id": 10,
+      "question": "Onde colocar testes para T-01, T-02, T-03 (bats vs repo convention)?",
+      "decision": "Usar plugins/engineering/scripts/test_*.sh (convenção existente do repo) ao invés de plugins/engineering/scripts/tests/*.bats como o plano nomeava",
+      "rationale": "O repo não usa bats; todos os outros testes seguem padrão test_*.sh. Cobertura equivalente, menor atrito, sem nova dependência.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-16T23:50:29Z",
+      "links_to": []
     }
   ]
 }

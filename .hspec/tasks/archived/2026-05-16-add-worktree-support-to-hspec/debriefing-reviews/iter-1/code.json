@@ -1,0 +1,13 @@
+{
+  "verdict": "PASS",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "O agente decidiu sozinho",
+      "problem": "Document claims the swap from *.bats to test_*.sh was registered as 'deviation minor (decisão #10)', but this cannot be verified from the diff alone — no decisions.json changes appear in the diff.",
+      "evidence": "\"O agente fez o swap e registrou como deviation minor (decisão #10)\"",
+      "suggested_fix": "No change required if decisions.json was updated outside this diff range; otherwise remove the decisão #10 reference or verify it exists."
+    }
+  ],
+  "summary": "All major factual claims — 8 primitives in worktree-helpers.sh, use_worktrees toggle in hspec-config.sh, atomic tmpfile+rename writes in hspec-state.sh, state.json implementation field with the documented stage enum, commit-task.sh untouched, only hspec-implement-plan/SKILL.md modified among skills, test_*.sh pattern used — are directly supported by the diff. One minor unverifiable reference to 'decisão #10' in decisions.json."
+}
