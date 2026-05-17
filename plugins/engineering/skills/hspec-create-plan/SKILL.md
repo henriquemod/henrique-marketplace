@@ -181,34 +181,25 @@ Immediately after the per-plan revision loop concludes with PASS (or user-forced
 
 After `plan.md` is written and both judges return PASS (or user-forced acceptance):
 
-1. **Author the body source** at `.hspec/tasks/<slug>/.commit-bodies/plan.md` using this template (body is REQUIRED):
+1. **Compose a thematic subject.** Subject MUST follow `docs(<thematic-scope>): <thematic-description>`. The scope is drawn from the plan's topic (NOT the slug, NOT the word `plan`). The description summarizes the approach in prose. Example: `docs(commits): plano para enforcement mecânico do template de body`.
+
+2. **Author the body source** at `.hspec/tasks/<slug>/.commit-bodies/plan.md`. The body is optional (0 bullets is legal) and capped at 3 prose bullets that explain WHY the approach was chosen. Never include H2 sections, never list filenames, never list tasks by ID, never include PASS/REVISE/BLOCK verdict lists, never include legacy `Spec-*` trailers (the old `Spec-{Task,Stage,Plan-Task}` lines are dead).
+
+   Concrete example body (2-3 bullets):
 
    ```markdown
-   # create-plan: <slug>
-
-   ## Plan summary
-   <one paragraph: the approach this plan takes; NOT a paraphrase of TASK.md>
-
-   ## Task list
-   - T-01: <name>
-   - T-02: <name>
-   - (one bullet per <task> block in the plan)
-
-   ## Judge verdicts
-   - plan-feasibility-judge: PASS | REVISE | BLOCK (iteration N)
-   - plan-alignment-judge: PASS | REVISE | BLOCK (iteration N)
-
-   ## Artifacts written
-   - .hspec/tasks/<slug>/plan.md
+   - Escolhemos validar subject + body no próprio commit-task.sh porque qualquer enforcement em camada de skill é facilmente contornado.
+   - Mantemos `.commit-bodies/<stage>.md` como canal primário para preservar a DX dos prompts atuais; `--body` inline é override pontual.
+   - Cap mecânico de 5 bullets evita que o body volte a virar relatório de auditoria com o tempo.
    ```
 
-2. **Invoke `commit-task.sh`** (do NOT pass `--type` — defaults to `docs`):
+3. **Invoke `commit-task.sh`** with the thematic subject and either the body file or an inline `--body`:
 
    ```bash
    plugins/engineering/scripts/commit-task.sh \
-     --stage=create-plan \
-     --subject="plan <slug>" \
-     --body-file=.hspec/tasks/<slug>/.commit-bodies/plan.md
+     --stage plan \
+     --subject "docs(<thematic-scope>): <thematic-description>" \
+     [--body "<inline prose>" | --body-file .hspec/tasks/<slug>/.commit-bodies/plan.md]
    ```
 
    Propagate stderr as-is on non-zero exit and stop.
@@ -227,17 +218,15 @@ Commit **ONCE PER PHASE PLAN** written in this invocation, sequentially. Each ph
 
 For each phase NN whose `phases/NN-<slug>/plan.md` has just passed:
 
-1. **Author** `.hspec/tasks/<slug>/.commit-bodies/plan-phase-NN.md` using the same template as single-plan mode, with:
-   - Heading: `# create-plan: <slug> phase NN`
-   - "Artifacts written" pointing at `.hspec/tasks/<slug>/phases/NN-<slug>/plan.md`.
+1. **Author** `.hspec/tasks/<slug>/.commit-bodies/plan-phase-NN.md` following the same 0-3 prose-bullet contract described in single-plan mode (no H2 sections, no filename bullets, no verdict lists, no trailers). Bullets explain WHY this phase's approach was chosen, not what files it touches.
 
-2. **Invoke `commit-task.sh`**:
+2. **Invoke `commit-task.sh`** with a thematic subject that references the phase's substantive scope (NOT the slug, NOT the word `plan`, NOT the phase number standalone — phase context belongs in the description prose):
 
    ```bash
    plugins/engineering/scripts/commit-task.sh \
-     --stage=create-plan \
-     --subject="plan <slug> phase NN" \
-     --body-file=.hspec/tasks/<slug>/.commit-bodies/plan-phase-NN.md
+     --stage plan \
+     --subject "docs(<thematic-scope>): <thematic-description for phase NN>" \
+     [--body "<inline prose>" | --body-file .hspec/tasks/<slug>/.commit-bodies/plan-phase-NN.md]
    ```
 
 3. **Truly-final step for this phase — assert clean tree:**
@@ -280,7 +269,19 @@ After every plan artifact has been committed and its post-commit `assert-clean-t
 
 8. **Only one backward state edge.** From `planning`, the only legal regression is `transition --to grilled` (on user abort or BLOCK acceptance to re-grill). Forward edge is `planning → planned` after both judges PASS.
 
-9. **Never run git commit directly.** All commits for plan artifacts MUST go through `plugins/engineering/scripts/commit-task.sh --stage=create-plan` with a `--body-file` pointing at `.hspec/tasks/<slug>/.commit-bodies/plan*.md`. Do NOT pass `--type` — `create-plan` defaults to `docs`. The truly-final step after every commit is `plugins/engineering/scripts/assert-clean-tree.sh`.
+9. **Never run git commit directly.** All commits for plan artifacts MUST go through `plugins/engineering/scripts/commit-task.sh --stage plan` with a thematic `--subject` (form: `docs(<scope>): <description>`) and either `--body` inline or `--body-file .hspec/tasks/<slug>/.commit-bodies/plan*.md`. The truly-final step after every commit is `plugins/engineering/scripts/assert-clean-tree.sh`.
+
+### Forbidden / Anti-patterns for the commit message
+
+The following are hard-forbidden in the subject and body the skill emits — `commit-task.sh` rejects them mechanically and the skill must not try to produce them:
+
+- ❌ Subject of the form `plan <slug>` or any subject containing the task slug as a substring.
+- ❌ Subject containing the standalone token `plan` as the operation (e.g. `docs(plan): ...`). The scope must be thematic, not the stage name.
+- ❌ Any other stage name as a standalone subject token: `grill`, `audit`, `implement-plan`, `implement`, `debrief`.
+- ❌ H2 section headings in the body: `## Outcome`, `## Plan summary`, `## Task list`, `## Judge verdicts`, `## Artifacts written`, `## Files touched`, `## Wave summary`, `## Decisions`, or any other `^## `.
+- ❌ Bulleted filename lists (`- src/foo.ts`, `- script.sh`) or path-with-slash bullets (`- plugins/engineering/...`).
+- ❌ PASS / REVISE / BLOCK verdict lists in the body.
+- ❌ Legacy `Spec-*` trailers (Spec dash Task, Spec dash Stage, Spec dash Plan dash Task) — they are dead and never reappear; the commit-task script rejects them mechanically.
 
 10. **Multi-phase commits are per-phase, not batched.** In multi-phase mode commit ONCE PER PHASE PLAN, sequentially, each followed by `assert-clean-tree.sh` before the next phase's revision loop begins.
 
@@ -320,9 +321,9 @@ Multi-phase mode:
 - ❌ Ignoring BLOCK and looping anyway — wastes tokens, doesn't fix anything.
 - ❌ Writing the plan yourself instead of dispatching `plan-builder` — defeats the purpose of having a planner subagent.
 - ❌ Parsing `plan.md` here or ordering tasks by dependencies — that lives in `hspec-implement-plan` via `extract-plan.sh` + `compute-waves.sh`.
-- ❌ Running `git commit` (or `git add` + `git commit`) directly to record the plan — always go through `commit-task.sh --stage=create-plan`.
-- ❌ Passing `--type=<something>` to `commit-task.sh` for `create-plan` — let it default to `docs`.
-- ❌ Skipping the `.commit-bodies/plan*.md` body file — the body is REQUIRED, not optional.
+- ❌ Running `git commit` (or `git add` + `git commit`) directly to record the plan — always go through `commit-task.sh --stage plan`.
+- ❌ Emitting a subject like `plan <slug>` or `docs(plan): ...` — see the Forbidden list above; subjects must be thematic.
+- ❌ Writing the body as H2 sections (`## Plan summary`, `## Task list`, `## Judge verdicts`, `## Artifacts written`) or filename bullets — the body is 0-3 prose bullets explaining WHY.
 - ❌ Batching multiple phase plans into a single commit in multi-phase mode — commit per phase, sequentially, each followed by `assert-clean-tree.sh`.
 - ❌ Forgetting the truly-final `assert-clean-tree.sh` after each commit — it is the gate that proves no stray files leaked.
 

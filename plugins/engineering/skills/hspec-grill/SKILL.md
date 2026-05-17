@@ -60,41 +60,41 @@ After conclusion:
 
 After `FINDINGS.md` and `decisions.json` are written and the state has transitioned to `grilled`, perform these steps in order. Do NOT call `git commit` directly — the commit must go through `commit-task.sh`.
 
-1. **Author the body source** at `.hspec/tasks/<slug>/.commit-bodies/grill.md`. The body is REQUIRED for stage `grill` (the grill is the audit anchor for the why-trail). Use this template verbatim, filling each section from the artifacts just written:
+1. **Author the body source** at `.hspec/tasks/<slug>/.commit-bodies/grill.md`. The body holds 0 to 3 prose bullets that explain WHY decisions were made — never a filename, never an H2 heading, never a PASS/PASS list. If the grill produced nothing worth justifying in prose, leave the file empty (a 0-bullet body is legal).
+
+   Concrete example body (2-3 bullets, prose only):
 
    ```markdown
-   # grill: <slug>
-
-   ## Summary
-   <one paragraph: what was grilled, what changed in the agent's understanding>
-
-   ## Locked decisions
-   - decision-id: <one-line restatement> — rationale: <one-line>
-   - (one bullet per entry in decisions.json)
-
-   ## Open for planner
-   - <bullet copied verbatim from FINDINGS.md section 3>
-
-   ## Artifacts written
-   - .hspec/tasks/<slug>/FINDINGS.md
-   - .hspec/tasks/<slug>/decisions.json
-   - (ROADMAP.md if multi-phase mode was selected)
+   - Travamos a filosofia de commit bodies em torno do porquê das decisões porque o histórico precisa servir como trilha auditável, não como log de arquivos tocados.
+   - Optamos por manter o `.commit-bodies/<stage>.md` como canal primário e aceitar `--body` inline apenas como override, para preservar o DX já assumido pelas skills cerimoniais.
+   - Mecânica de enforcement fica no `hspec_commit.sh` (validators reutilizáveis) em vez de duplicar regex no `commit-task.sh`, garantindo um único ponto de verdade para a política.
    ```
 
    Create the `.commit-bodies/` directory if it does not exist.
 
-2. **Invoke `commit-task.sh`** — do NOT pass `--type` (it defaults to `docs` for stage `grill`):
+2. **Compose the subject thematically.** The subject MUST be a full Conventional Commits header of the form `docs(<thematic-scope>): <thematic-description>`. The scope describes the *topic* of the grill (e.g. `commits`, `auth-session`, `worktree-lifecycle`), never the task slug. The description is a thematic sentence in the language of the project, never the literal stage name. Example: `docs(commits): registrar decisões sobre filosofia de commit bodies`.
+
+3. **Invoke `commit-task.sh`** with the structured flag set. The body comes either from the `.commit-bodies/grill.md` file (preferred) or from an inline `--body` override:
 
    ```bash
    plugins/engineering/scripts/commit-task.sh \
-     --stage=grill \
-     --subject="grill <slug>" \
-     --body-file=.hspec/tasks/<slug>/.commit-bodies/grill.md
+     --stage grill \
+     --subject "docs(commits): registrar decisões sobre filosofia de commit bodies" \
+     --body-file .hspec/tasks/<slug>/.commit-bodies/grill.md
+   ```
+
+   Inline-body variant (when no on-disk body is needed):
+
+   ```bash
+   plugins/engineering/scripts/commit-task.sh \
+     --stage grill \
+     --subject "docs(commits): registrar decisões sobre filosofia de commit bodies" \
+     --body "Travamos a filosofia em torno do porquê das decisões para preservar trilha auditável."
    ```
 
    If `commit-task.sh` exits non-zero, surface its pt-BR stderr to the user as-is, correct the invocation, and re-run. Do NOT fall back to `git add` + `git commit`.
 
-3. **Truly-final clean-tree assertion** — invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero exit, surface its pedagogical stderr to the user and stop. Do NOT attempt any compensating commit.
+4. **Truly-final clean-tree assertion** — invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero exit, surface its pedagogical stderr to the user and stop. Do NOT attempt any compensating commit.
 
 Then output:
 
@@ -210,8 +210,8 @@ If the user picks "Continuar", keep grilling. If "Concluir":
 1. Write `FINDINGS.md` per [FINDINGS-FORMAT.md](./FINDINGS-FORMAT.md). Four sections: narrative thread, out-of-scope, open-for-planner, suggested entry points.
 2. Verify `CONTEXT.md` reflects all resolved terms (catch-up pass if any were missed inline).
 3. Update `.hspec/tasks/<slug>/state.json` → `{"status": "grilled", "updated_at": "..."}`.
-4. Author `.hspec/tasks/<slug>/.commit-bodies/grill.md` from the template in Step 4 above (body REQUIRED for stage `grill`).
-5. Invoke `plugins/engineering/scripts/commit-task.sh --stage=grill --subject="grill <slug>" --body-file=.hspec/tasks/<slug>/.commit-bodies/grill.md` (no `--type` — defaults to `docs`).
+4. Author `.hspec/tasks/<slug>/.commit-bodies/grill.md` per the 0-3 prose-bullet format described in Step 4 above (file may be empty if no prose bullet is warranted).
+5. Invoke `plugins/engineering/scripts/commit-task.sh --stage grill --subject "docs(<thematic-scope>): <thematic-description>" --body-file .hspec/tasks/<slug>/.commit-bodies/grill.md` (or `--body "..."` for an inline override). The subject is thematic and NEVER includes the slug or the word `grill`.
 6. As truly-final step, invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero, surface stderr and stop.
 7. Output: "Grill concluído. N decisões registradas. Próximo passo: `/engineering:hspec-create-plan`."
 
@@ -229,7 +229,18 @@ If the user picks "Continuar", keep grilling. If "Concluir":
 
 6. **Closing AskUserQuestion is mandatory.** Never auto-conclude. The user must explicitly confirm the session is over.
 
-7. **Never run git commit, git commit --amend, or git add followed by git commit.** Always commit through `commit-task.sh --stage=grill`. If `commit-task.sh` rejects your invocation, read its pt-BR stderr and re-invoke with the correction. The clean-tree assertion (`assert-clean-tree.sh`) is the truly-final orchestration step and must not be skipped.
+7. **Never run git commit, git commit --amend, or git add followed by git commit.** Always commit through `commit-task.sh --stage grill --subject "docs(...)..."`. If `commit-task.sh` rejects your invocation, read its pt-BR stderr and re-invoke with the correction. The clean-tree assertion (`assert-clean-tree.sh`) is the truly-final orchestration step and must not be skipped.
+
+## Forbidden in the commit subject and body
+
+The following patterns are mechanically rejected by `commit-task.sh` (via `hspec_validate_subject` / `hspec_validate_body`) and are absolutely forbidden in any example, template, or live invocation this skill emits:
+
+- **H2 sections in the body template.** No `## Outcome`, no `## Decisions`, no `## Files touched`, no `## Wave summary`, no `## Summary`, no `## Locked decisions`, no `## Open for planner`, no `## Artifacts written`. The body is prose bullets only — no headings of any level.
+- **Bulleted file lists.** A bullet of the form `- path/to/file.ext` or `- bare_filename.ext` is forbidden. Bullets describe WHY, not WHAT was touched.
+- **PASS/PASS/PASS lists.** Verification check-lists belong in the audit artifact, not in the commit body.
+- **Trailers.** `Spec-Task:`, `Spec-Stage:`, and `Spec-Plan-Task:` trailers are gone. Do not append them via heredoc, `--trailer`, or any other channel.
+- **Slug-in-scope.** A subject like `docs(2026-05-17-revisar-enforcement-de-commits-hspec): ...` is forbidden. The scope is thematic (e.g. `docs(commits): ...`), never the task slug.
+- **Stage name in the subject.** Subjects like `grill <slug>`, `grill: ...`, or any subject containing the standalone token `grill` are forbidden. The stage flag (`--stage grill`) is an internal trigger; it never appears in the message text.
 
 ## Anti-patterns
 
@@ -238,7 +249,7 @@ If the user picks "Continuar", keep grilling. If "Concluir":
 - ❌ Asking questions whose answers are already in `decisions.json` — re-litigates locked decisions, wastes the user's time.
 - ❌ Putting implementation choices in `CONTEXT.md` — pollutes the glossary.
 - ❌ Suggesting `/engineering:hspec-create-plan` before the user picks "Concluir" in the AskUserQuestion.
-- ❌ Running `git commit` (or `git add` + `git commit`) directly to seal the grill — do NOT bypass `commit-task.sh --stage=grill`; the structured commit is what makes the why-trail auditable.
+- ❌ Running `git commit` (or `git add` + `git commit`) directly to seal the grill — do NOT bypass `commit-task.sh --stage grill --subject "docs(...)..."`; the structured commit is what makes the why-trail auditable.
 - ❌ Skipping `assert-clean-tree.sh` after the commit — a dirty tree at this boundary means uncommitted artifacts will contaminate the next phase.
 
 ### External web research
