@@ -1,0 +1,2 @@
+- moved task folder from .hspec/tasks/ to .hspec/tasks/archived/ and cleared active_task in .hspec/state.json
+- pointer to audit commit: 79a1610846c05b113216d00f6d78891c451bf4e2
