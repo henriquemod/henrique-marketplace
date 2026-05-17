@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "All 7 tasks (T-01..T-07) in the extracted JSON satisfy every hard rule: unique T-NN ids, non-empty name/description, non-empty files_to_touch arrays, depends_on arrays present with all references resolving to existing task ids (T-03 referenced by T-04 and T-06; T-01/T-02/T-04/T-05 referenced by T-07), non-empty verification_criteria arrays of checkable shell assertions, and no circular dependencies in the DAG. The plan is mechanically executable by a wave-based dispatcher.",
+  "issues": []
+}

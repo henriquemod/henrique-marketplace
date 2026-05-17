@@ -1,0 +1,3 @@
+- Optamos por subsumir o `pr-review-resolver` dentro do plugin hspec em vez de delegar, porque coexistência das duas skills no repo confunde leitores e o framework prevê um único owner por estágio.
+- O stage `pr-review` é dedicado (não reusamos `implement`) para preservar a auditabilidade — cada commit carrega na mensagem qual estágio do fluxo o gerou, e a leak-guard regex protege contra vazamento desse token no subject.
+- A trilha vive como `round-NN.md` por rodada (não como append-only único nem entrada em decisions.json) porque PRs têm múltiplas ondas de review e granularidade por arquivo torna cada rodada inspecionável isoladamente quando o archive empacotar a task.
