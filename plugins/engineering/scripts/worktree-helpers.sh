@@ -177,6 +177,72 @@ apply_worktree_hygiene() {
   git -C "$wt_path" config --local gc.auto 0
 }
 
+# assert_no_unexpected_deletions <worktree-path> <target-branch>
+# Compara `git diff --name-status <target>..HEAD` dentro da worktree e bloqueia
+# (exit != 0) se houver QUALQUER deleção. Variante conservadora escolhida:
+# bloquear toda linha começando com 'D' — qualquer deleção exige aprovação
+# explícita do orquestrador. Alternativa (não escolhida): permitir deleções
+# previstas via allowlist em files_to_touch. Referência: GSD #3174.
+assert_no_unexpected_deletions() {
+  local wt_path="${1:?uso: assert_no_unexpected_deletions <worktree-path> <target-branch>}"
+  local target="${2:?uso: assert_no_unexpected_deletions <worktree-path> <target-branch>}"
+
+  local deletions
+  deletions=$(git -C "$wt_path" diff --name-status "$target"..HEAD 2>/dev/null | awk '$1 ~ /^D/ { print $0 }' || true)
+  if [[ -n "$deletions" ]]; then
+    echo "UNEXPECTED_DELETIONS: worktree=$wt_path target=$target" >&2
+    echo "$deletions" >&2
+    return 20
+  fi
+  return 0
+}
+
+# revert_bulk_deletions_if_threshold <merge-commit-sha> <threshold> <allow_env_var_name>
+# Conta arquivos com status 'D' no merge commit; se >= threshold E a variável
+# de ambiente nomeada por <allow_env_var_name> NÃO estiver setada, reverte o
+# merge via `git revert --no-edit -m 1 <sha>` e retorna 21 sinalizando
+# "bulk-delete revertido". Default sugerido: threshold=5 e env var literal
+# `HSPEC_ALLOW_BULK_DELETE=1`. Referência: GSD #2384 (heurística de bulk-delete
+# como fail-safe pós-merge; thresholds maiores que 5 historicamente correlatos
+# a refactors legítimos que devem ser opt-in via env).
+revert_bulk_deletions_if_threshold() {
+  local sha="${1:?uso: revert_bulk_deletions_if_threshold <merge-sha> <threshold> <allow_env_var>}"
+  local threshold="${2:-5}"
+  local allow_var="${3:-HSPEC_ALLOW_BULK_DELETE}"
+
+  local count
+  count=$(git show --name-status --format= "$sha" 2>/dev/null | awk '$1 ~ /^D/' | wc -l | tr -d ' ')
+  count="${count:-0}"
+
+  if (( count >= threshold )); then
+    # Lê o valor da env var nomeada dinamicamente (indirect expansion).
+    local allow_val="${!allow_var:-}"
+    if [[ -z "$allow_val" ]]; then
+      echo "BULK_DELETE_DETECTED: count=$count threshold=$threshold sha=$sha — revertendo merge (defina $allow_var=1 para permitir)" >&2
+      git revert --no-edit -m 1 "$sha" >&2
+      return 21
+    fi
+    echo "BULK_DELETE_ALLOWED: count=$count threshold=$threshold sha=$sha — $allow_var setada, mantendo merge" >&2
+  fi
+  return 0
+}
+
+# assert_orchestrator_branch <expected-branch>
+# Lê `git rev-parse --abbrev-ref HEAD` no cwd e aborta (exit != 0) se diferente
+# do esperado. Drift check do orquestrador, equivalente ao GSD #3174 — evita
+# que merges escapem para a branch errada quando o usuário faz checkout
+# manual durante a execução.
+assert_orchestrator_branch() {
+  local expected="${1:?uso: assert_orchestrator_branch <expected-branch>}"
+  local current
+  current="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")"
+  if [[ "$current" != "$expected" ]]; then
+    echo "BRANCH_DRIFT: expected=$expected current=$current" >&2
+    return 22
+  fi
+  return 0
+}
+
 # print_manual_cleanup_cmd <path> <branch>
 # Emite EXATAMENTE a string literal de cleanup manual (decisão #8). Forma única.
 print_manual_cleanup_cmd() {
