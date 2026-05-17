@@ -45,16 +45,9 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 3
 fi
 
-# Locate .hspec/ by walking up from CWD until found or root reached.
-find_hspec_root() {
-  local dir
-  dir="$(pwd)"
-  while [[ "$dir" != "/" ]]; do
-    if [[ -d "$dir/.hspec" ]]; then echo "$dir"; return 0; fi
-    dir="$(dirname "$dir")"
-  done
-  return 1
-}
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/hspec_common.sh
+source "$SCRIPT_DIR/lib/hspec_common.sh"
 
 HSPEC_ROOT="$(find_hspec_root)" || { echo "Error: no .hspec/ directory found from $(pwd) upward" >&2; exit 4; }
 STATE_FILE="$HSPEC_ROOT/.hspec/state.json"

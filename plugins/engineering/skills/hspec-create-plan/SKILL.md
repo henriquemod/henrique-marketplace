@@ -155,7 +155,7 @@ Mesmo apos um gate ter sido bypassado via `--skip-*`, ou em tasks cuja `required
 For single-plan mode, this loop runs once on `PLAN.md`.
 For multi-phase mode, this loop runs once per phase, writing to `phases/NN-<slug>/PLAN.md`.
 
-Each plan emitted by `plan-builder` MUST conform to [PLAN-FORMAT.md](./PLAN-FORMAT.md): a YAML frontmatter block (`plan_id`, `task_slug`, `mode`, `phase` when applicable, `generated`, `iteration`) followed by `## Tasks` containing one `<task id="T-NN">` block per task with `<name>`, `<description>`, `<files_to_touch>`, `<depends_on>`, `<verification_criteria>`, and optional `<notes>`.
+Each plan emitted by `plan-builder` MUST conform to [PLAN-FORMAT.md](./PLAN-FORMAT.md): a YAML frontmatter block (`plan_id`, `task_slug`, `mode`, `phase` when applicable, `generated`, `iteration`) followed by `## Tasks` containing one `<task id="T-NN+">` block per task (id width `T-\d{2,}`, matching `_ID_RE` in `extract-plan.sh:71`) with `<name>`, `<description>`, `<files_to_touch>`, `<depends_on>`, `<verification_criteria>`, and optional `<notes>`.
 
 ```
 For iteration N in 1..3:

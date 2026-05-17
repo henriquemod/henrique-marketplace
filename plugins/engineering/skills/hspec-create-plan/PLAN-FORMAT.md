@@ -11,7 +11,7 @@ Canonical structure for `.hspec/tasks/<slug>/PLAN.md` (single-plan mode) or `.hs
 A PLAN.md is exactly two things, in this order:
 
 1. A **YAML frontmatter block** delimited by `---` on its own line at the top and another `---` line that closes it.
-2. A **body** containing one or more `<task id="T-NN">…</task>` XML blocks (typically under a `## Tasks` heading, though only the blocks themselves are parsed).
+2. A **body** containing one or more `<task id="T-NN+">…</task>` XML blocks — id width is two-or-more digits, matching the regex `T-\d{2,}` enforced by `extract-plan.sh:71` (typically under a `## Tasks` heading, though only the blocks themselves are parsed).
 
 Anything else (prose, headings, summaries) is allowed but ignored by the parser.
 
@@ -60,7 +60,7 @@ The body should contain a `## Tasks` heading followed by one `<task>` block per 
 </task>
 ```
 
-Required children: `<name>`, `<description>`, `<files_to_touch>`, `<depends_on>`, `<verification_criteria>`.
+Required children: `<name>`, `<description>`, `<files_to_touch>`, `<depends_on>`, `<verification_criteria>` — must match `_REQUIRED_CHILDREN` in `extract-plan.sh:73`.
 Optional child: `<notes>`.
 
 `<files_to_touch>` and `<verification_criteria>` carry a markdown bullet list as text content (one `- item` per line). `<depends_on>` is a CSV of task ids (`T-01, T-02`) or empty (`<depends_on></depends_on>`) — never omitted.

@@ -28,6 +28,8 @@ Por D11 esta skill **não transiciona status da task** — a task continua `gril
 2. A skill executa mesmo quando `state.json.ui.required` é `false` — escape hatch documentado em D4. A flag é introduzida em phase 03; nesta fase a ausência da chave é tolerada (skill roda silenciosamente).
 3. **Não** é exigido status específico — diferente de `/engineering:hspec-research`, esta skill não asserta `grilled`. A task permanece em `grilled` durante toda a execução (D11). Nenhum `hspec-state.sh assert` ou `transition` é invocado.
 
+> **Schema oracle:** O bloco `ui` em `state.json` segue o shape de 5 campos (`status`, `ran_at`, `backend`, `skipped_reason`, `required`) declarado em `plugins/engineering/scripts/hspec-state.sh:54-69` — paralelo ao bloco `research`. Esta skill não re-declara o schema; consulte o oráculo. A divergência de gating vs `hspec-research` (esta skill não transiciona status) permanece governada por D11.
+
 ## Step 1 — Dispatch Codex (programmatic track)
 
 Invoque o dispatcher com o prompt auxiliar deste skill:

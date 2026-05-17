@@ -4,7 +4,7 @@
 # Single structured entry point (Conventional Commits, NO Spec-* trailers):
 #
 #   commit-task.sh --stage <stage> [--type <type>] --subject "<text>" \
-#                  [--body "<inline>" | --body-file <path>] [--plan-task T-XX] \
+#                  [--body "<inline>" | --body-file <path>] [--plan-task T-NN+] \
 #                  [--slug <slug>]
 #
 # Behavior:
@@ -44,7 +44,7 @@ usage() {
   cat >&2 <<'EOF'
 Uso:
   commit-task.sh --stage <stage> [--type <type>] --subject "<conventional commits header>" \
-                 [--body "<inline>" | --body-file <arquivo>] [--plan-task T-XX] \
+                 [--body "<inline>" | --body-file <arquivo>] [--plan-task T-NN+] \
                  [--slug <slug>]
 
 Stages válidos: new-task, grill, create-plan, plan, implement-plan, implement,

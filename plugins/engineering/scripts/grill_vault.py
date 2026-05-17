@@ -9,9 +9,10 @@ de grill:
   `CONTEXT.md` (termos de contexto), `adr/<id>.md` (Architecture Decision Records),
   e `tasks/<slug>/` (snapshots de tasks arquivadas).
 - D6 (Env-aware dual-write): mutações são aplicadas tanto no repo quanto no vault
-  quando o ambiente expõe `HSPEC_VAULT_ROOT` (ou equivalente), preservando paridade
-  entre as duas fontes; quando o vault não está configurado, o script degrada para
-  operação somente-repo sem falhar.
+  quando o ambiente expõe `SPEC_OBSIDIAN_VAULT` (nome canônico da env consumida em
+  `_resolve_vault_root`, ver linha ~118), preservando paridade entre as duas fontes;
+  quando o vault não está configurado, o script degrada para operação somente-repo
+  sem falhar.
 - D7 (Single Python script com subcomandos): em vez de múltiplos shell scripts
   específicos por operação, toda a superfície granular vive aqui como subcomandos
   `argparse`, facilitando descoberta (`--help` global) e teste.

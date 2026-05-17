@@ -222,6 +222,8 @@ To edit a section of an existing ADR:
 plugins/engineering/scripts/grill_vault.py adr set-section --id <ID> --section <SECTION> --body "..."
 ```
 
+The accepted `<SECTION>` values are the enum `ADR_SECTIONS = ("Status", "Context", "Decision", "Consequences")` declared in `grill_vault.py:552` (source of truth for both `--section` choices and rendered ADR headers).
+
 Use the format in [ADR-FORMAT.md](./ADR-FORMAT.md). When unsure, skip — ADRs are precious.
 
 ## Synthesis-check (gate-required flags)

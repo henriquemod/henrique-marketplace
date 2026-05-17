@@ -55,17 +55,24 @@
 #                       "Open for planner"). NÃO confundir com `status`: required
 #                       é a flag que arma o gatekeeper de hspec-create-plan;
 #                       status é o resultado da execução do gate.
-#   ui                  bloco flat top-level paralelo a `research`, sem `status`
+#   ui                  bloco flat top-level paralelo a `research` (mesmo shape de 5 campos)
+#     status            completed | skipped | failed | not-needed — NOTA: o gate UI
+#                       atual NÃO escreve este campo (artifact-on-disk-as-truth via
+#                       presença de UI-RESEARCH.md); presente no schema apenas para
+#                       paridade estrutural com `research`. "Skip" é decisão de
+#                       runtime (flag --skip-ui-phase de hspec-create-plan) e NUNCA
+#                       é persistida neste bloco.
+#     ran_at            ISO-8601 UTC ou null — não escrito pelo gate atual (ver `status`)
+#     backend           "codex" ou null — não escrito pelo gate atual (ver `status`)
+#     skipped_reason    flag | no-marker | user-aborted-after-failure ou null —
+#                       não escrito pelo gate atual (ver `status`)
 #     required          bool (ui.required) — escrito pela synthesis-check do grill
 #                       (D4) quando anchor terms de UI batem em TASK.md/FINDINGS.md/
-#                       decisions.json.
-#                       Leitores DEVEM tratar bloco ausente como `required: false`
-#                       (default de tasks predando o schema, por D3 + FINDINGS
-#                       "Open for planner"). Completude do gate UI é inferida
-#                       pela PRESENÇA do arquivo UI-RESEARCH.md na raiz da task,
-#                       NÃO por um campo `completed` aqui — artifact-on-disk-as-truth.
-#                       "Skip" é uma decisão de runtime (flag --skip-ui-phase de
-#                       hspec-create-plan) e NUNCA é persistida neste bloco.
+#                       decisions.json. Leitores DEVEM tratar bloco ausente como
+#                       `required: false` (default de tasks predando o schema, por
+#                       D3 + FINDINGS "Open for planner"). Completude do gate UI é
+#                       inferida pela PRESENÇA de UI-RESEARCH.md na raiz da task —
+#                       artifact-on-disk-as-truth.
 #
 # Exit codes:
 #   0  ok
