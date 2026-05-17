@@ -1,0 +1,2 @@
+- Fecha o stage `implement-plan` com IMPLEMENTATION.md sumarizando as duas fases (14 tasks, 4+4 waves) e a única downgrade registrada (Wave 3 da fase 02 rodou sequencial por overlap em grill_vault.py).
+- Commit terminal espelha o padrão do audit: state.json transiciona para `implemented` no mesmo commit que o IMPLEMENTATION.md para evitar state sujo pós-stage.
