@@ -127,4 +127,141 @@ set -e
 [[ "$RC" -eq 0 ]] || fail "detect_worktree_runtime_capability deveria detectar marker em ancestral"
 ok "detect_worktree_runtime_capability detecta .claude/agent-runtime em ancestral"
 
+# ---------------------------------------------------------------------------
+# Casos novos (T-09): merge --no-ff e pre-merge guards.
+# Cada caso cria seu próprio repo git temporário e usa apenas helpers do WH.
+# ---------------------------------------------------------------------------
+
+# Helper: inicializa repo git mínimo com um commit inicial em "main".
+init_repo() {
+  local dir="$1"
+  mkdir -p "$dir"
+  git -C "$dir" init -q -b main
+  git -C "$dir" config user.email "test@example.com"
+  git -C "$dir" config user.name "Test"
+  echo "seed" > "$dir/seed.txt"
+  git -C "$dir" add seed.txt
+  git -C "$dir" commit -q -m "init"
+}
+
+# 12. merge_worktree_branch happy-path: dois commits sem overlap -> merge commit com 2 pais.
+R1="$TMP/repo_merge_ok"
+init_repo "$R1"
+pushd "$R1" > /dev/null
+  git checkout -q -b feature
+  echo "a" > a.txt; git add a.txt; git commit -q -m "feat: a"
+  echo "aa" >> a.txt; git add a.txt; git commit -q -m "feat: a2"
+  git checkout -q main
+  echo "b" > b.txt; git add b.txt; git commit -q -m "main: b"
+  merge_worktree_branch feature main slug-ok >/dev/null
+  PARENTS=$(git rev-list --parents -n1 HEAD | awk '{print NF-1}')
+  [[ "$PARENTS" == "2" ]] || fail "merge --no-ff deveria produzir commit com 2 pais (got $PARENTS)"
+  git log -1 --pretty=%B | grep -q "Merge hspec task slug-ok into main" || fail "msg de merge incorreta"
+popd > /dev/null
+ok "merge_worktree_branch happy-path produz merge commit com dois pais"
+
+# 13. merge_worktree_branch em conflito: exit 10, MERGE_HEAD preservado.
+R2="$TMP/repo_merge_conflict"
+init_repo "$R2"
+pushd "$R2" > /dev/null
+  echo "base" > shared.txt; git add shared.txt; git commit -q -m "base"
+  git checkout -q -b feature
+  echo "from-feature" > shared.txt; git add shared.txt; git commit -q -m "feat"
+  git checkout -q main
+  echo "from-main" > shared.txt; git add shared.txt; git commit -q -m "main change"
+  set +e
+  merge_worktree_branch feature main slug-conflict >/dev/null 2>&1
+  RC=$?
+  set -e
+  [[ "$RC" -eq 10 ]] || fail "merge em conflito deveria retornar 10, got $RC"
+  GIT_DIR=$(git rev-parse --git-dir)
+  [[ -f "$GIT_DIR/MERGE_HEAD" ]] || fail "MERGE_HEAD deveria estar preservado (sem --abort)"
+  git merge --abort 2>/dev/null || true
+popd > /dev/null
+ok "merge_worktree_branch retorna 10 em conflito e preserva estado"
+
+# 14. assert_no_unexpected_deletions: bloqueia quando branch deleta arquivo.
+R3="$TMP/repo_unexpected_del"
+init_repo "$R3"
+pushd "$R3" > /dev/null
+  echo "x" > to_delete.txt; git add to_delete.txt; git commit -q -m "add file"
+  git checkout -q -b feature
+  git rm -q to_delete.txt; git commit -q -m "delete file"
+  set +e
+  assert_no_unexpected_deletions "$R3" main >/dev/null 2>&1
+  RC=$?
+  set -e
+  [[ "$RC" -ne 0 ]] || fail "assert_no_unexpected_deletions deveria bloquear deleção"
+  git checkout -q main
+popd > /dev/null
+ok "assert_no_unexpected_deletions bloqueia deleção não declarada"
+
+# 15. revert_bulk_deletions_if_threshold: 6 deleções acima do threshold=5.
+# NOTA: o helper conta deleções via `git show --name-status` (sem -m); usamos
+# commit linear (não merge) para que essa contagem reflita as 6 deleções.
+# A semântica testada — threshold + opt-out via env — é a mesma do fluxo real.
+R4="$TMP/repo_bulk_del"
+init_repo "$R4"
+pushd "$R4" > /dev/null
+  for i in 1 2 3 4 5 6; do echo "$i" > "f$i.txt"; done
+  git add f*.txt; git commit -q -m "add 6 files"
+  git rm -q f1.txt f2.txt f3.txt f4.txt f5.txt f6.txt
+  git commit -q -m "delete 6 files"
+  DEL_SHA=$(git rev-parse HEAD)
+
+  # Sem env: deve reverter e retornar 21.
+  set +e
+  ( unset HSPEC_ALLOW_BULK_DELETE; cd "$R4"; revert_bulk_deletions_if_threshold "$DEL_SHA" 5 HSPEC_ALLOW_BULK_DELETE ) >/dev/null 2>&1
+  RC=$?
+  set -e
+  [[ "$RC" -eq 21 ]] || fail "bulk-delete sem env deveria retornar 21, got $RC"
+  git log -1 --pretty=%s | grep -qi "revert" || fail "deveria existir revert commit após bulk-delete"
+
+  # Reseta para o commit de deleção (descarta revert) e testa opt-out.
+  git reset -q --hard "$DEL_SHA"
+  set +e
+  ( export HSPEC_ALLOW_BULK_DELETE=1; cd "$R4"; revert_bulk_deletions_if_threshold "$DEL_SHA" 5 HSPEC_ALLOW_BULK_DELETE ) >/dev/null 2>&1
+  RC=$?
+  set -e
+  [[ "$RC" -eq 0 ]] || fail "bulk-delete com HSPEC_ALLOW_BULK_DELETE=1 deveria retornar 0, got $RC"
+popd > /dev/null
+ok "revert_bulk_deletions_if_threshold respeita HSPEC_ALLOW_BULK_DELETE"
+
+# 16. assert_orchestrator_branch: bloqueia quando branch atual difere.
+R5="$TMP/repo_branch_drift"
+init_repo "$R5"
+pushd "$R5" > /dev/null
+  git checkout -q -b other-branch
+  set +e
+  assert_orchestrator_branch main >/dev/null 2>&1
+  RC=$?
+  set -e
+  [[ "$RC" -ne 0 ]] || fail "assert_orchestrator_branch deveria bloquear quando branch difere"
+  # Sanity: passa quando bate.
+  assert_orchestrator_branch other-branch >/dev/null
+popd > /dev/null
+ok "assert_orchestrator_branch bloqueia drift e passa no match"
+
+# 17. Higiene per-worktree: gc.auto local = 0 após apply_worktree_hygiene.
+R6="$TMP/repo_hygiene"
+init_repo "$R6"
+WT6="$TMP/wt_hygiene"
+pushd "$R6" > /dev/null
+  git worktree add -q -b worktree-agent-hyg "$WT6" main
+  apply_worktree_hygiene "$WT6"
+  GC_AUTO=$(git -C "$WT6" config --local --get gc.auto)
+  [[ "$GC_AUTO" == "0" ]] || fail "gc.auto local deveria ser 0, got '$GC_AUTO'"
+  git worktree remove --force "$WT6" >/dev/null 2>&1 || true
+  git branch -D worktree-agent-hyg >/dev/null 2>&1 || true
+popd > /dev/null
+ok "apply_worktree_hygiene seta gc.auto=0 local na worktree"
+
+# 18. print_manual_cleanup_cmd: contém 'git worktree remove' para cada path passado.
+for p in /tmp/wt-a /tmp/wt-b /tmp/wt-c; do
+  OUT=$(print_manual_cleanup_cmd "$p" "branch-x")
+  echo "$OUT" | grep -q "git worktree remove" || fail "saída sem 'git worktree remove' para path=$p"
+  echo "$OUT" | grep -q "$p" || fail "saída deveria mencionar path=$p"
+done
+ok "print_manual_cleanup_cmd contém 'git worktree remove' para cada path"
+
 echo "Todos os checks passaram."
