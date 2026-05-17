@@ -5,14 +5,6 @@ description: Use when an hspec task is in 'planned' state and ready for executio
 
 > **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
 
-## Bootstrap caveat
-
-The worktree-aware dispatch documented below was itself bootstrapped by the task
-`2026-05-16-add-worktree-support-to-hspec`. That task was executed WITHOUT
-worktree isolation by design (the feature did not exist yet at execution time).
-All subsequent tasks executed by this skill — once `use_worktrees=true` is
-respected — follow the worktree-aware flow described here.
-
 ## Pre-conditions and state transitions
 
 This section absorbs the state-gating and orchestration guarantees previously enforced by the `/engineering:hspec-implement-plan` command wrapper. The skill MUST perform these checks itself before any wave dispatch.
