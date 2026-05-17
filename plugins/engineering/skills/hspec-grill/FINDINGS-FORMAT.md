@@ -39,6 +39,21 @@ constraints already locked.>
 
 - ...
 
+### Needs external research
+
+<Optional sub-section. Present only when the grill identified open
+questions that require *external* facts (current API behavior, library
+versions, vendor docs, ecosystem conventions) — i.e. things the
+codebase and the conversation cannot answer. Each bullet is a concrete
+question that will be sent **verbatim** as the briefing to the
+research backend (Codex/Gemini). Optional nested bullets refine the
+question into specific sub-questions.>
+
+- Does the Codex CLI `--json` flag stream events incrementally or only emit a final envelope?
+  - If incremental: what is the event schema?
+  - If final-only: what is the typical latency for a 4k-token briefing?
+- Latest stable version of `@anthropic-ai/sdk` and any breaking changes since 0.30.x?
+
 ## 4. Suggested entry points
 
 <Bullets. Files/modules/symbols the grill already touched or
@@ -60,6 +75,10 @@ discovery work. Format: `path/to/file:purpose`.>
 4. **Open-for-planner is bounded.** Each item must have at least one constraint from the grill that narrows the planner's choice space. Otherwise it's just "the planner figures it out" — which is the default and doesn't belong here.
 
 5. **No new decisions in FINDINGS.md.** If a decision is real, it must have a corresponding entry in `decisions.json`. The grill agent must call `add-decision.sh` first, then reference the id in the narrative.
+
+6. **`### Needs external research` is optional and additive.** Absence of the sub-section — or its presence with no bullets — means no external research is needed, and downstream gates treat it as `not-needed`. Legacy FINDINGS files written before this sub-section existed remain fully valid; the format is backward-compatible.
+
+7. **The sub-section content is the briefing.** Whatever bullets appear under `### Needs external research` are sent **literally, with no transformation, summarization, or rewriting** to the research backend. The grill must phrase each bullet as a self-contained question that a backend agent can act on without additional context from this document.
 
 ## Anti-patterns
 
