@@ -1,0 +1,10 @@
+{
+  "status": "initialized",
+  "updated_at": "2026-05-17T21:42:05Z",
+  "jira": {
+    "ticket": null,
+    "summary": null,
+    "origin": null,
+    "opted_out": true
+  }
+}
