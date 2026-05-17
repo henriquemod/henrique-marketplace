@@ -1,0 +1,3 @@
+- Optamos por cutover forward-only (sem flag `merge_strategy`) porque toggle proliferation é vetor conhecido de complexidade e não há tasks hspec em vôo que justifiquem migração ao vivo — rollback fica por `git revert`.
+- Pre-merge rebase é responsabilidade do executor, não do orquestrador, para preservar o contexto fresco da task no agente que de fato escreveu o diff e impedir a sugestão tóxica "deleta worktree, refaz local" que originou esta revisão.
+- Importamos só seis dos sete pre-merge guards do GSD e adiamos o resurrection guard (#2501): o caso é raro o suficiente para que o custo de implementar e testar agora supere o valor agregado nesta janela de mudança.

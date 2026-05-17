@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "All 10 tasks in the extracted canonical JSON satisfy the hard rules: each has a well-formed T-NN id (no duplicates), a non-empty name and description, a non-empty files_to_touch array of strings, a depends_on array referencing only existing ids, and a non-empty verification_criteria array of strings. The dependency graph is acyclic (T-01 and T-04 are roots; subsequent tasks fan out forward without cycles). The plan is mechanically executable by a wave-based dispatcher.",
+  "issues": []
+}
