@@ -104,32 +104,46 @@ task_touches_submodule() {
   return 1
 }
 
-# cherry_pick_worktree_branch <branch> <target_branch>
-# Aplica em <target_branch> todos os commits exclusivos de <branch> via
-# `git cherry-pick <first>..<last>`. Em conflito, aborta com
-# `git cherry-pick --abort` e retorna exit != 0 com mensagem estruturada.
-cherry_pick_worktree_branch() {
-  local branch="${1:?uso: cherry_pick_worktree_branch <branch> <target_branch>}"
-  local target="${2:?uso: cherry_pick_worktree_branch <branch> <target_branch>}"
+# merge_worktree_branch <branch> <target_branch> [slug]
+# Integra <branch> em <target_branch> via `git merge --no-ff` a partir do
+# target branch do orquestrador (assume-se que o caller já fez checkout no
+# target). Usa mensagem padronizada "Merge hspec task <slug> into <target>".
+# Em conflito, NÃO chama `git merge --abort` — deixa o estado para inspeção
+# manual — e retorna 10. Para outras falhas de merge, retorna 2.
+merge_worktree_branch() {
+  local branch="${1:?uso: merge_worktree_branch <branch> <target_branch> [slug]}"
+  local target="${2:?uso: merge_worktree_branch <branch> <target_branch> [slug]}"
+  local slug="${3:-$branch}"
 
-  local range="$target..$branch"
+  # Verifica se há commits exclusivos para integrar.
   local commits
-  commits=$(git rev-list --reverse "$range" 2>/dev/null || true)
+  commits=$(git rev-list --reverse "$target..$branch" 2>/dev/null || true)
   if [[ -z "$commits" ]]; then
-    echo "INFO: nenhum commit exclusivo em $branch para aplicar em $target" >&2
+    echo "INFO: nenhum commit exclusivo em $branch para mergear em $target" >&2
     return 0
   fi
 
-  local first last
-  first=$(echo "$commits" | head -n1)
-  last=$(echo "$commits" | tail -n1)
+  local msg="Merge hspec task $slug into $target"
 
-  if ! git cherry-pick "${first}^..${last}"; then
-    git cherry-pick --abort 2>/dev/null || true
-    echo "CHERRY_PICK_CONFLICT: branch=$branch target=$target range=${first}^..${last}" >&2
+  if ! git merge --no-ff -m "$msg" "$branch"; then
+    # Detecta conflito de merge (presença de MERGE_HEAD) e devolve código 10.
+    local git_dir
+    git_dir="$(git rev-parse --git-dir 2>/dev/null || echo ".git")"
+    if [[ -f "$git_dir/MERGE_HEAD" ]]; then
+      echo "MERGE_CONFLICT: branch=$branch target=$target — estado preservado para inspeção (não foi feito merge --abort)" >&2
+      return 10
+    fi
+    echo "MERGE_ERROR: branch=$branch target=$target" >&2
     return 2
   fi
   return 0
+}
+
+# cherry_pick_worktree_branch — shim de compatibilidade legado.
+# Delega para merge_worktree_branch. Mantido porque test_worktree_helpers.sh
+# e hspec-implement-plan/SKILL.md ainda referenciam o nome antigo.
+cherry_pick_worktree_branch() {
+  merge_worktree_branch "$@"
 }
 
 # cleanup_worktree_silent <path> <branch>
