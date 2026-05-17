@@ -128,9 +128,39 @@ For multi-phase: phases also have `depends_on`. Process phases in order; within 
 
 ## Step 2 — Execute waves (worktree-aware dispatch)
 
+> **Reversão da decisão #6.** A task arquivada
+> `2026-05-16-add-worktree-support-to-hspec` consagrou cherry-pick + histórico
+> linear como mecanismo de merge-back. Esta seção reverte aquela decisão: o
+> merge-back agora é `git merge --no-ff` precedido por pre-merge rebase no
+> próprio worktree do executor. Toda menção residual a "cherry-pick" abaixo
+> existe apenas como nota histórica/cross-ref.
+
+### Wave contract
+
+Wave N deve estar **totalmente merged-back e com worktrees removidos** antes de
+qualquer dispatch de wave N+1. Cross-wave parallelism é proibido — é a guard
+(f) consagrada pela decisão #4. O orquestrador valida isso via
+`hspec-state.sh read-implementation` (stage de todas as tasks da wave N
+== `merged` ou `failed`) antes de chamar `compute-waves.sh` para a próxima.
+
+### Single-writer do orquestrador
+
+Os arquivos abaixo SÓ podem ser escritos pelo orquestrador. O executor pode
+ler livremente, mas qualquer `git add`/edição direta a partir do worktree é
+violação de contrato:
+
+- `.hspec/tasks/<slug>/IMPLEMENTATION.md`
+- `.hspec/tasks/<slug>/state.json` (per-task)
+- `.hspec/tasks/<slug>/decisions.json`
+- Qualquer `PLAN.md` de multi-phase (incluindo `phases/*/PLAN.md`)
+
+O executor escreve apenas: arquivos sob `files_to_touch`, o body file em
+`.hspec/tasks/<slug>/.commit-bodies/T-XX.md`, e — em caso de conflito de
+rebase — o `<worktree-root>/.hspec-rebase-conflict.json`.
+
 All helpers below live in
 `plugins/engineering/scripts/worktree-helpers.sh`. The orchestrator MUST source
-or shell out to that script; it MUST NOT re-implement overlap/cherry-pick/
+or shell out to that script; it MUST NOT re-implement overlap/merge-back/
 cleanup logic inline.
 
 ### Step 2.0 — Mode question (Q1), calibrated by plan complexity
@@ -172,8 +202,8 @@ For each wave, BEFORE spawning anything:
    plugins/engineering/scripts/worktree-helpers.sh detect_intra_wave_overlap <canonical-json> <wave-index>
    ```
    If stdout begins with `OVERLAP:`, downgrade the ENTIRE wave to
-   sequential-without-worktree (cherry-pick can't safely merge overlapping
-   files_to_touch). Emit an informative message to the user — this does NOT
+   sequential-without-worktree (merge --no-ff não resolve overlapping
+   files_to_touch sem conflito determinístico). Emit an informative message to the user — this does NOT
    block; other waves are unaffected.
 
 2. **Submodule check.** Compute once per execution:
@@ -231,9 +261,41 @@ worktree path. Apply the same hybrid policy as before:
 
   Reverter/Refazer → `cleanup_worktree_silent <path> <branch>`.
 
-### Step 2.4 — Commit + cherry-pick merge-back
+### Step 2.4 — Commit + pre-merge rebase + merge-back
 
-The executor — running inside its isolated worktree — performs the per-task commit procedure below, then the orchestrator cherry-picks the resulting commit back to the main hspec branch. `commit-task.sh` resolves `.hspec/` via `find_hspec_root` walking up, so it works correctly inside any worktree of the same repo.
+The executor — running inside its isolated worktree — performs the per-task
+commit procedure, then does a **pre-merge rebase** against the target branch
+inside the worktree, and only then the orchestrator does `git merge --no-ff`
+back to the main hspec branch. `commit-task.sh` resolves `.hspec/` via
+`find_hspec_root` walking up, so it works correctly inside any worktree of
+the same repo.
+
+Sequência canônica (executor → orquestrador):
+
+1. **Executor commita** no branch da task (`worktree-agent-<id>`) dentro do
+   worktree via o procedimento `commit-task.sh` documentado abaixo.
+2. **Executor faz pre-merge rebase** dentro do worktree:
+   ```
+   git fetch origin <target>
+   git rebase origin/<target>
+   ```
+3. **Rebase OK** → executor sinaliza stage=`rebased` e termina.
+4. **Rebase falha** → executor escreve
+   `<worktree-root>/.hspec-rebase-conflict.json` conforme o schema documentado
+   em `~/.claude/get-shit-done/references/rebase-conflict-report.md`. O
+   executor **NÃO** roda `git rebase --abort`, **NÃO** roda `git stash`,
+   **NÃO** roda `git reset --hard`. Sai com código não-zero deixando o
+   worktree no estado de conflito para inspeção.
+5. **Orquestrador**, ao receber o controle:
+   - Se existir `<worktree-root>/.hspec-rebase-conflict.json` → aplica a
+     política de aborto da decisão #7 (T-08) e NÃO faz merge.
+   - Se não existir (rebase OK) → executa, em ordem estrita:
+     1. `assert_orchestrator_branch` (guard a/b/c de T-03).
+     2. `assert_no_unexpected_deletions` (guard d).
+     3. `merge_worktree_branch <worktree-agent-id-branch> <target-branch>`
+        (T-01 — internamente faz `git merge --no-ff --no-edit`).
+     4. `revert_bulk_deletions_if_threshold` (guard e — pós-merge).
+     5. `cleanup_worktree_silent <path> <branch>` (happy-path silencioso).
 
 #### Per-task commit procedure (inside the worktree)
 
@@ -284,22 +346,31 @@ The body file is REQUIRED (decision 3). Procedure:
 
 **There is NO separate wave-summary commit, and NO `## Wave summary` H2 block in any commit body.** The wave recap lives in `IMPLEMENTATION.md` (canonical location). If a per-task commit body needs to acknowledge cross-task context, fold it into a single prose bullet — never as an H2 section, never as a bulleted list of task IDs with PASS/FAIL outcomes. Do NOT invoke `commit-task.sh` a second time after the last per-task commit just to record a summary.
 
-#### Cherry-pick merge-back (orchestrator)
+#### Merge-back (orchestrator)
 
-Once stage is `committed`, the orchestrator merges back:
-```
-plugins/engineering/scripts/worktree-helpers.sh cherry_pick_worktree_branch \
-  <worktree-agent-id-branch> <target-branch>
-```
-History stays linear (no `--no-ff` merges) — this is the deliberate divergence
-from GSD documented in decision #6.
+Once stage is `rebased` (executor terminou pre-merge rebase com sucesso),
+o orquestrador executa, em ordem estrita, **sem reorder e sem skip**:
 
-- **Cherry-pick OK** → set stage=`merged` then call
-  `cleanup_worktree_silent <path> <branch>` (silent happy-path cleanup).
-- **Cherry-pick conflict** → ABORT the wave, leave the worktree on disk,
-  surface a diff inspection command AND the literal manual cleanup string
-  from `print_manual_cleanup_cmd`. Stage stays at the last successful step;
-  user resolves manually before re-entry.
+```
+plugins/engineering/scripts/worktree-helpers.sh assert_orchestrator_branch <target-branch>
+plugins/engineering/scripts/worktree-helpers.sh assert_no_unexpected_deletions <worktree-agent-id-branch>
+plugins/engineering/scripts/worktree-helpers.sh merge_worktree_branch <worktree-agent-id-branch> <target-branch>
+plugins/engineering/scripts/worktree-helpers.sh revert_bulk_deletions_if_threshold
+plugins/engineering/scripts/worktree-helpers.sh cleanup_worktree_silent <path> <branch>
+```
+
+`merge_worktree_branch` (T-01) internamente faz `git merge --no-ff --no-edit`
+no target — o merge commit é parte do contrato e substitui o cherry-pick
+linear que vinha da decisão #6.
+
+- **Merge OK** → após `revert_bulk_deletions_if_threshold` e
+  `cleanup_worktree_silent`, set stage=`merged`.
+- **Merge conflict** ou guard fail (a/b/c/d/e) → ABORT a wave, deixa o
+  worktree em disco, emite `print_manual_cleanup_cmd` literal. Stage
+  permanece no último passo bem-sucedido; usuário resolve manualmente antes
+  de re-entrar.
+- **`.hspec-rebase-conflict.json` presente no worktree** → ABORT antes
+  mesmo de chamar qualquer guard (política da decisão #7, detalhes em T-08).
 
 ### Step 2.5 — Legacy sequential-on-main lane
 
@@ -309,8 +380,10 @@ task that touches a submodule. Behavior is identical to the pre-worktree
 skill: dispatch in-process, verifier inline, then the **orchestrator**
 performs the per-task commit procedure from Step 2.4 (steps a–e: body
 file, subject form, type selection, `commit-task.sh --stage implement-plan ...`,
-`assert-clean-tree.sh`) directly on the main hspec branch — no worktree,
-no cherry-pick. The wave recap lives in `IMPLEMENTATION.md`, not in any commit body H2.
+`assert-clean-tree.sh`) directly on the main hspec branch — no worktree.
+Não há merge nesta lane porque a task já está no branch alvo; o `git merge --no-ff`
+descrito em Step 2.4 só se aplica à lane com worktree. The wave recap lives in
+`IMPLEMENTATION.md`, not in any commit body H2.
 
 ### Executor subagent prompt skeleton
 
@@ -344,11 +417,36 @@ yourself, do NOT include the slug or the word `implement`/`implement-plan`
 in the subject, and do NOT fall back to `git commit` or
 `commit-task.sh -m "..."`. After the
 commit, run plugins/engineering/scripts/assert-clean-tree.sh to confirm
-no residue. The orchestrator will cherry-pick your commit back to the
-main hspec branch and clean up the worktree.
+no residue.
 
-Do NOT touch files outside files_to_touch unless the task description
-explicitly requires it.
+After `assert-clean-tree.sh` passes, you MUST perform a pre-merge rebase
+inside this same worktree against the target branch. Run literally:
+
+  git fetch && git rebase <target>
+
+(o orquestrador injeta `<target>` no prompt). FORBIDDEN dentro do worktree,
+sem exceção:
+
+  - `git stash` (qualquer subcomando)
+  - `git reset --hard`
+  - `git rebase --abort` em caso de conflito (deixe o estado para inspeção)
+  - `cd` para fora do worktree (ver worktree-path-safety abaixo)
+
+Se o rebase tiver conflitos, NÃO tente resolver, NÃO faça abort. Escreva um
+arquivo `<worktree-root>/.hspec-rebase-conflict.json` conforme o schema
+documentado em
+~/.claude/get-shit-done/references/rebase-conflict-report.md
+(campos: task_id, branch, target, conflicted_paths[], rebase_head, message),
+e saia com código não-zero. O orquestrador aplica a política de aborto e
+NÃO faz merge.
+
+Se o rebase passou limpo, sinalize `rebased` e termine — o orquestrador
+fará `git merge --no-ff` a partir do branch da task e removerá o worktree.
+
+Path-safety completo (cwd-drift, HEAD assertion, absolute-path guards) está
+em ~/.claude/get-shit-done/references/worktree-path-safety.md — siga
+literal. Do NOT touch files outside files_to_touch unless the task
+description explicitly requires it.
 
 <task-spec>...</task-spec>
 <context>PLAN.md path: ..., decisions.json path: ..., adrs: ...</context>
@@ -393,7 +491,7 @@ After the last wave completes, fechar o stage com um commit terminal dedicado ao
 
 ## Hard rules
 
-1. **Hard invariant (literal):** `executors commit only inside their isolated worktree`; merge-back is the orchestrator's responsibility. When `use_worktrees=true` and the worktree lane is active, the executor invokes `commit-task.sh` inside its own `worktree-agent-<id>` branch — never on the main hspec branch. The orchestrator owns the cherry-pick to the target branch and only then sets stage=`merged`. In the legacy sequential-on-main lane (Step 2.5), the orchestrator commits after verifier approval as before. Either way, no "broken" commits land on the main hspec branch when a verifier catches a major deviation.
+1. **Hard invariant (literal):** `executors commit only inside their isolated worktree`; merge-back is the orchestrator's responsibility. When `use_worktrees=true` and the worktree lane is active, the executor invokes `commit-task.sh` inside its own `worktree-agent-<id>` branch — never on the main hspec branch. The orchestrator owns the `git merge --no-ff` to the target branch (preceded por pre-merge rebase no worktree do executor) e só então marca stage=`merged`. In the legacy sequential-on-main lane (Step 2.5), the orchestrator commits after verifier approval as before. Either way, no "broken" commits land on the main hspec branch when a verifier catches a major deviation.
 
 2. **Verifier runs inline.** Never batch all verifications at the end — the whole point of inline verification is catching deviations before they cascade.
 
@@ -428,7 +526,8 @@ Git history has N commits produced by `commit-task.sh`, one per task.
 - ❌ Parsing `PLAN.md` with regex/grep inside the skill — use `extract-plan.sh`.
 - ❌ Recomputing wave ordering by hand — use `compute-waves.sh`.
 - ❌ Running all tasks in sequence even when `depends_on` is empty — wastes parallelism.
-- ❌ Letting the executor commit before the verifier runs, or anywhere other than inside its isolated worktree — both break the verifier-then-cherry-pick gate. In the legacy lane (Step 2.5), the orchestrator commits; in the worktree lane, the executor commits inside the worktree only.
+- ❌ Letting the executor commit before the verifier runs, or anywhere other than inside its isolated worktree — both break the verifier-then-merge-back gate. In the legacy lane (Step 2.5), the orchestrator commits; in the worktree lane, the executor commits inside the worktree only.
+- ❌ Rodar `git stash`, `git reset --hard` ou `git rebase --abort` dentro do worktree do executor — viola o contrato de pre-merge rebase de Step 2.4 e descarta evidência de conflito.
 - ❌ Hand-formatting commit prefixes — bypasses `commit-task.sh` and breaks audit's `git log` filter.
 - ❌ Skipping the verifier on "obvious" tasks — that's exactly where bugs hide.
 - ❌ Auto-accepting `major` deviations to "keep things moving" — destroys the audit trail.
