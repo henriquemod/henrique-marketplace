@@ -124,6 +124,22 @@
         "plugins/engineering/scripts/commit-task.sh:197",
         "245"
       ]
+    },
+    {
+      "id": 9,
+      "question": "T-07 commit unexpectedly bundled T-08's SKILL.md changes — split or accept?",
+      "decision": "Accept the bundle. Commit e2e7a95 covers both T-07 (hspec-audit SKILL.md migration) and T-08 (hspec-implement-plan SKILL.md migration). Both passed the verifier independently in the same wave, both bodies were written and recorded; the only loss is a separate per-task commit boundary.",
+      "rationale": "Wave 3 staged both SKILL.md files concurrently. When the T-07 commit-task.sh ran, both were already in the index; commit-task.sh commits the full index. The T-08 commit attempt then found nothing to commit and was a no-op. Re-splitting would require git reset + re-stage which is more disruptive than accepting the bundle.",
+      "alternatives_considered": [
+        "(a) git reset to split — rejected",
+        "increases blast radius and risks state.json drift; (b) cherry-pick subset — rejected",
+        "same risk."
+      ],
+      "phase": "implementation",
+      "decided_at": "2026-05-17T02:54:18Z",
+      "links_to": [
+        "commit e2e7a95"
+      ]
     }
   ]
 }
