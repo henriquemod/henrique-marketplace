@@ -11,7 +11,7 @@ description: UI research gate paralelo — dispara Codex em background para a ve
 
 Skill irmã de `/engineering:hspec-research` dedicada à dimensão **UI / frontend** de uma task hspec. Diferente da skill programática, esta tem **duas vertentes que rodam em paralelo**:
 
-- **Programmatic** — Codex em modo background, lendo TASK.md/FINDINGS.md/decisions.json + caminhos frontend, produz relatório estruturado seguindo `UI-RESEARCH-PROMPT.md`.
+- **Programmatic** — Codex lendo TASK.md/FINDINGS.md/decisions.json + caminhos frontend, produz relatório estruturado seguindo `UI-RESEARCH-PROMPT.md`.
 - **Visual** — companion server local com browser surface, conduzido pelo agente em foreground seguindo o subset _etapas 2-4_ do bundle brainstorming, conforme guia detalhado em `VISUAL-COMPANION.md`.
 
 Por D11 esta skill **não transiciona status da task** — a task continua `grilled` antes, durante e depois.
@@ -28,18 +28,18 @@ Por D11 esta skill **não transiciona status da task** — a task continua `gril
 2. A skill executa mesmo quando `state.json.ui.required` é `false` — escape hatch documentado em D4. A flag é introduzida em phase 03; nesta fase a ausência da chave é tolerada (skill roda silenciosamente).
 3. **Não** é exigido status específico — diferente de `/engineering:hspec-research`, esta skill não asserta `grilled`. A task permanece em `grilled` durante toda a execução (D11). Nenhum `hspec-state.sh assert` ou `transition` é invocado.
 
-## Step 1 — Dispatch Codex em background (programmatic track)
+## Step 1 — Dispatch Codex (programmatic track)
 
-Invoque o dispatcher em modo background com o prompt auxiliar deste skill:
+Invoque o dispatcher com o prompt auxiliar deste skill:
 
 ```
-plugins/engineering/scripts/research-dispatch.sh --background \
+plugins/engineering/scripts/research-dispatch.sh \
   --prompt plugins/engineering/skills/hspec-ui-research/UI-RESEARCH-PROMPT.md \
   --output-dir .hspec/tasks/<slug>/ui-research/programmatic/ \
   --reasoning-effort low
 ```
 
-O dispatcher persiste o exit code no stamp file `.done` dentro do output dir (convenção herdada do gate de research em commits anteriores — vide D7). Você não bloqueia esperando: prossegue imediatamente para o Step 2 enquanto o Codex roda.
+O dispatcher persiste o exit code no stamp file `.done` dentro do output dir (convenção herdada do gate de research em commits anteriores — vide D7).
 
 Briefing entregue ao Codex inclui: TASK.md, FINDINGS.md, decisions.json, ADRs sob `docs/adr/`, e os caminhos frontend que o agente detectou no codebase (componentes, design tokens, etc.). O UI-RESEARCH-PROMPT.md descreve em detalhes o schema de saída e as 4 seções fixas.
 
