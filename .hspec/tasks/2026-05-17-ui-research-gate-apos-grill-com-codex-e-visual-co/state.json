@@ -1,10 +1,18 @@
 {
-  "status": "grilled",
-  "updated_at": "2026-05-17T06:39:19Z",
+  "status": "planning",
+  "updated_at": "2026-05-17T06:42:12Z",
   "jira": {
     "ticket": null,
     "summary": null,
     "origin": null,
     "opted_out": true
+  },
+  "research": {
+    "status": "completed",
+    "ran_at": "2026-05-17T06:48:34Z",
+    "backend": "codex",
+    "model": "gpt-5.4",
+    "reasoning_effort": "medium",
+    "skipped_reason": null
   }
 }
