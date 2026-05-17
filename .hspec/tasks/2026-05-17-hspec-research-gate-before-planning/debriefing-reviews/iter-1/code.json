@@ -1,0 +1,13 @@
+{
+  "verdict": "PASS",
+  "issues": [
+    {
+      "severity": "minor",
+      "location": "global",
+      "problem": "Debriefing states the gate invokes Codex with '--reasoning-effort medium' but does not mention that '--service-tier' is NOT passed (it stays at the script's default). This is accurate but the phrasing 'só o gate sobe pra medium' could mislead a reader into thinking service-tier is also overridden.",
+      "evidence": "SKILL.md: 'plugins/engineering/scripts/research-dispatch.sh codex <briefing.json> --reasoning-effort medium' — no --service-tier flag shown; research-dispatch.sh default CODEX_SERVICE_TIER=fast is unchanged for this invocation.",
+      "suggested_fix": "Clarify that only --reasoning-effort is overridden; service-tier stays at the dispatcher default (fast) unless explicitly changed."
+    }
+  ],
+  "summary": "All material factual claims in the debriefing are supported by the diff: gate inline in SKILL.md Step 1.5, FINDINGS-FORMAT.md sub-section, --reasoning-effort/--service-tier flags in research-dispatch.sh, six-field research block in hspec-state.sh, AskUserQuestion with three options on failure, smoke test codex-medium via env-overrides, and web-research untouched with added note. One minor imprecision around service-tier override wording."
+}
