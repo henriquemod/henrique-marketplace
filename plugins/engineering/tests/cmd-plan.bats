@@ -13,8 +13,8 @@
 load test_helper
 
 FIXTURE_PLAN="${BATS_TEST_DIRNAME}/../../../.hspec/tasks/2026-05-17-act-on-context-engineering-audit-backlog/phases/03-sdk-hspec-dispatcher/PLAN.md"
-LEGACY_EXTRACT="${BATS_TEST_DIRNAME}/../scripts/extract-plan.sh"
-LEGACY_WAVES="${BATS_TEST_DIRNAME}/../scripts/compute-waves.sh"
+LEGACY_EXTRACT="${BATS_TEST_DIRNAME}/../scripts/extract-plan-impl.sh"
+LEGACY_WAVES="${BATS_TEST_DIRNAME}/../scripts/compute-waves-impl.sh"
 
 _write_malformed_plan() {
   local path="${HSPEC_TEST_TMPDIR}/malformed.md"

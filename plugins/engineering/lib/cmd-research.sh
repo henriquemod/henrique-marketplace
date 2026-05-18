@@ -105,7 +105,7 @@ _cmd_research_dispatch() {
     cmd_research_dispatch_usage
     return 0
   fi
-  _cmd_research_shell_out research-dispatch.sh "$@"
+  _cmd_research_shell_out research-dispatch-impl.sh "$@"
 }
 
 _cmd_research_gates() {
@@ -113,7 +113,7 @@ _cmd_research_gates() {
     cmd_research_gates_usage
     return 0
   fi
-  _cmd_research_shell_out check-gates.sh "$@"
+  _cmd_research_shell_out check-gates-impl.sh "$@"
 }
 
 _cmd_research_verdict() {
@@ -121,7 +121,7 @@ _cmd_research_verdict() {
     cmd_research_verdict_usage
     return 0
   fi
-  _cmd_research_shell_out validate-verdict.sh "$@"
+  _cmd_research_shell_out validate-verdict-impl.sh "$@"
 }
 
 cmd_research_main() {

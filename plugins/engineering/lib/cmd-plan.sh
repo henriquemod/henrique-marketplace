@@ -81,7 +81,7 @@ _cmd_plan_extract() {
     return 0
   fi
   local legacy
-  legacy="$(_cmd_plan_legacy_path extract-plan.sh)"
+  legacy="$(_cmd_plan_legacy_path extract-plan-impl.sh)"
   if [[ ! -f "${legacy}" ]]; then
     printf 'hspec plan: legacy backend not found: %s\n' "${legacy}" >&2
     return 1
@@ -95,7 +95,7 @@ _cmd_plan_waves() {
     return 0
   fi
   local legacy
-  legacy="$(_cmd_plan_legacy_path compute-waves.sh)"
+  legacy="$(_cmd_plan_legacy_path compute-waves-impl.sh)"
   if [[ ! -f "${legacy}" ]]; then
     printf 'hspec plan: legacy backend not found: %s\n' "${legacy}" >&2
     return 1

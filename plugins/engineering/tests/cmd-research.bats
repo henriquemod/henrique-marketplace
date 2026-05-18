@@ -12,9 +12,9 @@
 
 load test_helper
 
-LEGACY_DISPATCH="${BATS_TEST_DIRNAME}/../scripts/research-dispatch.sh"
-LEGACY_GATES="${BATS_TEST_DIRNAME}/../scripts/check-gates.sh"
-LEGACY_VERDICT="${BATS_TEST_DIRNAME}/../scripts/validate-verdict.sh"
+LEGACY_DISPATCH="${BATS_TEST_DIRNAME}/../scripts/research-dispatch-impl.sh"
+LEGACY_GATES="${BATS_TEST_DIRNAME}/../scripts/check-gates-impl.sh"
+LEGACY_VERDICT="${BATS_TEST_DIRNAME}/../scripts/validate-verdict-impl.sh"
 
 # --- top-level --help / usage ----------------------------------------------
 

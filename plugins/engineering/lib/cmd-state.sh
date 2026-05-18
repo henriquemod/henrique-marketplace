@@ -73,7 +73,7 @@ _cmd_state_legacy_path() {
   else
     lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   fi
-  printf '%s/../scripts/hspec-state.sh' "${lib_dir}"
+  printf '%s/../scripts/hspec-state-impl.sh' "${lib_dir}"
 }
 
 cmd_state_main() {

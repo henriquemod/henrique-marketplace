@@ -64,7 +64,7 @@ _cmd_decision_legacy_path() {
   else
     lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   fi
-  printf '%s/../scripts/add-decision.sh' "${lib_dir}"
+  printf '%s/../scripts/add-decision-impl.sh' "${lib_dir}"
 }
 
 cmd_decision_main() {

@@ -47,7 +47,7 @@ _cmd_tree_legacy_path() {
   else
     lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   fi
-  printf '%s/../scripts/assert-clean-tree.sh' "${lib_dir}"
+  printf '%s/../scripts/assert-clean-tree-impl.sh' "${lib_dir}"
 }
 
 cmd_tree_main() {

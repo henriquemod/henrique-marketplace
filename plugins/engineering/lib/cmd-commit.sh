@@ -76,7 +76,7 @@ _cmd_commit_legacy_path() {
   else
     lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   fi
-  printf '%s/../scripts/commit-task.sh' "${lib_dir}"
+  printf '%s/../scripts/commit-task-impl.sh' "${lib_dir}"
 }
 
 cmd_commit_main() {
