@@ -4,6 +4,12 @@ Single source of truth for the commit ceremony repeated across every
 hspec stage skill. Skills MUST cite this file with a one-line pointer
 rather than restating the recipe inline.
 
+Per-transition obligations (which stage transitions are expected to
+produce a closing commit) are registered in
+[POST-TRANSITION-COMMITS.md](POST-TRANSITION-COMMITS.md); `hspec state
+transition` reads that register to emit a non-fatal `commit_required`
+warning when applicable.
+
 ## Invocation
 
 The canonical SDK invocation for every hspec stage commit is:

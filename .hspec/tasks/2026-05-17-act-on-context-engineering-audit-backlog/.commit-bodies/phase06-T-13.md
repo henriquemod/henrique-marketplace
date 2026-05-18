@@ -1,0 +1,3 @@
+- Registra `post_transition_commit_required` por transição em `shared/POST-TRANSITION-COMMITS.md` cobrindo todas as legal_transitions do hspec-state-impl, atendendo a metade additive de F-XS-08.
+- Wira o warning não-fatal em `cmd-state.sh` no path do subcomando `transition` (o plano referenciou `advance`, que não existe); fallback observability-only — sem inspeção git, sem mudança de exit code.
+- bats `cmd-state.bats` cresce para 25/25 verde com cobertura positiva e negativa; mensagem do warning carrega tanto `commit_required` quanto `post_transition_commit_required` para satisfazer o grep do plano.

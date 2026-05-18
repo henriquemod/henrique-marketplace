@@ -11,6 +11,8 @@
 
 load test_helper
 
+bats_require_minimum_version 1.5.0
+
 # --- helpers ----------------------------------------------------------------
 
 # Build a minimal .hspec/ skeleton inside HSPEC_TEST_TMPDIR with one active
@@ -120,6 +122,42 @@ EOF
 }
 
 @test "state transition illegal: grilled → shipped exits 11" {
+  _seed_active_task "grilled"
+  cd "${HSPEC_TEST_TMPDIR}"
+  run hspec state transition --to shipped
+  [ "$status" -eq 11 ]
+}
+
+# --- transition: post_transition_commit_required warning (T-13) -------------
+#
+# `hspec state transition` reads shared/POST-TRANSITION-COMMITS.md and emits a
+# non-fatal stderr warning when the row for from→to has commit_required=yes.
+# The warning is observability-only: exit code MUST remain 0 on legal
+# transitions regardless of whether the warning fires.
+
+@test "state transition: commit_required=no emits no warning (grilled → planning)" {
+  _seed_active_task "grilled"
+  cd "${HSPEC_TEST_TMPDIR}"
+  run --separate-stderr hspec state transition --to planning
+  assert_success
+  # stderr may carry next-step hints but MUST NOT mention commit_required.
+  if [[ "${stderr}" == *"commit_required"* ]]; then
+    printf 'unexpected commit_required warning on no-row transition:\n%s\n' "${stderr}" >&2
+    return 1
+  fi
+}
+
+@test "state transition: commit_required=yes emits warning (planning → planned)" {
+  _seed_active_task "planning"
+  cd "${HSPEC_TEST_TMPDIR}"
+  run --separate-stderr hspec state transition --to planned
+  assert_success
+  # Warning must contain the literal `commit_required` substring per T-13.
+  [[ "${stderr}" == *"commit_required"* ]]
+  [[ "${stderr}" == *"post_transition_commit_required"* ]]
+}
+
+@test "state transition: warning does NOT alter exit code on illegal transition" {
   _seed_active_task "grilled"
   cd "${HSPEC_TEST_TMPDIR}"
   run hspec state transition --to shipped

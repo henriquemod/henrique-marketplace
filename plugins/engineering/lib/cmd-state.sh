@@ -248,5 +248,97 @@ cmd_state_main() {
     return 1
   fi
 
+  # T-13: emit non-fatal `commit_required` warning for transitions that the
+  # POST-TRANSITION-COMMITS.md register marks as commit-producing.
+  # Observability only — does NOT affect exit code or forwarding.
+  if [[ "${sub}" == "transition" ]]; then
+    _cmd_state_emit_commit_required_warning "$@" || true
+  fi
+
   bash "${legacy}" "$@"
+}
+
+# Resolve the absolute path to shared/POST-TRANSITION-COMMITS.md.
+_cmd_state_register_path() {
+  local lib_dir
+  if [[ -n "${HSPEC_LIB_DIR:-}" ]]; then
+    lib_dir="${HSPEC_LIB_DIR}"
+  else
+    lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  fi
+  printf '%s/../shared/POST-TRANSITION-COMMITS.md' "${lib_dir}"
+}
+
+# Look up `commit_required` in the POST-TRANSITION-COMMITS.md register for
+# the transition <from> → <to>. Echoes "yes" / "no" / "" (unknown). Pure;
+# never fails (returns 0 with empty stdout on any lookup miss).
+_cmd_state_lookup_commit_required() {
+  local from="$1" to="$2"
+  local register
+  register="$(_cmd_state_register_path)"
+  [[ -f "${register}" ]] || { echo ""; return 0; }
+  # Parse pipe-delimited table rows; tolerate leading/trailing spaces.
+  local line f t cr
+  while IFS= read -r line; do
+    [[ "${line}" =~ ^\| ]] || continue
+    [[ "${line}" =~ ^\|[-:[:space:]|]+\|$ ]] && continue
+    [[ "${line}" =~ from_stage ]] && continue
+    # shellcheck disable=SC2034
+    IFS='|' read -r _ f t cr _ <<<"${line}"
+    f="${f// /}"; t="${t// /}"; cr="${cr// /}"
+    if [[ "${f}" == "${from}" && "${t}" == "${to}" ]]; then
+      echo "${cr}"
+      return 0
+    fi
+  done <"${register}"
+  echo ""
+}
+
+# Read the current status from the active task's state.json, if any.
+# Echoes the status or empty on any miss. Never fails.
+_cmd_state_read_current_status() {
+  local hspec_root="${HSPEC_ROOT_OVERRIDE:-${PWD}/.hspec}"
+  local meta="${hspec_root}/state.json"
+  [[ -f "${meta}" ]] || return 0
+  local slug
+  slug="$(jq -r '.active_task // ""' "${meta}" 2>/dev/null || true)"
+  [[ -n "${slug}" && "${slug}" != "null" ]] || return 0
+  local ts="${hspec_root}/tasks/${slug}/state.json"
+  [[ -f "${ts}" ]] || return 0
+  jq -r '.status // ""' "${ts}" 2>/dev/null || true
+}
+
+# Emit the non-fatal `post_transition_commit_required` warning for the
+# given `transition --to <status>` invocation. Best-effort: any lookup miss
+# silently no-ops. The warning string contains both `post_transition_commit_required`
+# and `commit_required` so consumers can grep for either.
+_cmd_state_emit_commit_required_warning() {
+  # Skip the work if --help is in play; the help path returns early upstream.
+  local arg to=""
+  shift  # drop "transition"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --to)
+        to="${2:-}"
+        shift 2 || break
+        ;;
+      --help|-h)
+        return 0
+        ;;
+      *)
+        shift
+        ;;
+    esac
+  done
+  [[ -n "${to}" ]] || return 0
+  local from
+  from="$(_cmd_state_read_current_status)"
+  [[ -n "${from}" ]] || return 0
+  local cr
+  cr="$(_cmd_state_lookup_commit_required "${from}" "${to}")"
+  if [[ "${cr}" == "yes" ]]; then
+    printf 'hspec state: post_transition_commit_required for %s → %s (commit_required=yes); see shared/POST-TRANSITION-COMMITS.md\n' \
+      "${from}" "${to}" >&2
+  fi
+  return 0
 }
