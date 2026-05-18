@@ -3,7 +3,7 @@ name: hspec-grill
 description: Run the hspec grill phase — relentless one-question interview that captures decisions atomically and synthesizes FINDINGS.md at conclusion. Requires an active task in 'initialized' state.
 ---
 
-> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+> Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
 
 ## Pre-conditions and state transitions
 
@@ -60,49 +60,21 @@ After conclusion:
 
 ### Step 4 — Commit the grill (truly-final orchestration)
 
-After `FINDINGS.md` and `decisions.json` are written and the state has transitioned to `grilled`, perform these steps in order. Do NOT call `git commit` directly — the commit must go through `commit-task.sh`.
+After `FINDINGS.md` and `decisions.json` are written and the state has transitioned to `grilled`:
 
-1. **Author the body source** at `.hspec/tasks/<slug>/.commit-bodies/grill.md`. The body holds 0 to 3 prose bullets that explain WHY decisions were made — never a filename, never an H2 heading, never a PASS/PASS list. If the grill produced nothing worth justifying in prose, leave the file empty (a 0-bullet body is legal).
-
-   Concrete example body (2-3 bullets, prose only):
-
-   ```markdown
-   - Travamos a filosofia de commit bodies em torno do porquê das decisões porque o histórico precisa servir como trilha auditável, não como log de arquivos tocados.
-   - Optamos por manter o `.commit-bodies/<stage>.md` como canal primário e aceitar `--body` inline apenas como override, para preservar o DX já assumido pelas skills cerimoniais.
-   - Mecânica de enforcement fica no `hspec_commit.sh` (validators reutilizáveis) em vez de duplicar regex no `commit-task.sh`, garantindo um único ponto de verdade para a política.
-   ```
-
-   Create the `.commit-bodies/` directory if it does not exist.
-
-2. **Compose the subject thematically.** The subject MUST be a full Conventional Commits header of the form `docs(<thematic-scope>): <thematic-description>`. The scope describes the *topic* of the grill (e.g. `commits`, `auth-session`, `worktree-lifecycle`), never the task slug. The description is a thematic sentence in the language of the project, never the literal stage name. Example: `docs(commits): registrar decisões sobre filosofia de commit bodies`.
-
-3. **Stage explícito do per-task `state.json`** antes do commit (D1 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au` — uniformidade entre stages com commit terminal). A transição para `grilled` já ocorreu no Step 2 (correta, antes do commit), mas o `state.json` resultante chega no commit-task.sh apenas se for explicitamente staged:
+1. Stage the per-task `state.json` so the transition lands atomically in the commit (D1 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`):
 
    ```bash
    git add .hspec/tasks/<slug>/state.json
    ```
 
-4. **Invoke `commit-task.sh`** with the structured flag set. The body comes either from the `.commit-bodies/grill.md` file (preferred) or from an inline `--body` override:
+2. Author `.hspec/tasks/<slug>/.commit-bodies/grill.md` (0-3 prose bullets — body file may be empty when the subject alone carries the rationale).
 
-   ```bash
-   hspec commit run \
-     --stage grill \
-     --subject "docs(commits): registrar decisões sobre filosofia de commit bodies" \
-     --body-file .hspec/tasks/<slug>/.commit-bodies/grill.md
-   ```
+3. Invoke `hspec commit run --stage grill --subject "docs(<thematic-scope>): <thematic-description>" --body-file .hspec/tasks/<slug>/.commit-bodies/grill.md`. The example subject for a body-philosophy grill is `docs(commits): registrar decisões sobre filosofia de commit bodies`.
 
-   Inline-body variant (when no on-disk body is needed):
+4. Truly-final clean-tree assertion: invoke `hspec tree assert-clean`.
 
-   ```bash
-   hspec commit run \
-     --stage grill \
-     --subject "docs(commits): registrar decisões sobre filosofia de commit bodies" \
-     --body "Travamos a filosofia em torno do porquê das decisões para preservar trilha auditável."
-   ```
-
-   If `commit-task.sh` exits non-zero, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)), correct the invocation, and re-run. Do NOT fall back to `git add` + `git commit`.
-
-5. **Truly-final clean-tree assertion** — invoke `hspec tree assert-clean`. On non-zero exit, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop. Do NOT attempt any compensating commit.
+Commit protocol: see `plugins/engineering/shared/COMMIT-PROTOCOL.md` for invocation contract, hard rules, the canonical stage list, and the worktree stage chain.
 
 Then output:
 
@@ -312,18 +284,9 @@ If the user picks "Continuar", keep grilling. If "Concluir":
 
 6. **Closing AskUserQuestion is mandatory.** Never auto-conclude. The user must explicitly confirm the session is over.
 
-7. **Never run git commit, git commit --amend, or git add followed by git commit.** Always commit through `commit-task.sh --stage grill --subject "docs(...)..."`. If `commit-task.sh` rejects your invocation, read its diagnostic output (scripts emit en-US) and re-invoke with the correction. The clean-tree assertion (`assert-clean-tree.sh`) is the truly-final orchestration step and must not be skipped.
+7. **Never run git commit, git commit --amend, or git add followed by git commit.** Always commit through `hspec commit run --stage grill`. See `plugins/engineering/shared/COMMIT-PROTOCOL.md` for the canonical invocation contract.
 
-## Forbidden in the commit subject and body
-
-The following patterns are mechanically rejected by `commit-task.sh` (via `hspec_validate_subject` / `hspec_validate_body`) and are absolutely forbidden in any example, template, or live invocation this skill emits:
-
-- **H2 sections in the body template.** No `## Outcome`, no `## Decisions`, no `## Files touched`, no `## Wave summary`, no `## Summary`, no `## Locked decisions`, no `## Open for planner`, no `## Artifacts written`. The body is prose bullets only — no headings of any level.
-- **Bulleted file lists.** A bullet of the form `- path/to/file.ext` or `- bare_filename.ext` is forbidden. Bullets describe WHY, not WHAT was touched.
-- **PASS/PASS/PASS lists.** Verification check-lists belong in the audit artifact, not in the commit body.
-- **Trailers.** `Spec-Task:`, `Spec-Stage:`, and `Spec-Plan-Task:` trailers are gone. Do not append them via heredoc, `--trailer`, or any other channel.
-- **Slug-in-scope.** A subject like `docs(2026-05-17-revisar-enforcement-de-commits-hspec): ...` is forbidden. The scope is thematic (e.g. `docs(commits): ...`), never the task slug.
-- **Stage name in the subject.** Subjects like `grill <slug>`, `grill: ...`, or any subject containing the standalone token `grill` are forbidden. The stage flag (`--stage grill`) is an internal trigger; it never appears in the message text.
+Forbidden commit patterns: see `plugins/engineering/shared/COMMIT-FORBIDDEN.md`.
 
 ## Anti-patterns
 
@@ -337,6 +300,6 @@ The following patterns are mechanically rejected by `commit-task.sh` (via `hspec
 
 ### External web research
 
-When this phase needs facts that are not in the codebase or in the current conversation, do not search the web inline. Delegate via the shared skill: see `plugins/engineering/skills/web-research/SKILL.md`.
+When this phase needs facts that are not in the codebase or in the current conversation, delegate via the `web-research` skill. Web-research scope: see `plugins/engineering/shared/PRECONDITIONS.md` (Web-research scope disclaimer).
 
 Tipico no grill quando uma pergunta aberta exige documentacao externa atual antes de travar uma decisao.
