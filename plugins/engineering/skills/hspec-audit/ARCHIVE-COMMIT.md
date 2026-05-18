@@ -16,22 +16,21 @@ SLUG=$(jq -r .active_task .hspec/state.json)
 - Preserved the audit handoff by chaining this archive to commit <AUDIT_SHA>.
 ```
 
-**B.3 — Perform the rename inline and clear active_task.** Equivalent to what `archive-task.sh` does (and per phase 01 decision #6, `archive-task.sh` does NOT commit), so the SKILL.md performs these mutations directly:
+**B.3 — Delegate the rename and state-clear to the SDK.** Invoke `hspec archive task --no-commit ${SLUG}`: the SDK performs the filtered copy into the Obsidian vault (when `SPEC_OBSIDIAN_VAULT` is set; pass `--local` if you intentionally want to skip the vault), the filtered copy into `.hspec/tasks/archived/${SLUG}/`, the `rm -rf` of the SRC, and the `active_task = null` mutation in `.hspec/state.json`. `--no-commit` is what keeps the SDK from emitting its own terminal commit — the audit pipeline owns the commit at this stage. Then stage exactly the three paths the audit commit must absorb (no `git add -A`):
 
 ```
-git mv .hspec/tasks/${SLUG} .hspec/tasks/archived/${SLUG}
-# edit .hspec/state.json to set active_task to null:
-jq '.active_task = null' .hspec/state.json > .hspec/state.json.tmp && mv .hspec/state.json.tmp .hspec/state.json
+hspec archive task --no-commit ${SLUG}
 git add .hspec/state.json
 # absorve a dirt herdada do hspec-ship (D2/D3 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`):
 # ship roda `set-ship-fields` + `transition --to shipped` SEM commit terminal próprio, então o per-task state.json
-# chega ao archive com mutações unstaged. `git mv` preserva essas modificações como dirt no novo path; o `git add`
-# explícito abaixo é o que garante que o archive commit absorva tudo e o ``hspec tree assert-clean`` final passe.
+# chega ao archive com mutações unstaged. O SDK preserva o conteúdo do per-task state.json ao copiá-lo para o novo
+# path; o `git add` explícito abaixo é o que garante que o archive commit absorva tudo e o ``hspec tree assert-clean``
+# final passe.
 git add .hspec/tasks/archived/${SLUG}/state.json
 git add .hspec/tasks/archived/${SLUG}/.commit-bodies/archive.md
 ```
 
-Do NOT invoke `archive-task.sh` separately if it would duplicate this work. The point is that the `git mv` + root `state.json` edit + per-task `state.json` stage são todos STAGED no working tree antes do commit do archive. Não usar `git add -A` (arrasta lixo não relacionado).
+O SDK em `--no-commit` deixa exatamente os artefatos acima como working-tree changes a serem absorvidos pelo commit terminal do audit em B.5. Não usar `git add -A` (arrasta lixo não relacionado).
 
 **B.4 — Body file path has moved.** After B.3, the archive body now lives at `.hspec/tasks/archived/${SLUG}/.commit-bodies/archive.md` (it moved with the rename). `active_task` in `.hspec/state.json` is now empty.
 

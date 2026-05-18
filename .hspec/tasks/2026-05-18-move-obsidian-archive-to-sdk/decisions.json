@@ -252,6 +252,16 @@
         "decision:14",
         "task:scope"
       ]
+    },
+    {
+      "id": 16,
+      "question": "T-08 deviation: ARCHIVE-COMMIT.md was edited even though only SKILL.md is listed in files_to_touch — is this acceptable?",
+      "decision": "Touched ARCHIVE-COMMIT.md alongside SKILL.md (minor deviation, auto-recorded).",
+      "rationale": "The git mv command targeted by T-08 lives in ARCHIVE-COMMIT.md (the SKILL.md companion file). Editing only SKILL.md would have left a contradiction between the SKILL.md preamble (which now points at hspec archive task --no-commit) and the B.3 step in the companion (still doing raw git mv). The companion is co-located, referenced from SKILL.md, and shipped as part of the same skill; updating it together preserves the audit pipeline's documented contract end to end.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-18T16:42:34Z",
+      "links_to": []
     }
   ]
 }

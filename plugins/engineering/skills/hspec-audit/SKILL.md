@@ -197,7 +197,7 @@ If "Arquivar": proceed to Step 5.
 
 ## Step 5 — Archive commit (FINAL sequence)
 
-The full B.1–B.6 archive-commit sub-procedure lives in the companion document [`ARCHIVE-COMMIT.md`](./ARCHIVE-COMMIT.md). Follow it end-to-end: capture SLUG, author the archive body, perform the rename + state-clear inline, commit via `hspec commit run` with EXPLICIT `--slug`, and finish with `hspec tree assert-clean` as the truly-final step of the entire hspec lifecycle.
+The full B.1–B.6 archive-commit sub-procedure lives in the companion document [`ARCHIVE-COMMIT.md`](./ARCHIVE-COMMIT.md). Follow it end-to-end: capture SLUG, author the archive body, delegate the rename + state-clear to `hspec archive task --no-commit ${SLUG}` (the SDK does the filtered copy into the Obsidian vault and into `archived/<slug>/`, removes the SRC, and clears `active_task`), then stage the per-task `state.json` per the D2/D3 contract, commit via `hspec commit run` with EXPLICIT `--slug`, and finish with `hspec tree assert-clean` as the truly-final step of the entire hspec lifecycle. The `--no-commit` flag is what keeps the SDK from emitting its own terminal commit — the audit pipeline owns the commit at this stage.
 
 ## Hard rules
 
