@@ -63,12 +63,23 @@ The 6 sections (per [AUDIT-FORMAT.md](./AUDIT-FORMAT.md)):
 
 ## Step 2 — Write DEBRIEFING.md with judge loop
 
-This mirrors the original pr-debrief loop, but with structured inputs instead of chat:
+This mirrors the original pr-debrief loop, but with structured inputs instead of chat.
+
+ANTES do dispatch da primeira iteração, o orquestrador lê:
+
+```
+audit_agent=$(plugins/engineering/scripts/hspec-config.sh get audit)
+```
+
+Default `claude`. Aceito léxico: `claude|codex|gemini` (gemini sem wiring). O valor decide qual code-judge é despachado em PARALELO com o `debriefing-narrative-judge` — o narrative-judge **continua em Claude em AMBOS os branches** (D8).
+
+- `audit_agent == "claude"` (default) → dispatch `debriefing-code-judge` (subagent Claude/Sonnet, comportamento atual preservado).
+- `audit_agent == "codex"` → dispatch `codex-auditor` via `codex exec --output-schema VERDICT-FORMAT.json` (ver `plugins/engineering/agents/codex-auditor.md`). Mesmos inputs (`<document>`, `<diff>`, `<commit-log>`, `<verdict-schema>`); mesmo output (verdict JSON validado por `hspec research verdict`).
 
 ```
 For attempt N in 1..3:
   1. Generate DEBRIEFING.md per DEBRIEFING-FORMAT.md
-  2. Dispatch debriefing-code-judge + debriefing-narrative-judge IN PARALLEL
+  2. Dispatch <code-judge-of-audit_agent> + debriefing-narrative-judge IN PARALLEL
      - code-judge inputs: <document>, <diff>, <commit-log>, <verdict-schema>
      - narrative-judge inputs: <document>, <decisions-json>, <findings-md>,
        <task-md>, <audit-md>, <verdict-schema>
@@ -82,7 +93,24 @@ For attempt N in 1..3:
   7. Else regenerate with both verdicts' findings as input for next attempt
 ```
 
+`<code-judge-of-audit_agent>` resolve para `debriefing-code-judge` ou `codex-auditor` conforme o reader; AUDIT-FORMAT.md permanece inalterado (consumer-side schema preservado — o verdict JSON tem o mesmo shape em ambos os branches).
+
 After 3 attempts without PASS → AskUserQuestion: "3 tentativas sem aprovação. Aceitar versão atual / Tentar mais um round / Pular DEBRIEFING.md (mantém AUDIT.md apenas)".
+
+### Step 2.codex — Telemetria quando `audit_agent == "codex"`
+
+Quando o codex-auditor é despachado (uma vez por iteração N), o orquestrador também:
+
+1. Captura stdout do `codex exec` em `.hspec/tasks/<slug>/logs/codex-auditor-<task-id>.log` (NÃO parseado — canal estruturado é o JSON verdict validado).
+2. Append em `.hspec/tasks/<slug>/codex-runs.jsonl` (MESMO arquivo do executor de phase 02) com schema EXATO:
+
+   ```json
+   {"task_id": "...", "agent": "codex-auditor", "model": "gpt-5.5", "effort": "high", "exit_code": <int>, "duration_s": <int>, "attempt": 1}
+   ```
+
+3. `attempt` sempre `1` — o auditor NÃO tem escalation ladder (D3); cada iteração N do loop é uma dispatch independente.
+
+Falhas do `codex exec` (auth, network, schema-mismatch) aparecem como exit-code não-zero e propagam imediatamente ao usuário (D9 — sem pre-flight auth).
 
 ## Step 3 — Audit commit
 
