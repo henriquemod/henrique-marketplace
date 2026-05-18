@@ -166,6 +166,16 @@
         "decision:1",
         "decision:7"
       ]
+    },
+    {
+      "id": 12,
+      "question": "T-03 (fase 02): flag de cwd no codex CLI difere do PLAN.md?",
+      "decision": "Usar '--cd <worktree>' (flag real do codex CLI 0.130.0) ao invés de '--cwd' citada no PLAN. Intent preservado.",
+      "rationale": "PLAN.md cita '--cwd' mas codex exec 0.130.0 não tem essa flag; a equivalente real é '--cd <DIR>'. Trocar mantém o contrato (cwd dentro do worktree). Minor deviation.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-18T15:11:46Z",
+      "links_to": []
     }
   ]
 }
