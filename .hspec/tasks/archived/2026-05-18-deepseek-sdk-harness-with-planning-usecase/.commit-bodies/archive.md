@@ -1,0 +1,3 @@
+- Moved the completed task from `.hspec/tasks/2026-05-18-deepseek-sdk-harness-with-planning-usecase/` to `.hspec/tasks/archived/2026-05-18-deepseek-sdk-harness-with-planning-usecase/`.
+- Cleared `active_task` in `.hspec/state.json` so a fresh intake can start cleanly.
+- Preserved the audit handoff by chaining this archive to commit 6666d0b88dedb531c0ba0592d59ff8cfc0a8b710.

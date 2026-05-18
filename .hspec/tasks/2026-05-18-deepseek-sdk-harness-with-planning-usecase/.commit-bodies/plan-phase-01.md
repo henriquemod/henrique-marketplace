@@ -1,3 +1,0 @@
-- Provider-agnostic Python library + thin `hspec harness run` CLI land as one self-contained slice so the planning skill in phase 02 can consume a frozen briefing/output contract without renegotiating it.
-- Read-only fs tool surface, artifact-first stdout, and 3-channel streaming (stdout-path / stderr live-tail / live.txt mirror) are wired in this phase to keep token cost off the Anthropic orchestrator from day one.
-- Alignment judge flagged a minor: default `reasoning_effort` is `high` but D1 expects `max` for `deepseek-v4-pro` planning runs — implementer should either default-by-model in `providers.py` or have phase 02 pass `reasoning_effort=max` explicitly in the briefing.

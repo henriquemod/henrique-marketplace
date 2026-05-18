@@ -1,2 +1,0 @@
-- Fecha a phase implementation registrando o IMPLEMENTATION.md com a tabela de 17 tasks (10 phase 01 + 7 phase 02), faixa de commits 93bba32..ede60a8 e os dois decision points (#15 / #16) das deviations minor.
-- Transition para `implemented` no mesmo commit do artifact para evitar state.json sujo entre passos (regra de fechar stage do skill).

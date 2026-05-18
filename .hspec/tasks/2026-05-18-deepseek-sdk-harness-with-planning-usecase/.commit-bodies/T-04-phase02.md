@@ -1,1 +1,0 @@
-- Documenta no SKILL.md a decisao no-edit sobre `VERDICT-FORMAT.md`: o schema PASS/REVISE/BLOCK ja existente serve verbatim para o Codex review, evitando schema-fork e mantendo o `hspec research verdict` como gate unico.

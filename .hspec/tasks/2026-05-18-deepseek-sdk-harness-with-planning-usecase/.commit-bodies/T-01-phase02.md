@@ -1,2 +1,0 @@
-- Constroi os dois briefings centrais do pipeline create-plan engine=harness: um para `hspec harness run deepseek` (planner) e outro para `hspec research dispatch codex` (review), ambos com inlining via `jq --rawfile` para evitar injection e concatenacao crua de conteudo do projeto.
-- Sourceable sem efeito colateral; falhas de pre-condicao saem em stderr pt-BR com return code 1 para que o pipeline-shim (T-02) possa distinguir falha de briefing de falha de execucao downstream.

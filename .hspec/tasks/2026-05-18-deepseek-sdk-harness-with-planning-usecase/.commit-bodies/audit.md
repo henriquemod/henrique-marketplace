@@ -1,2 +1,0 @@
-- PASS verdict from both code judge and narrative judge on iteration 1 because the causal chain from intent to code closes cleanly across the harness library, CLI dispatcher, and create-plan pipeline.
-- Follow-up: the `llm_harness.loop` default `reasoning_effort='high'` diverges from grill decision #1 (`'max'`); the planning use-case is unaffected because the phase-02 briefing builder pins the value explicitly, but the library-level default should be reconciled in a future cycle.

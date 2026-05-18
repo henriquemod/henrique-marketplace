@@ -1,2 +1,0 @@
-- Cobre os quatro ramos do loop (PASS, REVISE+PASS, CAP_EXHAUSTED, BLOCK) via stub `hspec` no PATH para que o pipeline-shim seja testavel offline sem queimar credito DeepSeek/Codex.
-- Cada cenario roda em mktemp -d com git init e fixtures isoladas para que `git rev-parse --show-toplevel` e o briefing builder funcionem sem contaminar o repo real.

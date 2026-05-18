@@ -1,3 +1,0 @@
-- Two codex research runs (DeepSeek V4 catalog + harness anatomy synthesis across OpenHands/Aider/SWE-agent/Claude Code/OpenAI Agents SDK/smolagents) underpin decisions #1, #3, #13.
-- Provider-agnostic harness (D2/D12) with hardcoded providers.py (D6) preserves a clean swap path (OpenRouter/others) without paying the cost of file-based config in the MVP.
-- Output contract (D4) and streaming three-channel split (D14) jointly preserve the token-cost discipline that motivated offloading planning to DeepSeek in the first place — orchestrator never receives artifact content.
