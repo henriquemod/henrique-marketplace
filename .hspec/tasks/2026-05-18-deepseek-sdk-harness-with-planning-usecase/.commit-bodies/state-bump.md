@@ -1,0 +1,1 @@
+- Fixa o residuo deixado pela transição planned→implementing e pela escolha do legacy lane (`use_worktrees=false`) para que `hspec tree assert-clean` volte a passar antes da próxima task da wave.
