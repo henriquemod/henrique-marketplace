@@ -1,0 +1,2 @@
+- Orquestra o loop de 3 iteracoes planner+review do engine harness com sentinelas estaveis (PASS/BLOCK/CAP_EXHAUSTED) em stdout e exit codes distintos (0/7/8) para que a SKILL.md possa rotear o gate aprovar/abortar/mais-uma-rodada sem parsear texto.
+- Mantem o stdout intocado para conteudo de PLAN (decisao #4) e isola briefings em mktemp para nao poluir o tree — falhas downstream propagam exit verbatim com uma linha de contexto pt-BR em stderr.
