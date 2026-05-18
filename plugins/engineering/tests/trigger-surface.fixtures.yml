@@ -1,0 +1,166 @@
+# trigger-surface.fixtures.yml — D5 layer b regression fixture.
+#
+# Each scenario binds a skill name (matching plugins/engineering/skills/<name>/SKILL.md)
+# to a set of positive utterances (should route TO this skill) and negative utterances
+# (should NOT route to this skill). All 13 hspec/web-research skills are covered.
+#
+# Consumed by:
+#   - tests/run-trigger-diff.sh   (static mode: existence + schema)
+#   - agents/skill-router-tester.md (live mode: real routing simulation)
+
+scenarios:
+  - skill: hspec-new-task
+    positive:
+      - user_utterance: "começar nova task hspec"
+        expected_invocation: hspec-new-task
+      - user_utterance: "spin up a new hspec task to refactor the router"
+        expected_invocation: hspec-new-task
+    negative:
+      - user_utterance: "open a Jira ticket for the existing active task"
+        expected_invocation_not: hspec-new-task
+      - user_utterance: "rodar grill na task atual"
+        expected_invocation_not: hspec-new-task
+
+  - skill: hspec-grill
+    positive:
+      - user_utterance: "rodar grill na task ativa"
+        expected_invocation: hspec-grill
+      - user_utterance: "start grilling the open questions in TASK.md"
+        expected_invocation: hspec-grill
+    negative:
+      - user_utterance: "criar uma task hspec nova do zero"
+        expected_invocation_not: hspec-grill
+      - user_utterance: "execute the plan waves now"
+        expected_invocation_not: hspec-grill
+
+  - skill: hspec-research
+    positive:
+      - user_utterance: "rodar research gate para essa task"
+        expected_invocation: hspec-research
+      - user_utterance: "produce RESEARCH.md before we plan"
+        expected_invocation: hspec-research
+    negative:
+      - user_utterance: "preciso investigar a UI e design tokens"
+        expected_invocation_not: hspec-research
+      - user_utterance: "abrir o PR dessa task"
+        expected_invocation_not: hspec-research
+
+  - skill: hspec-ui-research
+    positive:
+      - user_utterance: "rodar ui research, preciso de exploração visual"
+        expected_invocation: hspec-ui-research
+      - user_utterance: "kickoff UI research for the new dashboard"
+        expected_invocation: hspec-ui-research
+    negative:
+      - user_utterance: "research externo sobre a lib X"
+        expected_invocation_not: hspec-ui-research
+      - user_utterance: "create the implementation plan"
+        expected_invocation_not: hspec-ui-research
+
+  - skill: hspec-create-plan
+    positive:
+      - user_utterance: "criar plano para a task grilled"
+        expected_invocation: hspec-create-plan
+      - user_utterance: "transform findings into a PLAN.md"
+        expected_invocation: hspec-create-plan
+    negative:
+      - user_utterance: "executar as waves do PLAN.md"
+        expected_invocation_not: hspec-create-plan
+      - user_utterance: "start grilling open questions"
+        expected_invocation_not: hspec-create-plan
+
+  - skill: hspec-implement-plan
+    positive:
+      - user_utterance: "executar o plano em waves"
+        expected_invocation: hspec-implement-plan
+      - user_utterance: "kickoff implementation, dispatch executors"
+        expected_invocation: hspec-implement-plan
+    negative:
+      - user_utterance: "criar o plano da task"
+        expected_invocation_not: hspec-implement-plan
+      - user_utterance: "auditar resultado do plano"
+        expected_invocation_not: hspec-implement-plan
+
+  - skill: hspec-audit
+    positive:
+      - user_utterance: "rodar audit na task implementada"
+        expected_invocation: hspec-audit
+      - user_utterance: "audit the implemented task before shipping"
+        expected_invocation: hspec-audit
+    negative:
+      - user_utterance: "abrir o pull request"
+        expected_invocation_not: hspec-audit
+      - user_utterance: "executar o plano"
+        expected_invocation_not: hspec-audit
+
+  - skill: hspec-update-ticket
+    positive:
+      - user_utterance: "atualizar Jira com o debriefing da task"
+        expected_invocation: hspec-update-ticket
+      - user_utterance: "post DEBRIEFING.md to the Jira ticket"
+        expected_invocation: hspec-update-ticket
+    negative:
+      - user_utterance: "abrir um ticket Jira novo para essa task"
+        expected_invocation_not: hspec-update-ticket
+      - user_utterance: "open a PR for this task"
+        expected_invocation_not: hspec-update-ticket
+
+  - skill: hspec-ship
+    positive:
+      - user_utterance: "abrir PR da task auditada"
+        expected_invocation: hspec-ship
+      - user_utterance: "ship the audited task, open the pull request"
+        expected_invocation: hspec-ship
+    negative:
+      - user_utterance: "responder comentários do PR"
+        expected_invocation_not: hspec-ship
+      - user_utterance: "atualizar o Jira com debriefing"
+        expected_invocation_not: hspec-ship
+
+  - skill: hspec-nuke
+    positive:
+      - user_utterance: "abortar essa task hspec sem deixar rastro"
+        expected_invocation: hspec-nuke
+      - user_utterance: "nuke the active task, wipe it irreversibly"
+        expected_invocation: hspec-nuke
+    negative:
+      - user_utterance: "arquivar a task concluída"
+        expected_invocation_not: hspec-nuke
+      - user_utterance: "pausar o trabalho na task"
+        expected_invocation_not: hspec-nuke
+
+  - skill: hspec-open-ticket
+    positive:
+      - user_utterance: "abrir ticket Jira a partir do TASK.md"
+        expected_invocation: hspec-open-ticket
+      - user_utterance: "create a Jira ticket from the current active task"
+        expected_invocation: hspec-open-ticket
+    negative:
+      - user_utterance: "comentar debriefing no Jira existente"
+        expected_invocation_not: hspec-open-ticket
+      - user_utterance: "abrir o PR no GitHub"
+        expected_invocation_not: hspec-open-ticket
+
+  - skill: hspec-pr-comments-review
+    positive:
+      - user_utterance: "resolver comentários não-resolvidos do PR"
+        expected_invocation: hspec-pr-comments-review
+      - user_utterance: "address reviewer feedback on the PR"
+        expected_invocation: hspec-pr-comments-review
+    negative:
+      - user_utterance: "abrir o PR dessa task"
+        expected_invocation_not: hspec-pr-comments-review
+      - user_utterance: "criar bug no Jira a partir de issue do GitHub"
+        expected_invocation_not: hspec-pr-comments-review
+
+  - skill: web-research
+    positive:
+      - user_utterance: "preciso de research externo para uma pergunta aberta"
+        expected_invocation: web-research
+      - user_utterance: "delegate this open external question to web-research"
+        expected_invocation: web-research
+    negative:
+      - user_utterance: "rodar o research gate da task hspec"
+        expected_invocation_not: web-research
+      - user_utterance: "pesquisar visual/UI references"
+        expected_invocation_not: web-research
