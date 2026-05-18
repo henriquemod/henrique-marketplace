@@ -40,6 +40,10 @@ EOF
   assert_output --partial "upsert-worktree"
   assert_output --partial "set-worktree-stage"
   assert_output --partial "read-implementation"
+  assert_output --partial "set-ship-fields"
+  assert_output --partial "set-implementation-meta"
+  assert_output --partial "legal-transitions"
+  assert_output --partial "next-command"
 }
 
 @test "state with no args prints usage and exits 2" {
@@ -152,6 +156,73 @@ EOF
   local task_state="${HSPEC_TEST_TMPDIR}/.hspec/tasks/test-slug/state.json"
   run jq -r '.implementation.worktrees[0].stage' "${task_state}"
   assert_output "committed"
+}
+
+# --- read-implementation ----------------------------------------------------
+
+# --- per-subcommand --help (T-10 / F-PD-11) ---------------------------------
+#
+# Each subcommand exposes a chunked --help payload via cmd-state.sh:<sub>_help().
+# We pin: exit 0 + the subcommand name appears in stdout.
+
+@test "state get --help exits 0 and mentions 'get'" {
+  run hspec state get --help
+  assert_success
+  assert_output --partial "get"
+}
+
+@test "state assert --help exits 0 and mentions 'assert'" {
+  run hspec state assert --help
+  assert_success
+  assert_output --partial "assert"
+}
+
+@test "state transition --help exits 0 and mentions 'transition'" {
+  run hspec state transition --help
+  assert_success
+  assert_output --partial "transition"
+}
+
+@test "state set-ship-fields --help exits 0 and mentions 'set-ship-fields'" {
+  run hspec state set-ship-fields --help
+  assert_success
+  assert_output --partial "set-ship-fields"
+}
+
+@test "state set-implementation-meta --help exits 0 and mentions 'set-implementation-meta'" {
+  run hspec state set-implementation-meta --help
+  assert_success
+  assert_output --partial "set-implementation-meta"
+}
+
+@test "state upsert-worktree --help exits 0 and mentions 'upsert-worktree'" {
+  run hspec state upsert-worktree --help
+  assert_success
+  assert_output --partial "upsert-worktree"
+}
+
+@test "state set-worktree-stage --help exits 0 and mentions 'set-worktree-stage'" {
+  run hspec state set-worktree-stage --help
+  assert_success
+  assert_output --partial "set-worktree-stage"
+}
+
+@test "state read-implementation --help exits 0 and mentions 'read-implementation'" {
+  run hspec state read-implementation --help
+  assert_success
+  assert_output --partial "read-implementation"
+}
+
+@test "state legal-transitions --help exits 0 and mentions 'legal-transitions'" {
+  run hspec state legal-transitions --help
+  assert_success
+  assert_output --partial "legal-transitions"
+}
+
+@test "state next-command --help exits 0 and mentions 'next-command'" {
+  run hspec state next-command --help
+  assert_success
+  assert_output --partial "next-command"
 }
 
 # --- read-implementation ----------------------------------------------------

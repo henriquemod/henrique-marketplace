@@ -188,6 +188,18 @@
       "links_to": [
         "phase-06/T-09"
       ]
+    },
+    {
+      "id": 15,
+      "question": "T-10 também tocou hspec-state-impl.sh fora da lista files_to_touch",
+      "decision": "Aceitar minor; edição é o complemento mecânico da extração e foi autorizada pelo texto da task",
+      "rationale": "A task description autorizou explicitamente substituir o front-matter de 83 linhas do impl por pointer block para os novos .md de lib (essa é a razão da extração existir). O impl foi corretamente omitido da lista files_to_touch porque o plan iter-1 não previa essa subedição, mas o texto a justifica. Runtime tables (legal_transitions, next_command_for, stage enum, dispatch) ficaram intactas; bats 22/22 green.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-18T02:30:48Z",
+      "links_to": [
+        "phase-06/T-10"
+      ]
     }
   ]
 }

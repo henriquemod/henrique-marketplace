@@ -1,92 +1,30 @@
 #!/usr/bin/env bash
-# hspec-state.sh — leitura/asserção/transição do status da task hspec ativa.
+# hspec-state-impl.sh — leitura/asserção/transição do status da task hspec ativa.
 #
-# Subcomandos:
-#   get                            imprime o status atual da task ativa.
-#   assert --expect <s1[,s2,...]>  exit 0 se status ∈ lista; senão exit 10 com pt-BR.
-#   transition --to <status>       valida + atualiza atomicamente state.json; ilegal → exit 11.
-#   set-ship-fields <pr_url> <sha> grava pr_url, shipped_at, shipped_commit_sha (idempotente).
-#                                  Requer status `audited` ou `shipped`; senão exit 12.
-#   set-implementation-meta --current-wave <n> --total-waves <n>
-#                                  grava .implementation.current_wave / .total_waves (atômico).
-#   upsert-worktree --task-id <id> --branch <b> --path <p> --stage <s>
-#                                  [--verifier-severity <sev>] [--rebase-conflict-report-path <path>]
-#                                  cria ou atualiza entrada em .implementation.worktrees[]
-#                                  por task_id (idempotente). Valida stage contra enum.
-#   set-worktree-stage --task-id <id> --stage <s> [--verifier-severity <sev>] [--rebase-conflict-report-path <path>]
-#                                  transição validada de stage para entrada existente.
-#   read-implementation            imprime .implementation como JSON em stdout (parseável por jq).
+# T-10 / F-PD-11: o cabeçalho de 83 linhas com schema/worktree-records/research-block/
+# ui-block/exit-codes foi externalizado para arquivos .md sob `lib/`. Esses arquivos
+# são a referência canônica; este script permanece como source of truth de
+# comportamento runtime, mas a DOCUMENTAÇÃO vive em:
 #
-# Stage enum (worktrees[].stage):
-#   spawned | committed | rebased | merged | removed | failed |
-#   blocked_on_rebase_conflict
+#   plugins/engineering/scripts/lib/hspec-state-schemas.md
+#     - Per-task state.json shape (status, pr_url, shipped_*, research, ui, implementation)
+#     - Worktree record fields (.implementation.worktrees[])
+#     - Stage enum + canonical sequence + blocked_on_rebase_conflict semantics
+#     - Exit codes table (0/2/3/4/5/6/10/11/12/13/14/15)
 #
-# Stage `blocked_on_rebase_conflict` (decisão #7, T-08): aplicado pelo
-# orquestrador quando o executor deixa um `.hspec-rebase-conflict.json` no
-# worktree. A transição para esse stage EXIGE `--rebase-conflict-report-path`
-# (a sub-rotina rejeita com exit não-zero se ausente). Preserva o worktree em
-# disco — caller NÃO deve chamar cleanup. Alcançável a partir de qualquer
-# stage não-terminal; terminal (sem transições de saída automatizadas).
+#   plugins/engineering/scripts/lib/next-step-hints.md
+#     - Canonical status → next hspec command table (used por next_command_for
+#       e emit_next_step_hint)
 #
-# Sequência canônica do stage do worktree (executor → orquestrador):
-#   spawned → committed → rebased → merged → removed
-# Conflito no rebase NÃO transiciona: a entrada permanece em `committed` e o
-# campo `rebase_conflict_report_path` é populado com o caminho do relatório.
+# A SDK dispatcher (plugins/engineering/lib/cmd-state.sh) gera `--help` por
+# subcomando via `<sub>_help()` chunks; cada chunk é uma slice fina e referencia
+# os .md acima para detalhes de schema.
 #
-# Worktree record fields (em .implementation.worktrees[]):
-#   task_id, branch, path, stage, verifier_severity, executor_started_at,
-#   last_update_at, rebase_conflict_report_path (opcional, default null)
-#
-# Per-task state.json shape (campos opcionais escritos por subcomandos posteriores):
-#   pr_url              URL do PR criado por hspec-ship (string)
-#   shipped_at          timestamp ISO-8601 UTC do shipping (string)
-#   shipped_commit_sha  SHA do commit shipado (string)
-#   ticket              identificador de ticket externo (string; criado no bootstrap)
-#   research            objeto opcional escrito pelo gate de research em hspec-create-plan
-#     status            completed | skipped | failed | not-needed
-#     ran_at            ISO-8601 UTC ou null
-#     backend           "codex" ou null
-#     model             id do modelo (ex: "gpt-5.4") ou null
-#     reasoning_effort  "medium" ou null
-#     skipped_reason    flag | no-marker-in-findings | user-aborted-after-failure ou null
-#     required          bool — escrito pela synthesis-check do grill (D4); leitores
-#                       devem assumir false quando o bloco ou o campo ausente
-#                       (tasks predando o schema; default ditado por FINDINGS
-#                       "Open for planner"). NÃO confundir com `status`: required
-#                       é a flag que arma o gatekeeper de hspec-create-plan;
-#                       status é o resultado da execução do gate.
-#   ui                  bloco flat top-level paralelo a `research` (mesmo shape de 5 campos)
-#     status            completed | skipped | failed | not-needed — NOTA: o gate UI
-#                       atual NÃO escreve este campo (artifact-on-disk-as-truth via
-#                       presença de UI-RESEARCH.md); presente no schema apenas para
-#                       paridade estrutural com `research`. "Skip" é decisão de
-#                       runtime (flag --skip-ui-phase de hspec-create-plan) e NUNCA
-#                       é persistida neste bloco.
-#     ran_at            ISO-8601 UTC ou null — não escrito pelo gate atual (ver `status`)
-#     backend           "codex" ou null — não escrito pelo gate atual (ver `status`)
-#     skipped_reason    flag | no-marker | user-aborted-after-failure ou null —
-#                       não escrito pelo gate atual (ver `status`)
-#     required          bool (ui.required) — escrito pela synthesis-check do grill
-#                       (D4) quando anchor terms de UI batem em TASK.md/FINDINGS.md/
-#                       decisions.json. Leitores DEVEM tratar bloco ausente como
-#                       `required: false` (default de tasks predando o schema, por
-#                       D3 + FINDINGS "Open for planner"). Completude do gate UI é
-#                       inferida pela PRESENÇA de UI-RESEARCH.md na raiz da task —
-#                       artifact-on-disk-as-truth.
-#
-# Exit codes:
-#   0  ok
-#   2  uso inválido
-#   3  dependência ausente (jq)
-#   4  .hspec/ não encontrado
-#   5  state.json da task ausente
-#   6  active_task ausente em .hspec/state.json
-#   10 assert falhou
-#   11 transição ilegal
-#   12 set-ship-fields chamado em estado inválido
-#   13 stage inválido (fora do enum) em upsert-worktree/set-worktree-stage
-#   14 entrada de worktree não encontrada em set-worktree-stage
-#   15 transição de stage de worktree ilegal em set-worktree-stage
+# Subcomandos (resumo — uso completo via `hspec state <sub> --help`):
+#   get | assert --expect <list> | transition --to <status> |
+#   set-ship-fields <pr_url> <sha> | set-implementation-meta --current-wave <n> --total-waves <n> |
+#   upsert-worktree ... | set-worktree-stage ... | read-implementation |
+#   legal-transitions <status> | next-command <status>
 
 set -euo pipefail
 

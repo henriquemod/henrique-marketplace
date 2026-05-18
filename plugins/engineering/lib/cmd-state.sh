@@ -7,7 +7,11 @@
 # legacy file into a shim that re-enters `hspec state`.
 #
 # Namespace-owned responsibilities (NOT delegated to the legacy script):
-#   - `--help` / `-h` rendering via cmd_state_usage
+#   - Top-level `--help` / `-h` rendering via cmd_state_usage
+#   - Per-subcommand `--help` rendering via <sub>_help() chunked payloads
+#     (T-10 / F-PD-11). Schema/hint details live in
+#     plugins/engineering/scripts/lib/hspec-state-schemas.md and
+#     plugins/engineering/scripts/lib/next-step-hints.md.
 #   - Unknown-subcommand error message + exit code 2
 #
 # Everything else is forwarded transparently.
@@ -28,38 +32,155 @@ hspec state — task state machine (read / transition / worktree bookkeeping)
 Usage:
   hspec state <subcommand> [args...]
   hspec state --help
+  hspec state <subcommand> --help
 
 Subcommands:
-  get                            Print the active task's current status.
-  assert --expect <s1[,s2,...]>  Exit 0 if status ∈ list; else exit 10.
-  transition --to <status>       Validate + atomically update state.json.
-  set-ship-fields <pr_url> <sha> Record pr_url, shipped_at, shipped_commit_sha.
-  set-implementation-meta --current-wave <n> --total-waves <n>
-                                 Write .implementation.{current,total}_wave(s).
-  upsert-worktree --task-id <id> --branch <b> --path <p> --stage <s>
-                                 [--verifier-severity <sev>]
-                                 [--rebase-conflict-report-path <path>]
-                                 Create/update .implementation.worktrees[].
-  set-worktree-stage --task-id <id> --stage <s> [--verifier-severity <sev>]
-                                 [--rebase-conflict-report-path <path>]
-                                 Validated stage transition for an existing worktree.
-  read-implementation            Print .implementation as JSON to stdout.
-  legal-transitions <status>     Print legal transitions out of <status>.
-  next-command <status>          Print the canonical next hspec command for <status>.
+  get
+  assert
+  transition
+  set-ship-fields
+  set-implementation-meta
+  upsert-worktree
+  set-worktree-stage
+  read-implementation
+  legal-transitions
+  next-command
 
-Exit codes:
-  0  ok
-  2  invalid usage / unknown subcommand
-  3  missing dependency (jq)
-  4  .hspec/ not found
-  5  task state.json missing
-  6  no active_task in .hspec/state.json
-  10 assert failed
-  11 illegal status transition
-  12 set-ship-fields called in invalid state
-  13 invalid worktree stage
-  14 worktree entry not found
-  15 illegal worktree stage transition
+Schema reference: plugins/engineering/scripts/lib/hspec-state-schemas.md
+Next-step hints:  plugins/engineering/scripts/lib/next-step-hints.md
+
+Run `hspec state <subcommand> --help` for per-subcommand usage.
+EOF
+}
+
+get_help() {
+  cat <<'EOF'
+hspec state get — print the active task's current status.
+
+Usage:
+  hspec state get
+
+Exit codes: 0 ok; 4 .hspec/ missing; 5 task state.json missing; 6 no active_task.
+EOF
+}
+
+assert_help() {
+  cat <<'EOF'
+hspec state assert — exit 0 if current status ∈ list; else exit 10.
+
+Usage:
+  hspec state assert --expect <status1[,status2,...]>
+
+Exit codes: 0 match; 10 mismatch; 2 usage.
+EOF
+}
+
+transition_help() {
+  cat <<'EOF'
+hspec state transition — validate + atomically update state.json.
+
+Usage:
+  hspec state transition --to <status>
+
+Exit codes: 0 ok; 11 illegal transition; 2 usage.
+Hints emitted to stderr on success — see next-step-hints.md.
+EOF
+}
+
+set-ship-fields_help() {
+  cat <<'EOF'
+hspec state set-ship-fields — record pr_url, shipped_at, shipped_commit_sha (idempotent).
+
+Usage:
+  hspec state set-ship-fields <pr_url> <commit_sha>
+
+Requires status `audited` or `shipped`; otherwise exit 12.
+Schema fields written: pr_url, shipped_commit_sha, shipped_at, updated_at.
+See lib/hspec-state-schemas.md for the per-task state.json shape.
+EOF
+}
+
+set-implementation-meta_help() {
+  cat <<'EOF'
+hspec state set-implementation-meta — write .implementation.current_wave / .total_waves.
+
+Usage:
+  hspec state set-implementation-meta --current-wave <n> --total-waves <n>
+
+Both flags required; both must be non-negative integers (exit 2 otherwise).
+EOF
+}
+
+upsert-worktree_help() {
+  cat <<'EOF'
+hspec state upsert-worktree — create or update an entry in .implementation.worktrees[].
+
+Usage:
+  hspec state upsert-worktree \
+    --task-id <id> --branch <b> --path <p> --stage <s> \
+    [--verifier-severity <sev>] \
+    [--rebase-conflict-report-path <path>]
+
+Idempotent by task_id. Validates stage against the enum
+(spawned|committed|rebased|merged|removed|failed|blocked_on_rebase_conflict).
+Stage `blocked_on_rebase_conflict` requires --rebase-conflict-report-path
+(decision #7, T-08). See lib/hspec-state-schemas.md for the full record shape.
+
+Exit codes: 0 ok; 13 invalid stage; 2 usage.
+EOF
+}
+
+set-worktree-stage_help() {
+  cat <<'EOF'
+hspec state set-worktree-stage — validated stage transition for an existing worktree.
+
+Usage:
+  hspec state set-worktree-stage \
+    --task-id <id> --stage <s> \
+    [--verifier-severity <sev>] \
+    [--rebase-conflict-report-path <path>]
+
+Canonical sequence: spawned → committed → rebased → merged → removed.
+`failed` reachable from any non-terminal stage. `blocked_on_rebase_conflict`
+requires --rebase-conflict-report-path (decision #7, T-08).
+
+Exit codes: 0 ok; 13 invalid stage; 14 worktree not found; 15 illegal stage transition.
+EOF
+}
+
+read-implementation_help() {
+  cat <<'EOF'
+hspec state read-implementation — print .implementation as JSON (parseable by jq).
+
+Usage:
+  hspec state read-implementation
+
+Always emits a JSON object (defaults to {current_wave:null, total_waves:null, worktrees:[]}).
+See lib/hspec-state-schemas.md for the full schema.
+EOF
+}
+
+legal-transitions_help() {
+  cat <<'EOF'
+hspec state legal-transitions — print legal status transitions out of <status>.
+
+Usage:
+  hspec state legal-transitions <status>
+
+Whitespace-separated list on stdout; empty if status has no legal exits or is unknown.
+This subcommand operates on its argument alone; no active-task lookup.
+EOF
+}
+
+next-command_help() {
+  cat <<'EOF'
+hspec state next-command — print the canonical next hspec command for <status>.
+
+Usage:
+  hspec state next-command <status>
+
+Strips the `engineering:` plugin prefix; prints short form (e.g. `hspec-grill`).
+Empty stdout if status has no mapping. See lib/next-step-hints.md for the full table.
 EOF
 }
 
@@ -74,6 +195,17 @@ _cmd_state_legacy_path() {
     lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   fi
   printf '%s/../scripts/hspec-state-impl.sh' "${lib_dir}"
+}
+
+# Print the chunked --help payload for <sub>. Returns 1 if no help func is registered.
+_cmd_state_print_sub_help() {
+  local sub="$1"
+  local fn="${sub}_help"
+  if declare -F "${fn}" >/dev/null 2>&1; then
+    "${fn}"
+    return 0
+  fi
+  return 1
 }
 
 cmd_state_main() {
@@ -101,6 +233,13 @@ cmd_state_main() {
       return 2
       ;;
   esac
+
+  # Intercept per-subcommand --help BEFORE forwarding to the legacy backend.
+  if [[ "${2:-}" == "--help" || "${2:-}" == "-h" ]]; then
+    if _cmd_state_print_sub_help "${sub}"; then
+      return 0
+    fi
+  fi
 
   local legacy
   legacy="$(_cmd_state_legacy_path)"
