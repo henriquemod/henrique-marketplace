@@ -104,6 +104,78 @@ For every task that survived 2.1 in the worktree lane:
    that doc verbatim inside the prompt so cwd-drift, HEAD assertion, and
    absolute-path guards apply.
 
+#### Step 2.2.codex — Codex branch (`agents.implement_plan_executor == "codex"`)
+
+ANTES de invocar `Agent(isolation="worktree")` (que é o caminho Claude
+default), o orquestrador lê:
+
+```
+executor=$(plugins/engineering/scripts/hspec-config.sh get implement_plan_executor)
+```
+
+Default `claude`. Quando `executor == "claude"` → comportamento atual
+(items 1-3 acima), nada muda. Quando `executor == "codex"`:
+
+1. **Ownership do worktree continua com o orquestrador.** O orquestrador
+   roda `git worktree add` ANTES da dispatch e `git worktree remove`
+   DEPOIS do merge-back. O codex-executor NÃO cria nem remove worktree —
+   opera estritamente dentro do `cwd` recebido via `codex exec --cd`.
+
+2. **Render do prompt da task.** Injetar o `<task-spec>` no template de
+   `plugins/engineering/skills/hspec-implement-plan/CODEX-EXECUTOR-PROMPT.md`
+   e gravar em `.hspec/tasks/<slug>/.prompts/codex-T-XX.md`.
+
+3. **Determinar effort.**
+   - Primeira dispatch desta task:
+     ```
+     effort=$(bash plugins/engineering/scripts/codex-effort-ladder.sh; initial_effort)
+     ```
+   - Re-dispatch via caminho humano "Refazer task" (Step 2.3 major path):
+     ler `last_effort[T-XX]` de `state.json` e:
+     ```
+     effort=$(source plugins/engineering/scripts/codex-effort-ladder.sh; next_effort "$last")
+     ```
+     Se `next_effort` retornar exit-code 2 (teto `high` atingido), NÃO
+     redispatchar; reportar ao usuário "ceiling de effort atingido —
+     intervenção manual necessária" e parar a wave.
+
+4. **Dispatch.** Invocar o helper:
+   ```
+   plugins/engineering/scripts/codex-executor-dispatch.sh \
+     --task-id T-XX --worktree <path> --effort <tier> --slug <slug> \
+     --prompt-file .hspec/tasks/<slug>/.prompts/codex-T-XX.md \
+     --attempt <n>
+   ```
+   O helper devolve em stdout uma linha JSON com `exit_code`, `duration_s`,
+   `log_path`, `model`, `effort`, `attempt`.
+
+5. **Telemetria + state bump.** Imediatamente após o retorno do dispatch:
+   ```
+   plugins/engineering/scripts/codex-executor-telemetry.sh record-run \
+     --slug <slug> --task-id T-XX --model <model> --effort <tier> \
+     --exit-code <exit> --duration-s <dur> --attempt <n>
+   plugins/engineering/scripts/codex-executor-telemetry.sh bump-state \
+     --slug <slug> --task-id T-XX --effort <tier>
+   ```
+
+6. **No-op detection.** Após exit-code zero do dispatch, validar que houve
+   commit novo sobre o `<base>`:
+   ```
+   git -C <worktree> log <base>..HEAD --oneline | wc -l
+   ```
+   Se **zero commits**, tratar como **falha silenciosa**: reportar como
+   desvio major e abortar a wave (mesmo path do verifier major em
+   Step 2.3). Exit-code não-zero do dispatch também é tratado como falha
+   de executor (mesmo path major).
+
+7. **Sinais on-disk continuam canônicos.** Conflito de rebase aparece como
+   `<worktree-root>/.hspec-rebase-conflict.json` exatamente como no caminho
+   Claude (Step 2.4); a política de abort wave da decisão #7 vale igual.
+
+Nota: stdout do `codex exec` é capturado em
+`.hspec/tasks/<slug>/logs/codex-executor-T-XX.log` mas **NÃO é parseado**.
+O canal estruturado é exit-code + sinais on-disk (D11).
+
 Stage transitions follow the canonical chain documented at
 `plugins/engineering/scripts/hspec-state-impl.sh:32-39` (source of truth):
 spawned → committed → rebased → merged → removed. `failed` and
