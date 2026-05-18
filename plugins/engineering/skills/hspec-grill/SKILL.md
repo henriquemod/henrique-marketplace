@@ -48,6 +48,8 @@ hspec state transition --to grilling
 Then run the grill as described below. You are responsible for:
 
 - Loading TASK.md, decisions.json (if present), CONTEXT.md, ADRs.
+- Loading project context via `hspec vault context dump` and ADRs via
+  `hspec vault adr dump-all` (vault-first, local fallback).
 - Running the interview, one question at a time.
 - Calling `hspec decision add` for each crystallized decision.
 - Updating CONTEXT.md inline and creating ADRs sparingly.
@@ -136,8 +138,8 @@ Read in this order:
 
 1. `.hspec/tasks/<slug>/TASK.md` — anchor the whole conversation.
 2. `.hspec/tasks/<slug>/decisions.json` if it exists — never re-litigate locked decisions.
-3. `CONTEXT.md` at repo root (or per `CONTEXT-MAP.md` for multi-context repos).
-4. `docs/adr/*.md` — architectural constraints.
+3. `hspec vault context dump` — project glossary/context. Empty stdout means no context exists yet.
+4. `hspec vault adr dump-all` — architectural constraints. Empty stdout means no ADRs exist yet.
 
 ## How you grill
 
@@ -230,7 +232,7 @@ If the user picks "Continuar", keep grilling. If "Concluir":
    - Under `**In:**`, replace the line `- *A definir durante o grill.*` with `- _Resolved in FINDINGS.md §Scope._`.
    - Under `**Out:**`, replace the line `- *A definir durante o grill.*` with `- _Resolved in FINDINGS.md §Scope._`.
    The pointer line is en-US per the policy and matches the literal string locked in decision #6.
-3. Verify `CONTEXT.md` reflects all resolved terms (catch-up pass if any were missed inline).
+3. Verify `hspec vault context dump` reflects all resolved terms (catch-up pass if any were missed inline).
 4. Update `.hspec/tasks/<slug>/state.json` → `{"status": "grilled", "updated_at": "..."}`.
 5. Author `.hspec/tasks/<slug>/.commit-bodies/grill.md` per the 0-3 prose-bullet format described in Step 4 above (file may be empty if no prose bullet is warranted).
 6. Invoke `hspec commit run --stage grill --subject "docs(<thematic-scope>): <thematic-description>" --body-file .hspec/tasks/<slug>/.commit-bodies/grill.md` (or `--body "..."` for an inline override). The subject is thematic and NEVER includes the slug or the word `grill`.

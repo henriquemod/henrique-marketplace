@@ -8,7 +8,7 @@ Wave N deve estar **totalmente merged-back e com worktrees removidos** antes de
 qualquer dispatch de wave N+1. Cross-wave parallelism é proibido — é a guard
 (f) consagrada pela decisão #4. O orquestrador valida isso via
 ``hspec state` read-implementation` (stage de todas as tasks da wave N
-== `merged` ou `failed`) antes de chamar ``hspec plan waves`` para a próxima.
+== `removed` ou `failed`) antes de chamar ``hspec plan waves`` para a próxima.
 
 ### Single-writer do orquestrador
 
@@ -96,7 +96,7 @@ For every task that survived 2.1 in the worktree lane:
    ```
    hspec state upsert-worktree \
      --task-id <T-XX> --branch worktree-agent-<id> --path <path> \
-     --stage dispatched
+     --stage spawned
    ```
 
 3. The executor prompt MUST inherit the path-safety protections documented at
@@ -215,7 +215,9 @@ the same repo.
 Sequência canônica (executor → orquestrador):
 
 1. **Executor commita** no branch da task (`worktree-agent-<id>`) dentro do
-   worktree via o procedimento ``hspec commit run`` documentado abaixo.
+   worktree via o procedimento ``hspec commit run`` documentado abaixo. Ao
+   retornar com commit novo e `hspec tree assert-clean` limpo, o orquestrador
+   marca `stage=committed`.
 2. **Executor faz pre-merge rebase** dentro do worktree:
    ```
    git fetch origin <target>
@@ -252,11 +254,15 @@ Sequência canônica (executor → orquestrador):
      da verdade.
    - Se não existir (rebase OK) → executa, em ordem estrita:
      1. `assert_orchestrator_branch` (guard a/b/c de T-03).
-     2. `assert_no_unexpected_deletions` (guard d).
+     2. `assert_no_unexpected_deletions <path> <target-branch>` (guard d).
      3. `merge_worktree_branch <worktree-agent-id-branch> <target-branch>`
         (T-01 — internamente faz `git merge --no-ff --no-edit`).
-     4. `revert_bulk_deletions_if_threshold` (guard e — pós-merge).
-     5. `cleanup_worktree_silent <path> <branch>` (happy-path silencioso).
+     4. `MERGE_SHA=$(git rev-parse HEAD)` e
+        `revert_bulk_deletions_if_threshold "$MERGE_SHA" 5 HSPEC_ALLOW_BULK_DELETE`
+        (guard e — pós-merge).
+     5. Marcar `stage=merged`.
+     6. `cleanup_worktree_silent <path> <branch>` (happy-path silencioso).
+     7. Marcar `stage=removed`.
 
 #### Per-task commit procedure (inside the worktree)
 
@@ -314,18 +320,19 @@ o orquestrador executa, em ordem estrita, **sem reorder e sem skip**:
 
 ```
 plugins/engineering/scripts/worktree-helpers.sh assert_orchestrator_branch <target-branch>
-plugins/engineering/scripts/worktree-helpers.sh assert_no_unexpected_deletions <worktree-agent-id-branch>
+plugins/engineering/scripts/worktree-helpers.sh assert_no_unexpected_deletions <path> <target-branch>
 plugins/engineering/scripts/worktree-helpers.sh merge_worktree_branch <worktree-agent-id-branch> <target-branch>
-plugins/engineering/scripts/worktree-helpers.sh revert_bulk_deletions_if_threshold
+MERGE_SHA=$(git rev-parse HEAD)
+plugins/engineering/scripts/worktree-helpers.sh revert_bulk_deletions_if_threshold "$MERGE_SHA" 5 HSPEC_ALLOW_BULK_DELETE
 plugins/engineering/scripts/worktree-helpers.sh cleanup_worktree_silent <path> <branch>
 ```
 
-`merge_worktree_branch` (T-01) internamente faz `git merge --no-ff --no-edit`
+`merge_worktree_branch` (T-01) internamente faz `git merge --no-ff -m`
 no target — o merge commit é parte do contrato e substitui o cherry-pick
 linear que vinha da decisão #6.
 
 - **Merge OK** → após `revert_bulk_deletions_if_threshold` e
-  `cleanup_worktree_silent`, set stage=`merged`.
+  `cleanup_worktree_silent`, avance `merged → removed`.
 - **Merge conflict** ou guard fail (a/b/c/d/e) → ABORT a wave, deixa o
   worktree em disco, emite `print_manual_cleanup_cmd` literal. Stage
   permanece no último passo bem-sucedido; usuário resolve manualmente antes

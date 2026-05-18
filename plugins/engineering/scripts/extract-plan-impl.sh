@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""extract-plan.sh — parseia PLAN.md (YAML frontmatter + blocos <task>) em JSON canônico.
+"""hspec plan extract — parseia PLAN.md em JSON canônico.
 
 Schema-alvo definido em phases/01-scripts-core/PLAN.md (seções "Schema-alvo do PLAN.md"
 e "Schema-alvo do JSON"). Mensagens de erro em pt-BR via stderr; exit non-zero.
 
 Uso:
-  extract-plan.sh <path-to-PLAN.md>           # emite JSON em stdout
-  extract-plan.sh --validate-only <path>      # parse sem stdout; exit 0 se ok
+  hspec plan extract <path-to-PLAN.md>           # emite JSON em stdout
+  hspec plan extract --validate-only <path>      # parse sem stdout; exit 0 se ok
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import re
 import sys
@@ -45,17 +46,84 @@ def split_frontmatter(text: str) -> tuple[str, str]:
     return m.group(1), m.group(2)
 
 
+def strip_inline_comment(raw: str) -> str:
+    in_single = False
+    in_double = False
+    escaped = False
+    out: list[str] = []
+    for ch in raw:
+        if escaped:
+            out.append(ch)
+            escaped = False
+            continue
+        if ch == "\\" and in_double:
+            out.append(ch)
+            escaped = True
+            continue
+        if ch == "'" and not in_double:
+            in_single = not in_single
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+        elif ch == "#" and not in_single and not in_double:
+            break
+        out.append(ch)
+    return "".join(out).strip()
+
+
+def parse_frontmatter_scalar(value: str, line_no: int) -> object:
+    value = strip_inline_comment(value)
+    if value == "":
+        return ""
+    if value[0] in "[{":
+        die(
+            f"frontmatter linha {line_no}: estruturas YAML aninhadas não são suportadas; use apenas escalares key: value",
+            2,
+        )
+    if value[0] in ("'", '"'):
+        if len(value) < 2 or value[-1] != value[0]:
+            die(f"frontmatter linha {line_no}: string citada não fechada", 2)
+        try:
+            parsed = ast.literal_eval(value)
+        except (SyntaxError, ValueError) as exc:
+            die(f"frontmatter linha {line_no}: string citada inválida: {exc}", 2)
+        if not isinstance(parsed, str):
+            die(f"frontmatter linha {line_no}: valor citado deve ser string", 2)
+        return parsed
+    lower = value.lower()
+    if lower == "true":
+        return True
+    if lower == "false":
+        return False
+    if lower in ("null", "~"):
+        return None
+    if re.fullmatch(r"-?\d+", value):
+        return int(value)
+    return value
+
+
 def parse_frontmatter(raw: str) -> dict:
-    try:
-        import yaml  # type: ignore[import-untyped]
-    except ImportError:
-        die("Dependência ausente: PyYAML. Instale com 'pip install pyyaml'.", 3)
-    try:
-        data = yaml.safe_load(raw)  # type: ignore[union-attr]
-    except Exception as exc:  # noqa: BLE001
-        die(f"frontmatter contém YAML inválido: {exc}", 2)
-    if not isinstance(data, dict):
-        die("frontmatter deve ser um mapping YAML (chave: valor)", 2)
+    data: dict[str, object] = {}
+    key_re = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
+    for line_no, line in enumerate(raw.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if stripped.startswith("-") or line[:1].isspace():
+            die(
+                f"frontmatter linha {line_no}: YAML aninhado/listas não são suportados; use apenas key: value",
+                2,
+            )
+        if ":" not in line:
+            die(f"frontmatter linha {line_no}: esperado formato key: value", 2)
+        key, value = line.split(":", 1)
+        key = key.strip()
+        if not key_re.match(key):
+            die(f"frontmatter linha {line_no}: chave inválida '{key}'", 2)
+        if key in data:
+            die(f"frontmatter linha {line_no}: chave duplicada '{key}'", 2)
+        data[key] = parse_frontmatter_scalar(value, line_no)
+    if not data:
+        die("frontmatter deve conter pelo menos uma chave key: value", 2)
     return data
 
 
@@ -148,8 +216,8 @@ def build_output(plan_path: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="extract-plan.sh",
-        description="Parseia PLAN.md (YAML frontmatter + <task> blocks) em JSON canônico.",
+        prog="hspec plan extract",
+        description="Parseia PLAN.md (frontmatter flat + <task> blocks) em JSON canônico.",
     )
     parser.add_argument("path", help="Caminho para o PLAN.md")
     parser.add_argument(

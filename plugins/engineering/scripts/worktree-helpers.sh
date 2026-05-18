@@ -15,7 +15,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/hspec_common.sh"
 
 # compute_max_wave_width <canonical_json>
-# Lê o JSON canônico produzido por compute-waves.sh (de um arquivo) e imprime
+# Lê o JSON canônico produzido por `hspec plan waves` (de um arquivo) e imprime
 # em stdout o tamanho da maior wave. Exit 0 em sucesso; != 0 se o JSON for inválido.
 compute_max_wave_width() {
   local json_file="${1:?uso: compute_max_wave_width <canonical_json_file>}"

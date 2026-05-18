@@ -74,8 +74,8 @@ Pontos-chave:
    - `.hspec/tasks/<slug>/TASK.md`
    - `.hspec/tasks/<slug>/FINDINGS.md`
    - `.hspec/tasks/<slug>/decisions.json` (apenas leitura — nunca mutado por esta skill)
-   - `.hspec/CONTEXT.md` (se existir)
-   - **Todos os arquivos `docs/adr/*.md` se o diretório existir** (escolha travada: glob completo, não subset linkado; se o diretório não existir, skip silencioso).
+   - `hspec vault context dump` (vault-first, fallback local; stdout vazio se não houver contexto)
+   - `hspec vault adr dump-all` (vault-first, fallback local; stdout vazio se não houver ADRs)
 
 5. **Invocação do dispatcher.** Chama:
 

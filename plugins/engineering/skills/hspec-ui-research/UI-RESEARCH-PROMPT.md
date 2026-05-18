@@ -21,9 +21,10 @@ Em cada briefing, espere encontrar (em ordem de prioridade):
   - Arquivos de CSS modules, vanilla-extract, styled-components, Tailwind plugins.
   - Convencao de roteamento / layout shell (App Router, file-based routing, etc.).
   - Bibliotecas de acessibilidade ja adotadas (radix, headless-ui, aria utilities).
-- ADRs sob `docs/adr/` se existirem.
+- `hspec vault context dump` — contexto adicional do projeto/repo carregado pelo orquestrador; pode vir vazio.
+- `hspec vault adr dump-all` — decisões arquiteturais já registradas; pode vir vazio.
 
-Se algo dessa lista estiver ausente, declare explicitamente na resposta ("nenhum design system detectado", "decisions.json vazio") em vez de inferir.
+Se algo dessa lista estiver ausente, declare explicitamente na resposta ("nenhum design system detectado", "decisions.json vazio", "vault context vazio") em vez de inferir.
 
 ## 3. Schema fixo de saida
 

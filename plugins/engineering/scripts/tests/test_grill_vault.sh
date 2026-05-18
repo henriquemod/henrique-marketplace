@@ -106,6 +106,31 @@ read_out="$(cd "$REPO" && python3 "$GRILL" context get --term FOO 2>"$tmp_err")"
 echo "$read_out" | grep -q "definição" || fail "fallback read did not return body for FOO"
 grep -qi "vault" "$tmp_err" || fail "stderr missing 'vault' warn on fallback (got: $(cat "$tmp_err"))"
 
+# --- Test 6b: context dump falls back to local, then prefers vault
+dump_out="$(cd "$REPO" && python3 "$GRILL" context dump)" || fail "context dump fallback exited non-zero"
+echo "$dump_out" | grep -qF '**FOO**:' || fail "context dump fallback missing FOO"
+mkdir -p "$(dirname "$VAULT_CTX")"
+cat > "$VAULT_CTX" <<'EOF'
+# Context
+
+## Language
+
+**VAULT_ONLY**:
+from vault
+EOF
+dump_out="$(cd "$REPO" && python3 "$GRILL" context dump)" || fail "context dump vault-first exited non-zero"
+echo "$dump_out" | grep -qF '**VAULT_ONLY**:' || fail "context dump did not prefer vault"
+echo "$dump_out" | grep -qF '**BAR**:' && fail "context dump returned local content while vault file existed"
+
+# --- Test 6c: missing context dump is empty success
+EMPTY_REPO="$WORK_DIR/empty-repo"
+mkdir -p "$EMPTY_REPO"
+(cd "$EMPTY_REPO" && git init -q -b main)
+unset SPEC_OBSIDIAN_VAULT
+dump_out="$(cd "$EMPTY_REPO" && python3 "$GRILL" context dump)" || fail "context dump missing-context exited non-zero"
+[[ -z "$dump_out" ]] || fail "context dump missing-context should be empty"
+export SPEC_OBSIDIAN_VAULT="$VAULT"
+
 # --- Test 7: adr new — both local docs/adr and vault adr/ get the file (no docs/ in vault)
 (
   cd "$REPO"
@@ -135,5 +160,14 @@ local_adr_sha="$(sha256 "$LOCAL_ADR")"
 ) >/dev/null || fail "adr set-section re-run exited non-zero"
 local_adr_sha_after="$(sha256 "$LOCAL_ADR")"
 [[ "$local_adr_sha" == "$local_adr_sha_after" ]] || fail "adr set-section not idempotent"
+
+# --- Test 9: adr list --format json and dump-all use vault-first corpus
+list_out="$(cd "$REPO" && python3 "$GRILL" adr list --format json)" || fail "adr list json exited non-zero"
+echo "$list_out" | jq -e 'length == 1 and .[0].id == "0099" and (.[0].path | contains("/vault/"))' >/dev/null \
+  || fail "adr list json did not report vault ADR first: $list_out"
+
+dump_all_out="$(cd "$REPO" && python3 "$GRILL" adr dump-all)" || fail "adr dump-all exited non-zero"
+echo "$dump_all_out" | grep -q 'ADR 0099' || fail "adr dump-all missing ADR marker"
+echo "$dump_all_out" | grep -qF 'decidimos X' || fail "adr dump-all missing ADR content"
 
 echo "PASS"

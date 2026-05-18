@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# validate-verdict.sh — Valida arquivos de verdict emitidos por judges hspec.
+# hspec research verdict — Valida arquivos de verdict emitidos por judges hspec.
 # Schema (alinhado com plugins/engineering/skills/shared/VERDICT-FORMAT.md):
 #   { "verdict": "PASS"|"REVISE"|"BLOCK",
 #     "summary": <string não-vazia>,
@@ -19,8 +19,8 @@ SRC=""
 
 usage() {
   cat >&2 <<'EOF'
-Uso: validate-verdict.sh [--quiet] <path-to-verdict.json>
-     validate-verdict.sh [--quiet] -        (lê de stdin)
+Uso: hspec research verdict [--quiet] <path-to-verdict.json>
+     hspec research verdict [--quiet] -        (lê de stdin)
 EOF
   exit 2
 }

@@ -5,11 +5,11 @@
 # lib/cmd-<ns>.sh, and delegates to its cmd_<ns>_main entry point with the
 # namespace already shifted off. Business logic lives in lib/, never here.
 #
-# Namespaces: state | commit | decision | plan | research | vault | tree | archive.
+# Namespaces: state | commit | decision | plan | research | vault | tree | archive | worktree.
 
 set -euo pipefail
 
-HSPEC_VERSION="0.1.0"
+HSPEC_VERSION="0.1.1"
 
 # Resolve our own real path so we can locate lib/ relative to ourselves,
 # regardless of how the caller invoked us (symlink, PATH lookup, absolute).
@@ -30,7 +30,7 @@ if [[ -f "${HSPEC_LIB_DIR}/dispatch.sh" ]]; then
   source "${HSPEC_LIB_DIR}/dispatch.sh"
 fi
 
-HSPEC_NAMESPACES=(state commit decision plan research vault tree archive harness)
+HSPEC_NAMESPACES=(state commit decision plan research vault tree archive worktree harness)
 
 hspec_print_usage() {
   cat <<EOF
@@ -50,6 +50,7 @@ Namespaces:
   vault      grill vault interaction (Python helper)
   tree       working-tree assertions
   archive    archive an hspec task (vault-first) via the SDK
+  worktree   setup/doctor/disable for worktree execution support
   harness    executa o LLM harness contra um briefing JSON (run <provider> <briefing>)
 
 Run \`hspec <namespace> --help\` for per-namespace usage.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test harness for research-dispatch.sh.
+# Test harness for `hspec research dispatch`.
 #
 # Hermetic strategy:
 #   - O dispatcher resolve a task ativa via find_hspec_root (lib/hspec_common.sh),
@@ -13,7 +13,7 @@ set -euo pipefail
 IFS=$'\n\t'
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DISPATCH_SH="$(cd "$SCRIPT_DIR/.." && pwd)/research-dispatch.sh"
+HSPEC_BIN="$(cd "$SCRIPT_DIR/../.." && pwd)/bin/hspec"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 assert() {
@@ -26,8 +26,8 @@ assert() {
   fi
 }
 
-[[ -f "$DISPATCH_SH" ]] || fail "research-dispatch.sh nao encontrado em $DISPATCH_SH"
-[[ -x "$DISPATCH_SH" ]] || fail "research-dispatch.sh nao e executavel"
+[[ -f "$HSPEC_BIN" ]] || fail "hspec SDK nao encontrado em $HSPEC_BIN"
+[[ -x "$HSPEC_BIN" ]] || fail "hspec SDK nao e executavel"
 
 # make_hspec_layout <root> <slug>
 # Cria um esqueleto .hspec/ valido em <root> com a task <slug> como ativa.
@@ -78,7 +78,7 @@ EOF
 
   set +e
   ERR_FILE="$TMP_A/err.log"
-  ( cd "$TMP_A" && bash "$DISPATCH_SH" gemini "$BRIEF" ) 2>"$ERR_FILE" >/dev/null
+  ( cd "$TMP_A" && "$HSPEC_BIN" research dispatch gemini "$BRIEF" ) 2>"$ERR_FILE" >/dev/null
   RC=$?
   set -e
   [[ "$RC" == "3" ]] || fail "scenario a: esperado exit 3, obtido $RC"
@@ -102,7 +102,7 @@ EOF
 
   set +e
   ERR_FILE="$TMP_B/err.log"
-  ( cd "$TMP_B" && bash "$DISPATCH_SH" gemini "$BRIEF" ) 2>"$ERR_FILE" >/dev/null
+  ( cd "$TMP_B" && "$HSPEC_BIN" research dispatch gemini "$BRIEF" ) 2>"$ERR_FILE" >/dev/null
   RC=$?
   set -e
   [[ "$RC" == "4" ]] || fail "scenario b: esperado exit 4, obtido $RC (stderr=$(cat "$ERR_FILE"))"
@@ -128,7 +128,7 @@ JSON'
   set +e
   OUT_FILE="$TMP_C/out.log"
   ERR_FILE="$TMP_C/err.log"
-  ( cd "$TMP_C" && bash "$DISPATCH_SH" gemini "$BRIEF" ) >"$OUT_FILE" 2>"$ERR_FILE"
+  ( cd "$TMP_C" && "$HSPEC_BIN" research dispatch gemini "$BRIEF" ) >"$OUT_FILE" 2>"$ERR_FILE"
   RC=$?
   set -e
   [[ "$RC" == "0" ]] || fail "scenario c: esperado exit 0, obtido $RC (stderr=$(cat "$ERR_FILE"))"
@@ -169,7 +169,7 @@ fi
   set +e
   OUT_FILE="$TMP_D/out.log"
   ERR_FILE="$TMP_D/err.log"
-  ( cd "$TMP_D" && bash "$DISPATCH_SH" gemini "$BRIEF" ) >"$OUT_FILE" 2>"$ERR_FILE"
+  ( cd "$TMP_D" && "$HSPEC_BIN" research dispatch gemini "$BRIEF" ) >"$OUT_FILE" 2>"$ERR_FILE"
   RC=$?
   set -e
   [[ "$RC" == "0" ]] || fail "scenario d: esperado exit 0, obtido $RC (stderr=$(cat "$ERR_FILE"))"
@@ -199,7 +199,7 @@ fi
   set +e
   OUT_FILE="$TMP_E/out.log"
   ERR_FILE="$TMP_E/err.log"
-  ( cd "$TMP_E" && bash "$DISPATCH_SH" gemini "$BRIEF" ) >"$OUT_FILE" 2>"$ERR_FILE"
+  ( cd "$TMP_E" && "$HSPEC_BIN" research dispatch gemini "$BRIEF" ) >"$OUT_FILE" 2>"$ERR_FILE"
   RC=$?
   set -e
   [[ "$RC" == "0" ]] || fail "scenario e (no-strict): esperado exit 0, obtido $RC (stderr=$(cat "$ERR_FILE"))"
@@ -212,7 +212,7 @@ fi
   set +e
   OUT2="$TMP_E/out2.log"
   ERR2="$TMP_E/err2.log"
-  ( cd "$TMP_E" && bash "$DISPATCH_SH" --strict gemini "$BRIEF" ) >"$OUT2" 2>"$ERR2"
+  ( cd "$TMP_E" && "$HSPEC_BIN" research dispatch --strict gemini "$BRIEF" ) >"$OUT2" 2>"$ERR2"
   RC2=$?
   set -e
   [[ "$RC2" != "0" ]] || fail "scenario e (strict): esperado exit nao-zero, obtido 0"
@@ -235,7 +235,7 @@ fi
   set +e
   OUT_FILE="$TMP_F/out.log"
   ERR_FILE="$TMP_F/err.log"
-  ( cd "$TMP_F" && bash "$DISPATCH_SH" claude "$BRIEF" ) >"$OUT_FILE" 2>"$ERR_FILE"
+  ( cd "$TMP_F" && "$HSPEC_BIN" research dispatch claude "$BRIEF" ) >"$OUT_FILE" 2>"$ERR_FILE"
   RC=$?
   set -e
   [[ "$RC" == "0" ]] || fail "scenario f: esperado exit 0, obtido $RC (stderr=$(cat "$ERR_FILE"))"

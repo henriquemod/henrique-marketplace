@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""compute-waves.sh — calcula ondas (waves) de execução paralela via Kahn.
+"""hspec plan waves — calcula ondas (waves) de execução paralela via Kahn.
 
-Lê o JSON canônico emitido por `extract-plan.sh` (stdin por padrão) e produz
+Lê o JSON canônico emitido por `hspec plan extract` (stdin por padrão) e produz
 o agrupamento de tasks em ondas respeitando `depends_on`. Determinístico:
 dentro de cada onda, ids ficam ordenados alfabeticamente.
 
 Uso:
-  compute-waves.sh < canonical.json
-  compute-waves.sh --from-plan path/to/PLAN.md
-  compute-waves.sh --format text < canonical.json
+  hspec plan waves < canonical.json
+  hspec plan waves --from-plan path/to/PLAN.md
+  hspec plan waves --format text < canonical.json
 """
 
 from __future__ import annotations
@@ -32,9 +32,9 @@ except ImportError:
 
 def load_input(from_plan: str | None) -> dict:
     if from_plan:
-        extract = Path(__file__).resolve().parent / "extract-plan.sh"
+        extract = Path(__file__).resolve().parent / "extract-plan-impl.sh"
         if not extract.is_file():
-            die(f"extract-plan.sh não encontrado em {extract}", 2)
+            die(f"backend de extração do plano não encontrado em {extract}", 2)
         try:
             proc = subprocess.run(
                 [str(extract), from_plan],
@@ -43,7 +43,7 @@ def load_input(from_plan: str | None) -> dict:
                 check=False,
             )
         except OSError as exc:
-            die(f"falha ao invocar extract-plan.sh: {exc}", 2)
+            die(f"falha ao invocar hspec plan extract: {exc}", 2)
         if proc.returncode != 0:
             if proc.stderr:
                 sys.stderr.write(proc.stderr)
@@ -107,11 +107,11 @@ def compute_waves(tasks: list[dict]) -> list[list[str]]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="compute-waves.sh",
-        description="Calcula ondas (Kahn) a partir do JSON canônico de extract-plan.sh.",
+        prog="hspec plan waves",
+        description="Calcula ondas (Kahn) a partir do JSON canônico de hspec plan extract.",
     )
     parser.add_argument("--from-plan", dest="from_plan", default=None,
-                        help="Invoca extract-plan.sh sobre o path indicado e usa seu stdout.")
+                        help="Invoca hspec plan extract sobre o path indicado e usa seu stdout.")
     parser.add_argument("--format", dest="fmt", choices=("json", "text"), default="json",
                         help="Formato de saída (default: json).")
     args = parser.parse_args(argv)

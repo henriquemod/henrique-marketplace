@@ -13,11 +13,11 @@ Em cada briefing, espere encontrar (em ordem de prioridade):
 - `TASK.md` — intencao do usuario, escopo capturado e perguntas em aberto.
 - `FINDINGS.md` — sintese do grill: decisoes ja tomadas, restricoes, contexto.
 - `decisions.json` — fonte canonica e ATOMICA das decisoes do grill. Voce LE, nunca escreve.
-- `CONTEXT.md` (se existir) — contexto adicional do projeto/repo carregado pelo orquestrador.
-- ADRs sob `docs/adr/` (se existirem) — decisoes arquiteturais ja registradas.
+- `hspec vault context dump` — contexto adicional do projeto/repo carregado pelo orquestrador; pode vir vazio.
+- `hspec vault adr dump-all` — decisoes arquiteturais ja registradas; pode vir vazio.
 - `briefing-question` — texto literal da sub-secao `### Needs external research` do TASK.md/FINDINGS.md. Esta eh a pergunta que voce DEVE responder; nao reformule, nao expanda escopo.
 
-Se algo dessa lista estiver ausente, mencione explicitamente na resposta ("CONTEXT.md nao fornecido", "decisions.json vazio") ao inves de assumir.
+Se algo dessa lista estiver ausente, mencione explicitamente na resposta ("vault context vazio", "decisions.json vazio", "vault adr vazio") ao inves de assumir.
 
 ## 3. Schema fixo de saida
 

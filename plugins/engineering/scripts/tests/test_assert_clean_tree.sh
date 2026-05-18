@@ -1,21 +1,18 @@
 #!/usr/bin/env bash
-# Test harness for assert-clean-tree.sh
+# Test harness for `hspec tree assert-clean`.
 set -euo pipefail
 
-SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/assert-clean-tree.sh"
+HSPEC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/bin/hspec"
 
-if [[ ! -x "$SCRIPT" ]]; then
-  echo "FAIL: $SCRIPT not executable" >&2
+if [[ ! -x "$HSPEC" ]]; then
+  echo "FAIL: hspec SDK not executable at $HSPEC" >&2
   exit 1
 fi
 
-PASS=0
-FAIL=0
-
 GIT_CFG=(-c user.email=test@test.local -c user.name=test -c commit.gpgsign=false)
 
-pass() { PASS=$((PASS+1)); echo "  ok: $1"; }
-fail() { FAIL=$((FAIL+1)); echo "  FAIL: $1" >&2; }
+pass() { echo "  ok: $1"; }
+fail() { echo "  FAIL: $1" >&2; exit 1; }
 
 # --- Case 1: clean repo → exit 0, no stderr
 echo "Case 1: clean repo → exit 0"
@@ -27,7 +24,7 @@ TD="$(mktemp -d)"
   git "${GIT_CFG[@]}" add foo.txt
   git "${GIT_CFG[@]}" commit -q -m "init"
   set +e
-  err="$("$SCRIPT" 2>&1 1>/dev/null)"
+  err="$("$HSPEC" tree assert-clean 2>&1 1>/dev/null)"
   rc=$?
   set -e
   if [[ $rc -eq 0 ]]; then pass "exit 0"; else fail "expected exit 0, got $rc"; fi
@@ -35,7 +32,7 @@ TD="$(mktemp -d)"
 )
 rm -rf "$TD"
 
-# --- Case 2: untracked file → exit 30, mentions commit-task.sh --stage= and the file name
+# --- Case 2: untracked file → exit 30, mentions hspec commit run --stage= and the file name
 echo "Case 2: untracked file → exit 30"
 TD="$(mktemp -d)"
 (
@@ -46,11 +43,11 @@ TD="$(mktemp -d)"
   git "${GIT_CFG[@]}" commit -q -m "init"
   echo "stray" > stray.txt
   set +e
-  err="$("$SCRIPT" 2>&1 1>/dev/null)"
+  err="$("$HSPEC" tree assert-clean 2>&1 1>/dev/null)"
   rc=$?
   set -e
   if [[ $rc -eq 30 ]]; then pass "exit 30"; else fail "expected exit 30, got $rc"; fi
-  if echo "$err" | grep -q "commit-task.sh --stage="; then pass "mentions commit-task.sh --stage="; else fail "missing commit-task.sh --stage= hint: $err"; fi
+  if echo "$err" | grep -q "hspec commit run --stage="; then pass "mentions hspec commit run --stage="; else fail "missing hspec commit run --stage= hint: $err"; fi
   if echo "$err" | grep -q "stray.txt"; then pass "lists stray.txt"; else fail "missing stray.txt: $err"; fi
 )
 rm -rf "$TD"
@@ -67,7 +64,7 @@ TD="$(mktemp -d)"
   echo "v2" > tracked.txt
   git "${GIT_CFG[@]}" add tracked.txt
   set +e
-  err="$("$SCRIPT" 2>&1 1>/dev/null)"
+  err="$("$HSPEC" tree assert-clean 2>&1 1>/dev/null)"
   rc=$?
   set -e
   if [[ $rc -eq 30 ]]; then pass "exit 30"; else fail "expected exit 30, got $rc"; fi
@@ -81,7 +78,7 @@ TD="$(mktemp -d)"
 (
   cd "$TD"
   set +e
-  err="$("$SCRIPT" 2>&1 1>/dev/null)"
+  err="$("$HSPEC" tree assert-clean 2>&1 1>/dev/null)"
   rc=$?
   set -e
   if [[ $rc -eq 7 ]]; then pass "exit 7"; else fail "expected exit 7, got $rc"; fi
@@ -90,5 +87,4 @@ TD="$(mktemp -d)"
 rm -rf "$TD"
 
 echo
-echo "Total: $((PASS+FAIL)) | PASS: $PASS | FAIL: $FAIL"
-[[ $FAIL -eq 0 ]]
+echo "All cases passed."

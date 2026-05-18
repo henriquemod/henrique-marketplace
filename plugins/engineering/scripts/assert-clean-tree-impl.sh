@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# assert-clean-tree.sh
+# hspec tree assert-clean
 # Garante que a working tree está limpa ao final de uma etapa hspec.
 # Sem flags. Não commita nada — apenas verifica e orienta.
 #
@@ -36,7 +36,7 @@ fi
   done <<< "$status_output"
   echo ""
   echo "Como resolver:"
-  echo "  rode commit-task.sh --stage=<stage> com --body-file apontando para"
+  echo "  rode hspec commit run --stage=<stage> com --body-file apontando para"
   echo "  .hspec/tasks/<slug>/.commit-bodies/<step>.md;"
   echo "  NÃO use git add + git commit direto."
 } >&2

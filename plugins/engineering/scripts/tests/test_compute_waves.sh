@@ -1,31 +1,31 @@
 #!/usr/bin/env bash
-# Harness para compute-waves.sh — roda os critérios de verificação do T-03.
+# Harness para `hspec plan waves` — roda os critérios de verificação de waves.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCRIPTS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+PLUGIN_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 FIXTURES="$SCRIPT_DIR/fixtures"
-CW="$SCRIPTS_DIR/compute-waves.sh"
+HSPEC="$PLUGIN_ROOT/bin/hspec"
 
 ok() { echo "OK: $1"; }
 
-# 1. executável
-test -x "$CW"
-ok "compute-waves.sh é executável"
+# 1. SDK executável
+test -x "$HSPEC"
+ok "hspec SDK é executável"
 
 # 2. linear: 3 ondas, primeira == [T-01]
-cat "$FIXTURES/waves-linear.json" | "$CW" \
+cat "$FIXTURES/waves-linear.json" | "$HSPEC" plan waves \
   | jq -e '.total_waves == 3 and (.waves[0] == ["T-01"])' > /dev/null
 ok "linear produz 3 ondas, primeira [T-01]"
 
 # 3. parallel: segunda onda tem >=2
-cat "$FIXTURES/waves-parallel.json" | "$CW" \
+cat "$FIXTURES/waves-parallel.json" | "$HSPEC" plan waves \
   | jq -e '.waves[1] | length >= 2' > /dev/null
 ok "parallel: segunda onda com >=2 tasks"
 
 # 4. cycle: exit != 0 e stderr contém 'ciclo' e os ids
 set +e
-ERR=$(cat "$FIXTURES/waves-cycle.json" | "$CW" 2>&1 >/dev/null)
+ERR=$(cat "$FIXTURES/waves-cycle.json" | "$HSPEC" plan waves 2>&1 >/dev/null)
 RC=$?
 set -e
 if [ "$RC" -eq 0 ]; then
@@ -38,7 +38,7 @@ ok "ciclo: falha com mensagem citando 'ciclo' e ids envolvidos"
 
 # 5. bad-ref: stderr menciona referência inválida ou depends_on
 set +e
-ERR=$(cat "$FIXTURES/waves-bad-ref.json" | "$CW" 2>&1 >/dev/null)
+ERR=$(cat "$FIXTURES/waves-bad-ref.json" | "$HSPEC" plan waves 2>&1 >/dev/null)
 RC=$?
 set -e
 if [ "$RC" -eq 0 ]; then
@@ -49,12 +49,12 @@ echo "$ERR" | grep -qiE "referência inválida|depends_on" \
 ok "bad-ref: falha com mensagem adequada"
 
 # 6. --from-plan com plan-valid-multi-task.md
-"$CW" --from-plan "$FIXTURES/plan-valid-multi-task.md" \
+"$HSPEC" plan waves --from-plan "$FIXTURES/plan-valid-multi-task.md" \
   | jq -e '.total_waves >= 1' > /dev/null
-ok "--from-plan: roda extract-plan.sh e produz total_waves >= 1"
+ok "--from-plan: roda hspec plan extract e produz total_waves >= 1"
 
 # 7. --format text smoke
-OUT=$(cat "$FIXTURES/waves-parallel.json" | "$CW" --format text)
+OUT=$(cat "$FIXTURES/waves-parallel.json" | "$HSPEC" plan waves --format text)
 echo "$OUT" | grep -q "^Wave 1: T-01$" || { echo "FALHA: text wave 1" >&2; exit 1; }
 echo "$OUT" | grep -q "^Wave 2: T-02, T-03$" || { echo "FALHA: text wave 2" >&2; exit 1; }
 ok "--format text imprime ondas no formato esperado"

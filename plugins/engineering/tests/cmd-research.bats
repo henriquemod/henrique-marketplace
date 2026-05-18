@@ -1,8 +1,8 @@
 #!/usr/bin/env bats
 # cmd-research.bats — Wave 2 / T-09 namespace coverage for `hspec research`.
 #
-# Contract: SDK namespace MUST preserve byte-for-byte behavior of the legacy
-# scripts (research-dispatch.sh, check-gates.sh, validate-verdict.sh). These
+# Contract: SDK namespace MUST preserve byte-for-byte behavior of the backend
+# implementations (dispatch, gates, verdict). These
 # tests pin:
 #   - --help renders cmd_research_usage with dispatch + gates + verdict listed.
 #   - No-args → exit 2, unknown-subcommand → exit 2.
@@ -69,7 +69,7 @@ LEGACY_VERDICT="${BATS_TEST_DIRNAME}/../scripts/validate-verdict-impl.sh"
 # `--skip` with no value (usage, exit 2). The `bats` `run` helper captures
 # combined stdout+stderr, which is what we compare.
 
-@test "research dispatch (no args) parity with legacy research-dispatch.sh" {
+@test "research dispatch (no args) parity with dispatch backend" {
   run hspec research dispatch
   local sdk_status="$status"
   local sdk_out="${output}"
@@ -78,7 +78,7 @@ LEGACY_VERDICT="${BATS_TEST_DIRNAME}/../scripts/validate-verdict-impl.sh"
   [ "${sdk_out}" = "${output}" ]
 }
 
-@test "research verdict (no args) parity with legacy validate-verdict.sh" {
+@test "research verdict (no args) parity with verdict backend" {
   run hspec research verdict
   local sdk_status="$status"
   local sdk_out="${output}"
@@ -98,7 +98,7 @@ LEGACY_VERDICT="${BATS_TEST_DIRNAME}/../scripts/validate-verdict-impl.sh"
   [[ "$output" != *"|" ]]
 }
 
-@test "research dispatch (no args) parity with legacy research-dispatch.sh — config sourced" {
+@test "research dispatch (no args) parity with dispatch backend — config sourced" {
   # Re-assert parity after externalizing model IDs to ensure no behavior drift.
   run hspec research dispatch
   local sdk_status="$status"

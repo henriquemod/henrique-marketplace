@@ -159,14 +159,46 @@ def _rmtree_safe(path: Path) -> None:
         shutil.rmtree(path, ignore_errors=True)
 
 
-def _exec_hspec_commit_archive(root: Path, slug: str) -> int:
+def _rel(root: Path, path: Path) -> str:
+    return os.path.relpath(path, root)
+
+
+def _has_tracked_paths(root: Path, rel_path: str) -> bool:
+    try:
+        proc = subprocess.run(
+            ["git", "ls-files", "--", rel_path],
+            cwd=str(root),
+            check=False,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+    except FileNotFoundError:
+        _err("git binary not found; cannot stage archive commit.", 30)
+        return False
+    return proc.returncode == 0 and bool(proc.stdout.strip())
+
+
+def _exec_hspec_commit_archive(root: Path, slug: str, src: Path, local_dst: Path) -> int:
     """exec `hspec commit run --stage archive --slug <slug>`.
 
-    The body file is expected at the post-archive location written by the
-    skill (or the archive stage default lookup). We do not author it here;
-    callers needing custom body content can pass --no-commit and invoke
-    hspec commit run themselves.
+    The archive SDK owns the standalone terminal commit. It stages only the
+    scoped archive paths it just touched, then delegates validation/message
+    formatting to `hspec commit run`. Callers needing custom staging/body can
+    pass --no-commit and invoke hspec commit run themselves.
     """
+    src_rel = _rel(root, src)
+    stage_paths = [
+        ".hspec/state.json",
+        _rel(root, local_dst),
+    ]
+    if _has_tracked_paths(root, src_rel):
+        stage_paths.append(src_rel)
+    try:
+        subprocess.check_call(["git", "add", "-A", "--", *stage_paths], cwd=str(root))
+    except (subprocess.CalledProcessError, FileNotFoundError) as exc:
+        _err(f"failed to stage archive paths before commit: {exc}", 30)
+
     cmd = [
         "hspec",
         "commit",
@@ -176,7 +208,7 @@ def _exec_hspec_commit_archive(root: Path, slug: str) -> int:
         "--subject",
         "chore(archive): archive completed task",
         "--body",
-        f"- Archived task into .hspec/tasks/archived/{slug}/.",
+        "- Preserves the completed task history and frees the active hspec slot.",
         "--slug",
         slug,
     ]
@@ -347,7 +379,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.no_commit:
         return 0
 
-    return _exec_hspec_commit_archive(root, slug)
+    return _exec_hspec_commit_archive(root, slug, src, local_dst)
 
 
 if __name__ == "__main__":

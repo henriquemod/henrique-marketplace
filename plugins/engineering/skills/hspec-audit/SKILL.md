@@ -45,7 +45,7 @@ At conclusion, asks via AskUserQuestion whether to archive the task immediately.
 ## Inputs to load
 
 1. `TASK.md`, `decisions.json`, `FINDINGS.md`, `PLAN.md` (or `ROADMAP.md` + `phases/*/PLAN.md`), `IMPLEMENTATION.md`.
-2. `CONTEXT.md` + `docs/adr/`.
+2. `hspec vault context dump` + `hspec vault adr dump-all` (vault-first, local fallback; empty stdout means absent corpus).
 3. Git: a task-scoped commit list (for example, `git log --oneline -- .hspec/tasks/<slug>`) plus `git diff <first-sha>..<last-sha>` (or HEAD).
 
 ## Step 1 — Write AUDIT.md

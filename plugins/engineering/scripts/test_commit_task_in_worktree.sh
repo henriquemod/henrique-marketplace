@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Non-regression: commit-task.sh + find_hspec_root work when cwd is inside
+# Non-regression: `hspec commit run` + find_hspec_root work when cwd is inside
 # a git worktree of the main repo. Repo convention is test_*.sh (não bats).
 #
 # Cenário:
@@ -7,15 +7,15 @@
 #   2. Faz `git worktree add` numa branch nova.
 #   3. De dentro da worktree, source lib/hspec_common.sh e chama find_hspec_root —
 #      deve resolver para a raiz da worktree (que contém .hspec/ via checkout).
-#   4. Chama commit-task.sh dentro da worktree e confere que o subject vem
-#      prefixado com [hspec/demo].
+#   4. Chama `hspec commit run` dentro da worktree e confere que o subject
+#      estruturado é preservado.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-COMMIT_TASK="$SCRIPT_DIR/commit-task.sh"
+HSPEC_BIN="$(cd "$SCRIPT_DIR/.." && pwd)/bin/hspec"
 COMMON_SH="$SCRIPT_DIR/lib/hspec_common.sh"
 
-[[ -x "$COMMIT_TASK" ]] || { echo "FAIL: $COMMIT_TASK não executável" >&2; exit 1; }
+[[ -x "$HSPEC_BIN" ]] || { echo "FAIL: $HSPEC_BIN não executável" >&2; exit 1; }
 [[ -f "$COMMON_SH"   ]] || { echo "FAIL: $COMMON_SH ausente" >&2; exit 1; }
 
 COUNTERS="$(mktemp)"
@@ -73,8 +73,8 @@ echo "Case 1: find_hspec_root dentro da worktree"
   fi
 )
 
-# --- Caso 2: commit-task.sh dentro da worktree prefixa subject corretamente
-echo "Case 2: commit-task.sh dentro da worktree"
+# --- Caso 2: hspec commit run dentro da worktree preserva subject estruturado
+echo "Case 2: hspec commit run dentro da worktree"
 (
   cd "$WT"
   git config user.email test@test.local
@@ -82,12 +82,15 @@ echo "Case 2: commit-task.sh dentro da worktree"
   git config commit.gpgsign false
   echo "from worktree" > wt-file.txt
   git add wt-file.txt
-  "$COMMIT_TASK" -m "add wt-file" >/dev/null
+  "$HSPEC_BIN" commit run \
+    --stage implement \
+    --subject "feat(commits): add worktree fixture file" \
+    --body "Exercise commit root discovery from an isolated worktree." >/dev/null
   subj="$(git log -1 --pretty=%s)"
-  if [[ "$subj" == "[hspec/demo] add wt-file" ]]; then
-    pass "subject prefixado dentro da worktree: $subj"
+  if [[ "$subj" == "feat(commits): add worktree fixture file" ]]; then
+    pass "subject preservado dentro da worktree: $subj"
   else
-    fail "esperado '[hspec/demo] add wt-file', obtido '$subj'"
+    fail "esperado subject estruturado preservado, obtido '$subj'"
   fi
 )
 

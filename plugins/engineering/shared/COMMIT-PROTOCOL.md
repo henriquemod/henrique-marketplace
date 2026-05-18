@@ -105,11 +105,11 @@ per-task executor through this canonical chain in
 `.hspec/tasks/<slug>/state.json` under `implementation.worktrees[]`:
 
 ```
-dispatched
-  → executor-finished-verifier-pending
-  → verifier-passed | verifier-flagged-minor | verifier-flagged-major
+spawned
   → committed
+  → rebased
   → merged
+  → removed
 ```
 
 Failure terminals: `failed` (verifier or merge gave up) and
@@ -117,13 +117,9 @@ Failure terminals: `failed` (verifier or merge gave up) and
 `<worktree-root>/.hspec-rebase-conflict.json` and exited non-zero; the
 orchestrator preserved the worktree for forensics).
 
-This chain is more granular than an earlier script-side chain
-(`spawned → committed → rebased → merged → removed`) that the legacy
-`hspec-state.sh` once documented before being deleted in phase 06
-(T-17, D7). The implement-plan chain is canonical because it matches
-the actual subagent lifecycle. The legacy chain is preserved here only
-as a cross-reference; the live SDK source of worktree stage rules is
-`scripts/hspec-state-impl.sh`.
+This chain is the executable SDK contract and matches
+`scripts/hspec-state-impl.sh`. Verifier outcomes are recorded separately
+in `verifier_severity`; they are not worktree stages.
 
 The legal transitions out of each stage are enforced by
 `hspec state set-worktree-stage`; never mutate the worktrees array
@@ -155,9 +151,7 @@ This document resolves the following findings from the
   script and asserted from consuming skills. Canonical location is the
   SDK enum documented in the "Stages" section above; the runtime source
   is `scripts/commit-task-impl.sh`.
-- **F-DUP-09** — Worktree stage enum drift between the legacy
-  `hspec-state` script (`spawned → committed → rebased → merged →
-  removed`) and `hspec-implement-plan/SKILL.md:232-245,301-311`
-  (`dispatched → executor-finished-verifier-pending → ...`). Picked
-  the implement-plan chain as canonical per the rationale above; the
-  script-side chain is preserved only as a cross-reference.
+- **F-DUP-09** — Worktree stage enum drift between the script and
+  `hspec-implement-plan`. The runtime enum in `hspec-state-impl.sh`
+  is canonical: `spawned → committed → rebased → merged → removed`,
+  with verifier severity stored out-of-band.

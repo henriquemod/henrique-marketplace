@@ -33,6 +33,18 @@ Exemplo:
 grill_vault.py context get --term "Wave Plan"
 ```
 
+### `context dump`
+
+Imprime o `CONTEXT.md` completo para consumo de skills de planejamento. A leitura
+é `vault-first`, com fallback local; se não houver contexto em nenhum lugar, sai
+com `exit 0` e stdout vazio.
+
+Exemplo:
+
+```bash
+hspec vault context dump
+```
+
 ### `context set --term NAME --body TEXT`
 
 Cria/atualiza a entrada do termo `NAME` em `CONTEXT.md`. Aceita o corpo via
@@ -72,6 +84,30 @@ Exemplos:
 ```bash
 grill_vault.py adr get --id 0007
 grill_vault.py adr get --id 0007 --section Decision
+```
+
+### `adr list [--format text|json]`
+
+Lista ADRs ordenados por id. O formato `json` emite registros com `id`, `title`
+e `path`, favorecendo o vault quando ele contém ADRs e caindo para `docs/adr`
+local quando necessário.
+
+Exemplo:
+
+```bash
+hspec vault adr list --format json
+```
+
+### `adr dump-all`
+
+Imprime todos os ADRs, ordenados por id, em um único stream para briefing de
+research/planning. A leitura segue a mesma política `vault-first` com fallback
+local; se não houver ADRs, sai com `exit 0` e stdout vazio.
+
+Exemplo:
+
+```bash
+hspec vault adr dump-all
 ```
 
 ### `adr set-section --id ID --section {Status,Context,Decision,Consequences} (--body TEXT|--body-file PATH)`

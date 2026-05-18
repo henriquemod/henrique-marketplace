@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# research-dispatch.sh — ponto de entrada unico para delegar pesquisa web a um
-# backend de CLI (gemini, codex ou claude) a partir de comandos hspec (grill,
+# hspec research dispatch — ponto de entrada unico para delegar pesquisa web a
+# um backend de CLI (gemini, codex ou claude) a partir de comandos hspec (grill,
 # create-plan, audit). Esta task (T-01) implementa apenas o esqueleto: parse de
 # argumentos, validacao do nome do backend, validacao estrutural do JSON de
 # briefing e helper slugify_query. A invocacao real do backend (T-03), a
@@ -39,7 +39,7 @@ die() {
 usage() {
   cat >&2 <<'EOF'
 Uso:
-  research-dispatch.sh [--strict] <backend> <caminho-para-briefing.json>
+  hspec research dispatch [--strict] <backend> <caminho-para-briefing.json>
 
 Backends suportados: gemini, codex, claude.
 O briefing precisa ser um JSON valido contendo as chaves:
@@ -222,7 +222,7 @@ fi
 
 # ---------- resolve active task (reuse helper from lib/hspec_common.sh) ----------
 # Resolve TASK_SLUG via find_hspec_root + .hspec/state.json. Mantemos o mesmo
-# contrato dos demais scripts (commit-task.sh, hspec-state.sh). O slug sera
+# contrato dos demais comandos hspec (`hspec commit run`, `hspec state`). O slug sera
 # usado por T-05 para roteirizar o caminho do artefato persistido.
 HSPEC_ROOT="$(find_hspec_root)" || die "diretorio .hspec/ nao encontrado a partir de $(pwd)" 4
 ROOT_STATE="$HSPEC_ROOT/.hspec/state.json"

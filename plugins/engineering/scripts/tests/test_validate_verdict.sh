@@ -1,28 +1,27 @@
 #!/usr/bin/env bash
-# Harness para validate-verdict.sh — cobre os critérios de verificação de T-04.
+# Harness para `hspec research verdict` — cobre os critérios de verificação de T-04.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCRIPTS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+HSPEC="$(cd "$SCRIPT_DIR/../.." && pwd)/bin/hspec"
 FIXTURES="$SCRIPT_DIR/fixtures"
-VV="$SCRIPTS_DIR/validate-verdict.sh"
 
 ok() { echo "OK: $1"; }
 fail() { echo "FALHA: $1" >&2; exit 1; }
 
 # 1. executável
-test -x "$VV" || fail "validate-verdict.sh não é executável"
-ok "validate-verdict.sh é executável"
+test -x "$HSPEC" || fail "hspec SDK não é executável"
+ok "hspec SDK é executável"
 
 # 2. fixtures válidos: exit 0
 for f in verdict-pass.json verdict-revise-with-issues.json verdict-block.json; do
-  "$VV" "$FIXTURES/$f" >/dev/null 2>&1 || fail "$f deveria ser válido"
+  "$HSPEC" research verdict "$FIXTURES/$f" >/dev/null 2>&1 || fail "$f deveria ser válido"
   ok "$f válido"
 done
 
 # 3. missing-summary → exit 14, stderr menciona "summary"
 set +e
-ERR=$("$VV" "$FIXTURES/verdict-missing-summary.json" 2>&1 >/dev/null)
+ERR=$("$HSPEC" research verdict "$FIXTURES/verdict-missing-summary.json" 2>&1 >/dev/null)
 RC=$?
 set -e
 [ "$RC" -eq 14 ] || fail "missing-summary deveria sair 14 (saiu $RC)"
@@ -31,7 +30,7 @@ ok "missing-summary: exit 14 e cita 'summary'"
 
 # 4. bad-enum → exit 14, stderr menciona PASS, REVISE, BLOCK
 set +e
-ERR=$("$VV" "$FIXTURES/verdict-bad-enum.json" 2>&1 >/dev/null)
+ERR=$("$HSPEC" research verdict "$FIXTURES/verdict-bad-enum.json" 2>&1 >/dev/null)
 RC=$?
 set -e
 [ "$RC" -eq 14 ] || fail "bad-enum deveria sair 14 (saiu $RC)"
@@ -42,7 +41,7 @@ ok "bad-enum: exit 14 e cita PASS/REVISE/BLOCK"
 
 # 5. issue-bad-severity → exit 14, stderr menciona major/minor
 set +e
-ERR=$("$VV" "$FIXTURES/verdict-issue-bad-severity.json" 2>&1 >/dev/null)
+ERR=$("$HSPEC" research verdict "$FIXTURES/verdict-issue-bad-severity.json" 2>&1 >/dev/null)
 RC=$?
 set -e
 [ "$RC" -eq 14 ] || fail "issue-bad-severity deveria sair 14 (saiu $RC)"
@@ -53,7 +52,7 @@ ok "issue-bad-severity: exit 14 e cita blocker/major/minor"
 
 # 6. not-json → exit 14, mensagem pt-BR sobre JSON inválido
 set +e
-ERR=$("$VV" "$FIXTURES/verdict-not-json.txt" 2>&1 >/dev/null)
+ERR=$("$HSPEC" research verdict "$FIXTURES/verdict-not-json.txt" 2>&1 >/dev/null)
 RC=$?
 set -e
 [ "$RC" -eq 14 ] || fail "not-json deveria sair 14 (saiu $RC)"
@@ -61,12 +60,12 @@ echo "$ERR" | grep -qiE "JSON inválido|json invalido" || fail "stderr não cita
 ok "not-json: exit 14 e mensagem pt-BR sobre JSON inválido"
 
 # 7. stdin mode
-cat "$FIXTURES/verdict-pass.json" | "$VV" - >/dev/null 2>&1 || fail "modo stdin deveria validar"
+cat "$FIXTURES/verdict-pass.json" | "$HSPEC" research verdict - >/dev/null 2>&1 || fail "modo stdin deveria validar"
 ok "modo stdin (-) valida fixture pass"
 
 # 8. uso incorreto → exit 2
 set +e
-"$VV" >/dev/null 2>&1
+"$HSPEC" research verdict >/dev/null 2>&1
 RC=$?
 set -e
 [ "$RC" -eq 2 ] || fail "sem argumentos deveria sair 2 (saiu $RC)"

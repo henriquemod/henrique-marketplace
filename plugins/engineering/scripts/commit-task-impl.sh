@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# commit-task.sh — wrapper around `git commit` for hspec workflows.
+# hspec commit run — wrapper around `git commit` for hspec workflows.
 #
 # Single structured entry point (Conventional Commits, NO Spec-* trailers):
 #
-#   commit-task.sh --stage <stage> [--type <type>] --subject "<text>" \
+#   hspec commit run --stage <stage> [--type <type>] --subject "<text>" \
 #                  [--body "<inline>" | --body-file <path>] [--plan-task T-NN+] \
 #                  [--slug <slug>]
 #
@@ -44,7 +44,7 @@ source "$SCRIPT_DIR/lib/hspec_commit.sh"
 usage() {
   cat >&2 <<'EOF'
 Uso:
-  commit-task.sh --stage <stage> [--type <type>] --subject "<conventional commits header>" \
+  hspec commit run --stage <stage> [--type <type>] --subject "<conventional commits header>" \
                  [--body "<inline>" | --body-file <arquivo>] [--plan-task T-NN+] \
                  [--slug <slug>]
 
@@ -267,8 +267,8 @@ if [[ -n "$LEFTOVER" ]]; then
     echo "$LEFTOVER" | sed 's/^/  /'
     echo ""
     echo "Re-staging necessário: rode 'git add <arquivos>' e re-invoque"
-    echo "commit-task.sh --stage ${STAGE} ... para cobrir o restante."
-    echo "NÃO use git commit direto — re-invoque commit-task.sh."
+    echo "hspec commit run --stage ${STAGE} ... para cobrir o restante."
+    echo "NÃO use git commit direto — re-invoque hspec commit run."
     echo "===================================================================="
   } >&2
 fi

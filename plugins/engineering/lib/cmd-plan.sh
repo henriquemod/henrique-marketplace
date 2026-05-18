@@ -1,12 +1,11 @@
 # cmd-plan.sh — 'plan' namespace handler (Wave 2 / T-08).
 #
-# SDK front for the legacy planning scripts under plugins/engineering/scripts/:
+# SDK front for the planning backends under plugins/engineering/scripts/:
 #   - extract-plan-impl.sh   → `hspec plan extract`
 #   - compute-waves-impl.sh  → `hspec plan waves`
 #   - create-plan-harness-pipeline-impl.sh → `hspec plan harness-pipeline`
 #
-# Business logic ports verbatim by shelling out — same args, same exit codes,
-# same stdout/stderr. Namespace owns only:
+# Business logic lives in backend scripts; this namespace owns:
 #   - `--help` / `-h` rendering (top-level and per-subcommand)
 #   - Unknown-subcommand error + exit 2
 #
@@ -76,7 +75,7 @@ EOF
 }
 
 # Resolve absolute path to a legacy script under scripts/.
-_cmd_plan_legacy_path() {
+_cmd_plan_backend_path() {
   local name="$1"
   local lib_dir
   if [[ -n "${HSPEC_LIB_DIR:-}" ]]; then
@@ -95,7 +94,7 @@ _cmd_plan_extract() {
     return 0
   fi
   local legacy
-  legacy="$(_cmd_plan_legacy_path extract-plan-impl.sh)"
+  legacy="$(_cmd_plan_backend_path extract-plan-impl.sh)"
   if [[ ! -f "${legacy}" ]]; then
     printf 'hspec plan: legacy backend not found: %s\n' "${legacy}" >&2
     return 1
@@ -109,7 +108,7 @@ _cmd_plan_waves() {
     return 0
   fi
   local legacy
-  legacy="$(_cmd_plan_legacy_path compute-waves-impl.sh)"
+  legacy="$(_cmd_plan_backend_path compute-waves-impl.sh)"
   if [[ ! -f "${legacy}" ]]; then
     printf 'hspec plan: legacy backend not found: %s\n' "${legacy}" >&2
     return 1
@@ -141,7 +140,7 @@ _cmd_plan_harness_pipeline() {
     return 0
   fi
   local legacy
-  legacy="$(_cmd_plan_legacy_path create-plan-harness-pipeline-impl.sh)"
+  legacy="$(_cmd_plan_backend_path create-plan-harness-pipeline-impl.sh)"
   if [[ ! -f "${legacy}" ]]; then
     printf 'hspec plan: legacy backend not found: %s\n' "${legacy}" >&2
     return 1

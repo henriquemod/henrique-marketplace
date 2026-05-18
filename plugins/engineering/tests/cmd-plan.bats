@@ -1,11 +1,11 @@
 #!/usr/bin/env bats
 # cmd-plan.bats — Wave 2 / T-08 namespace coverage for `hspec plan`.
 #
-# Contract: SDK namespace MUST preserve byte-for-byte behavior of the legacy
-# scripts (extract-plan.sh, compute-waves.sh). These tests pin:
+# Contract: `hspec plan` is the public SDK surface for plan extraction and
+# wave computation. These tests pin:
 #   - --help renders cmd_plan_usage with extract + waves listed.
 #   - Unknown-subcommand returns exit 2.
-#   - Parity: hspec plan extract <PLAN> ≡ extract-plan.sh <PLAN> on stdout.
+#   - Extract emits canonical JSON directly through the SDK.
 #   - --validate-only flag preserved (planner agents depend on it).
 #   - Malformed PLAN.md → non-zero exit + parse error on stderr.
 #   - waves: --from-plan shortcut and <PLAN.json> positional both work.
@@ -13,8 +13,6 @@
 load test_helper
 
 FIXTURE_PLAN="${BATS_TEST_DIRNAME}/../../../.hspec/tasks/2026-05-17-act-on-context-engineering-audit-backlog/phases/03-sdk-hspec-dispatcher/PLAN.md"
-LEGACY_EXTRACT="${BATS_TEST_DIRNAME}/../scripts/extract-plan-impl.sh"
-LEGACY_WAVES="${BATS_TEST_DIRNAME}/../scripts/compute-waves-impl.sh"
 
 _write_malformed_plan() {
   local path="${HSPEC_TEST_TMPDIR}/malformed.md"
@@ -64,16 +62,13 @@ EOF
   assert_output --partial "waves"
 }
 
-# --- extract parity ---------------------------------------------------------
+# --- extract ---------------------------------------------------------------
 
-@test "plan extract <fixture> stdout matches legacy extract-plan.sh byte-for-byte" {
+@test "plan extract <fixture> emits canonical JSON" {
   [ -f "${FIXTURE_PLAN}" ] || skip "fixture PLAN.md not present"
   run hspec plan extract "${FIXTURE_PLAN}"
   assert_success
-  local sdk_out="${output}"
-  run "${LEGACY_EXTRACT}" "${FIXTURE_PLAN}"
-  assert_success
-  [ "${sdk_out}" = "${output}" ]
+  printf '%s' "${output}" | jq -e '.plan.plan_id and (.tasks | type == "array") and (.tasks | length > 0)' >/dev/null
 }
 
 # --- --validate-only flag ---------------------------------------------------
@@ -107,7 +102,7 @@ EOF
 @test "plan waves <PLAN.json> positional reads file and computes waves" {
   [ -f "${FIXTURE_PLAN}" ] || skip "fixture PLAN.md not present"
   local json_path="${HSPEC_TEST_TMPDIR}/plan.json"
-  "${LEGACY_EXTRACT}" "${FIXTURE_PLAN}" > "${json_path}"
+  hspec plan extract "${FIXTURE_PLAN}" > "${json_path}"
   run hspec plan waves "${json_path}"
   assert_success
   printf '%s' "${output}" | jq -e '.waves | length > 0' >/dev/null

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# research-dispatch-smoke.sh — smoke test LIVE contra os backends reais (gemini,
+# research-dispatch-smoke.sh — smoke test LIVE via `hspec research dispatch` contra os backends reais (gemini,
 # codex). Diferente de test_research_dispatch.sh (hermetico, com stubs), este
 # script chama as CLIs verdadeiras e julga a QUALIDADE do output, nao so o
 # schema. Use para validar configuracao de modelo, effort e tier sempre que
 # bumpar GEMINI_MODEL_ID / CODEX_MODEL_ID ou trocar CODEX_REASONING_EFFORT /
-# CODEX_SERVICE_TIER em research-dispatch.sh.
+# CODEX_SERVICE_TIER em `hspec research dispatch`.
 #
 # ---- VALIDACAO EMPIRICA DE SANDBOX/WORKDIR (T-07) ----
 # Validated empirically 2026-05-17: `codex exec` com `--sandbox read-only`
-# (flag ja presente em invoke_codex de research-dispatch.sh) le arquivos do
+# (flag ja presente em invoke_codex de `hspec research dispatch`) le arquivos do
 # workdir corrente sem solicitar confirmacao interativa via tty. O sub-caso
 # `codex-read-workdir` exercita esse contrato: aponta o dispatcher para um
 # briefing cuja `question` pede para ler `plan.md` (caminho relativo) no
@@ -27,15 +27,15 @@ set -euo pipefail
 IFS=$'\n\t'
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DISPATCH_SH="$(cd "$SCRIPT_DIR/.." && pwd)/research-dispatch.sh"
-[[ -x "$DISPATCH_SH" ]] || { echo "research-dispatch.sh nao encontrado em $DISPATCH_SH" >&2; exit 2; }
+HSPEC_BIN="$(cd "$SCRIPT_DIR/../.." && pwd)/bin/hspec"
+[[ -x "$HSPEC_BIN" ]] || { echo "hspec SDK nao encontrado em $HSPEC_BIN" >&2; exit 2; }
 command -v jq >/dev/null || { echo "jq obrigatorio" >&2; exit 2; }
 
 BACKENDS=("$@")
 if [[ ${#BACKENDS[@]} -eq 0 ]]; then
   # `codex` roda com defaults do dispatcher (low + fast tier).
   # `codex-medium` valida a combinacao T-01 reasoning-effort medium + service-tier default,
-  # propagando os overrides via env vars que research-dispatch.sh consome (CODEX_REASONING_EFFORT,
+  # propagando os overrides via env vars que `hspec research dispatch` consome (CODEX_REASONING_EFFORT,
   # CODEX_SERVICE_TIER). Mantemos os dois casos lado a lado na tabela final para comparar
   # qualidade entre tiers no mesmo briefing.
   # `codex-read-workdir` (T-07): sub-caso empirico que comprova que `codex exec`
@@ -84,7 +84,7 @@ JSON
 
 # ---------- briefing dedicado ao sub-caso codex-read-workdir (T-07) ----------
 # `plan.md` mora na raiz do workspace efemero ($WORK), que e tambem o cwd
-# usado pela invocacao do dispatcher (`cd "$WORK" && ... $DISPATCH_SH`).
+# usado pela invocacao do dispatcher (`cd "$WORK" && ... hspec research dispatch`).
 # Codex, ao executar `codex exec` herdando esse cwd (equivalente a --cd $PWD),
 # deve conseguir ler o arquivo por caminho relativo sem prompt interativo.
 printf 'linha-um: marcador-de-validacao-T-07\nlinha-dois: conteudo irrelevante\n' >"$WORK/plan.md"
@@ -113,7 +113,7 @@ run_backend() {
 
   # Resolve label -> CLI real + env overrides. `codex-medium` e um pseudo-backend
   # que reaproveita o CLI `codex` mas força reasoning-effort medium e service-tier default
-  # (equivalente a invocar `research-dispatch.sh codex --reasoning-effort medium --service-tier default`).
+  # (equivalente a invocar `hspec research dispatch codex --reasoning-effort medium --service-tier default`).
   local cli="$backend"
   local brief_path="$BRIEF"
   local mode="quality"
@@ -146,7 +146,7 @@ run_backend() {
   args+=("$cli" "$brief_path")
 
   local persisted_path
-  if ! persisted_path="$(cd "$WORK" && env ${env_overrides[@]+"${env_overrides[@]}"} "$DISPATCH_SH" "${args[@]}" 2>"$WORK/$backend.stderr" | tail -n1)"; then
+  if ! persisted_path="$(cd "$WORK" && env ${env_overrides[@]+"${env_overrides[@]}"} "$HSPEC_BIN" research dispatch "${args[@]}" 2>"$WORK/$backend.stderr" | tail -n1)"; then
     local err; err="$(tr '\n' ' ' <"$WORK/$backend.stderr" | head -c 200)"
     ROWS+=("$backend|FAIL|dispatcher exit nao-zero|-|-|-|stderr: $err")
     OVERALL_FAIL=1

@@ -54,7 +54,7 @@ hspec research dispatch \
 
 O dispatcher persiste o exit code no stamp file `.done` dentro do output dir (convenção herdada do gate de research em commits anteriores — vide D7).
 
-Briefing entregue ao Codex inclui: TASK.md, FINDINGS.md, decisions.json, ADRs sob `docs/adr/`, e os caminhos frontend que o agente detectou no codebase (componentes, design tokens, etc.). O UI-RESEARCH-PROMPT.md descreve em detalhes o schema de saída e as 4 seções fixas.
+Briefing entregue ao Codex inclui: TASK.md, FINDINGS.md, decisions.json, `hspec vault context dump`, `hspec vault adr dump-all`, e os caminhos frontend que o agente detectou no codebase (componentes, design tokens, etc.). O UI-RESEARCH-PROMPT.md descreve em detalhes o schema de saída e as 4 seções fixas.
 
 ## Step 2 — Visual companion (foreground, etapas 2-4 do brainstorming)
 

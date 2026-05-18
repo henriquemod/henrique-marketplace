@@ -37,21 +37,109 @@ if [[ "${HSPEC_ROUTER_TESTER_AGENT:-0}" == "1" ]]; then
   exit 0
 fi
 
-# Static mode: schema + existence checks via python3.
+# Static mode: schema + existence checks via python3 stdlib.
 python3 - "${FIXTURE}" "${SKILLS_DIR}" <<'PY'
+import ast
 import os
+import re
 import sys
-
-try:
-    import yaml
-except ImportError:
-    sys.stderr.write("run-trigger-diff: python3 PyYAML is required for static mode\n")
-    sys.exit(2)
 
 fixture_path, skills_dir = sys.argv[1], sys.argv[2]
 
-with open(fixture_path, "r", encoding="utf-8") as fh:
-    doc = yaml.safe_load(fh)
+KEY_VALUE_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):(?:\s*(.*))?$")
+
+
+def parse_scalar(raw):
+    raw = (raw or "").strip()
+    if not raw:
+        return ""
+    if raw[0] in {"'", '"'}:
+        try:
+            return ast.literal_eval(raw)
+        except (SyntaxError, ValueError) as exc:
+            raise ValueError(f"invalid quoted scalar {raw!r}: {exc}") from exc
+    return raw
+
+
+def parse_key_value(text):
+    match = KEY_VALUE_RE.match(text)
+    if not match:
+        raise ValueError(f"expected key/value line, got {text!r}")
+    return match.group(1), parse_scalar(match.group(2) or "")
+
+
+def parse_fixture(path):
+    scenarios = []
+    current = None
+    current_list = None
+    current_entry = None
+    saw_root = False
+
+    with open(path, "r", encoding="utf-8") as fh:
+        for lineno, raw_line in enumerate(fh, 1):
+            line = raw_line.rstrip("\n")
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            indent = len(line) - len(line.lstrip(" "))
+
+            if indent == 0:
+                if stripped != "scenarios:":
+                    raise ValueError(f"line {lineno}: only top-level 'scenarios:' is supported")
+                saw_root = True
+                continue
+
+            if not saw_root:
+                raise ValueError(f"line {lineno}: content before scenarios root")
+
+            if indent == 2 and stripped.startswith("- "):
+                key, value = parse_key_value(stripped[2:])
+                if key != "skill":
+                    raise ValueError(f"line {lineno}: scenario entries must start with '- skill:'")
+                current = {"skill": value, "positive": [], "negative": []}
+                scenarios.append(current)
+                current_list = None
+                current_entry = None
+                continue
+
+            if current is None:
+                raise ValueError(f"line {lineno}: scenario detail before '- skill:'")
+
+            if indent == 4:
+                if stripped not in {"positive:", "negative:"}:
+                    raise ValueError(f"line {lineno}: expected 'positive:' or 'negative:'")
+                current_list = stripped[:-1]
+                current_entry = None
+                continue
+
+            if current_list is None:
+                raise ValueError(f"line {lineno}: utterance before positive/negative block")
+
+            if indent == 6 and stripped.startswith("- "):
+                key, value = parse_key_value(stripped[2:])
+                if key != "user_utterance":
+                    raise ValueError(f"line {lineno}: list entries must start with '- user_utterance:'")
+                current_entry = {"user_utterance": value}
+                current[current_list].append(current_entry)
+                continue
+
+            if indent == 8:
+                if current_entry is None:
+                    raise ValueError(f"line {lineno}: expected '- user_utterance:' before detail")
+                key, value = parse_key_value(stripped)
+                current_entry[key] = value
+                continue
+
+            raise ValueError(f"line {lineno}: unsupported indentation/shape")
+
+    return {"scenarios": scenarios}
+
+
+try:
+    doc = parse_fixture(fixture_path)
+except ValueError as exc:
+    sys.stderr.write(f"run-trigger-diff: fixture parse error: {exc}\n")
+    sys.exit(1)
 
 if not isinstance(doc, dict) or "scenarios" not in doc:
     sys.stderr.write("run-trigger-diff: fixture must be a mapping with a 'scenarios' key\n")

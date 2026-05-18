@@ -37,8 +37,8 @@ This skill is the orchestrator for the planning phase. It does not write plans i
 ## Inputs to load
 
 1. `TASK.md`, `decisions.json`, `FINDINGS.md` from the task folder.
-2. `CONTEXT.md` at repo root.
-3. `docs/adr/*.md`.
+2. Project glossary/context via `hspec vault context dump` (vault-first, local fallback; empty stdout means no context).
+3. Architecture decisions via `hspec vault adr dump-all` (vault-first, local fallback; empty stdout means no ADRs).
 
 ## Step 1 — Decomposition
 

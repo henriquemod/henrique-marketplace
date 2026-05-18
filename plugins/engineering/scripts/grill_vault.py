@@ -313,10 +313,39 @@ def handle_context_get(args: argparse.Namespace) -> int:
     return 1
 
 
+def _context_read_path(root: str) -> str | None:
+    vault_root = vault_enabled()
+    if vault_root is not None:
+        owner, repo = detect_owner_repo(root)
+        vpath = vault_context_path(vault_root, owner, repo)
+        if os.path.exists(vpath):
+            return vpath
+    lpath = local_context_path(root)
+    if os.path.exists(lpath):
+        return lpath
+    return None
+
+
+def handle_context_dump(_args: argparse.Namespace) -> int:
+    """Dump the whole CONTEXT.md corpus, vault-first with local fallback.
+
+    Missing context is not an error: planning/audit callers treat context as
+    optional and need an empty stream rather than a false blocker.
+    """
+    root = repo_root()
+    path = _context_read_path(root)
+    if path is None:
+        return 0
+    with open(path, "r", encoding="utf-8") as fh:
+        sys.stdout.write(fh.read())
+    return 0
+
+
 _ADR_SLUG_NONALNUM_RE = re.compile(r"[^a-z0-9]+")
 _ADR_SECTION_RE = re.compile(
     r"^## (Status|Context|Decision|Consequences)\s*$", re.MULTILINE
 )
+_ADR_FILE_RE = re.compile(r"^([0-9]+)-(.+)\.md$")
 
 
 def _slugify_title(title: str) -> str:
@@ -336,6 +365,49 @@ def _find_adr_file(directory: str, adr_id: str) -> str | None:
     """Glob `<directory>/<adr_id>-*.md` and return the first match (sorted)."""
     matches = sorted(glob.glob(os.path.join(directory, f"{adr_id}-*.md")))
     return matches[0] if matches else None
+
+
+def _adr_read_dir(root: str) -> str | None:
+    vault_root = vault_enabled()
+    if vault_root is not None:
+        owner, repo = detect_owner_repo(root)
+        vault_dir = _vault_adr_dir(vault_root, owner, repo)
+        if os.path.isdir(vault_dir) and glob.glob(os.path.join(vault_dir, "*.md")):
+            return vault_dir
+    local_dir = _local_adr_dir(root)
+    if os.path.isdir(local_dir):
+        return local_dir
+    return None
+
+
+def _read_adr_title(path: str) -> str:
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("# "):
+                    return line[2:].strip()
+    except OSError:
+        pass
+    return os.path.splitext(os.path.basename(path))[0]
+
+
+def _list_adr_records(directory: str | None) -> list[dict[str, str]]:
+    if directory is None:
+        return []
+    records: list[dict[str, str]] = []
+    for path in sorted(glob.glob(os.path.join(directory, "*.md"))):
+        name = os.path.basename(path)
+        match = _ADR_FILE_RE.match(name)
+        if not match:
+            continue
+        records.append(
+            {
+                "id": match.group(1),
+                "title": _read_adr_title(path),
+                "path": path,
+            }
+        )
+    return sorted(records, key=lambda r: (r["id"], r["path"]))
 
 
 def _extract_section(content: str, section: str) -> str | None:
@@ -520,6 +592,35 @@ def handle_adr_set_section(args: argparse.Namespace) -> int:
     return 0
 
 
+def handle_adr_list(args: argparse.Namespace) -> int:
+    records = _list_adr_records(_adr_read_dir(repo_root()))
+    if args.format == "json":
+        json.dump(records, sys.stdout, ensure_ascii=False, indent=2)
+        sys.stdout.write("\n")
+    else:
+        for record in records:
+            sys.stdout.write(f"{record['id']}\t{record['title']}\t{record['path']}\n")
+    return 0
+
+
+def handle_adr_dump_all(_args: argparse.Namespace) -> int:
+    records = _list_adr_records(_adr_read_dir(repo_root()))
+    first = True
+    for record in records:
+        if not first:
+            sys.stdout.write("\n---\n\n")
+        first = False
+        sys.stdout.write(
+            f"<!-- ADR {record['id']}: {record['title']} ({record['path']}) -->\n\n"
+        )
+        with open(record["path"], "r", encoding="utf-8") as fh:
+            content = fh.read()
+        sys.stdout.write(content)
+        if content and not content.endswith("\n"):
+            sys.stdout.write("\n")
+    return 0
+
+
 # ---------------------------------------------------------------------------
 # Argument parser construction
 # ---------------------------------------------------------------------------
@@ -561,7 +662,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     context_sub = context_parser.add_subparsers(
         dest="action",
-        metavar="{get,set}",
+        metavar="{get,set,dump}",
         title="context actions",
         required=True,
     )
@@ -583,6 +684,13 @@ def build_parser() -> argparse.ArgumentParser:
     _add_body_group(ctx_set, required=True)
     ctx_set.set_defaults(func=handle_context_set)
 
+    ctx_dump = context_sub.add_parser(
+        "dump",
+        help="Dump the entire CONTEXT.md corpus (vault-first, local fallback).",
+        description="Print full CONTEXT.md content; missing context exits 0 with empty stdout.",
+    )
+    ctx_dump.set_defaults(func=handle_context_dump)
+
     # adr ---------------------------------------------------------------------
     adr_parser = subparsers.add_parser(
         "adr",
@@ -591,7 +699,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     adr_sub = adr_parser.add_subparsers(
         dest="action",
-        metavar="{new,get,set-section}",
+        metavar="{new,get,set-section,list,dump-all}",
         title="adr actions",
         required=True,
     )
@@ -633,6 +741,26 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_body_group(adr_set_section, required=True)
     adr_set_section.set_defaults(func=handle_adr_set_section)
+
+    adr_list = adr_sub.add_parser(
+        "list",
+        help="List ADR files (vault-first, local fallback).",
+        description="List ADR ids, titles, and source paths sorted by id.",
+    )
+    adr_list.add_argument(
+        "--format",
+        choices=("text", "json"),
+        default="text",
+        help="Output format (default: text).",
+    )
+    adr_list.set_defaults(func=handle_adr_list)
+
+    adr_dump_all = adr_sub.add_parser(
+        "dump-all",
+        help="Dump all ADR files sorted by id (vault-first, local fallback).",
+        description="Concatenate all ADR files for planning/audit context loading.",
+    )
+    adr_dump_all.set_defaults(func=handle_adr_dump_all)
 
     return parser
 

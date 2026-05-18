@@ -106,4 +106,18 @@ LOCAL2="${REPO2}/.hspec/tasks/archived/foo"
 # shared vault dir because scenario 1 already populated it. The non-creation
 # guarantee is enforced by env being unset.
 
+# --- Scenario 9: standalone default commit stages scoped paths ---------------
+REPO3="${TMP}/repo3"
+make_repo "${REPO3}"
+(
+  cd "${REPO3}"
+  PATH="${REPO_ROOT}/plugins/engineering/bin:${PATH}" python3 "${SDK}" --local
+)
+[[ ! -e "${REPO3}/.hspec/tasks/foo" ]] || fail "scenario 9: SRC still present"
+[[ -f "${REPO3}/.hspec/tasks/archived/foo/TASK.md" ]] || fail "scenario 9: archived TASK.md missing"
+STATUS="$(cd "${REPO3}" && git status --porcelain)"
+[[ -z "${STATUS}" ]] || fail "scenario 9: working tree dirty after default commit: ${STATUS}"
+SUBJECT="$(cd "${REPO3}" && git log -1 --pretty=%s)"
+[[ "${SUBJECT}" == "chore(archive): archive completed task" ]] || fail "scenario 9: unexpected commit subject: ${SUBJECT}"
+
 echo "PASS"

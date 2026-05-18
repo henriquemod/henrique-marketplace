@@ -89,13 +89,13 @@ This skill is the executor orchestrator. It does NOT write code itself — it di
    ```
    - `false` → skip ALL worktree logic in Step 2. Run sequential-on-main as the
      legacy flow. Do not present the worktree AskUserQuestion (Q1).
-   - `true` (default when absent) → call
-     `detect_worktree_runtime_capability` from
-     `plugins/engineering/scripts/worktree-helpers.sh`. If it fails (non-CC
-     runtime, `Agent(isolation="worktree")` unavailable), ABORT with a clear
-     message instructing the user to set `use_worktrees=false` in
-     `.hspec/config.json` and re-run. This is the fail-closed contract from
-     decision #9 8a.
+   - `true` (default when absent) → run `hspec worktree doctor`.
+     If it fails because the project runtime marker is missing, run
+     `hspec worktree setup` once. If setup/doctor still fails, run
+     `hspec worktree disable`, surface the diagnostic, and fall back to the
+     legacy sequential-on-main lane for this execution. This keeps worktrees
+     opt-in recoverable without leaving the user stuck on a missing
+     `.claude/agent-runtime` marker.
 
 5. **Re-entry inspection of in-flight worktrees.** Run:
    ```
