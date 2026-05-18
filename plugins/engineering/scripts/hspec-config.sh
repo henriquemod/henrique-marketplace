@@ -5,9 +5,16 @@
 #   hspec-config.sh <getter_name>
 #
 # Getters:
-#   get_pr_language             — reads .pr.language
-#   get_ticket_prefix_template  — reads .pr.ticket_prefix
-#   get use_worktrees           — reads .use_worktrees (boolean), default `true` when absent
+#   get_pr_language                    — reads .pr.language
+#   get_ticket_prefix_template         — reads .pr.ticket_prefix
+#   get use_worktrees                  — reads .use_worktrees (boolean), default `true` when absent
+#   get implement_plan_executor        — reads .agents.implement_plan_executor, default `claude`
+#                                        Whitelist: claude|codex|gemini; outros caem para `claude`.
+#   get audit                          — reads .agents.audit, default `claude`
+#                                        Whitelist: claude|codex|gemini; outros caem para `claude`.
+#   get executor_effort_ladder         — reads .agents.executor_effort_ladder, default `low,medium,high`
+#                                        Output em CSV; valida non-empty + tiers em
+#                                        {minimal,low,medium,high,xhigh}.
 #
 # Behavior:
 #   - Locates .hspec/ by walking up from CWD.
@@ -65,6 +72,36 @@ case "$GETTER" in
           true|false) echo "$VAL" ;;
           *) echo "true" ;;
         esac
+        ;;
+      implement_plan_executor)
+        # Agent backend para o per-task executor; default "claude". Whitelist defensiva.
+        VAL="$(jq -r '.agents.implement_plan_executor // "claude"' "$CONFIG_FILE")"
+        case "$VAL" in
+          claude|codex|gemini) echo "$VAL" ;;
+          *) echo "claude" ;;
+        esac
+        ;;
+      audit)
+        # Agent backend para o code-judge no hspec-audit; default "claude". Whitelist defensiva.
+        VAL="$(jq -r '.agents.audit // "claude"' "$CONFIG_FILE")"
+        case "$VAL" in
+          claude|codex|gemini) echo "$VAL" ;;
+          *) echo "claude" ;;
+        esac
+        ;;
+      executor_effort_ladder)
+        # Escala de effort do codex-executor. Default ["low","medium","high"].
+        # Saída em CSV para consumo em bash via IFS=','.
+        # Validação: array não-vazio, tiers em {minimal,low,medium,high,xhigh}; fallback para default.
+        VAL="$(jq -r '
+          if (.agents.executor_effort_ladder | type) == "array"
+             and (.agents.executor_effort_ladder | length) > 0
+             and (.agents.executor_effort_ladder | all(. as $t | ["minimal","low","medium","high","xhigh"] | index($t) != null))
+          then .agents.executor_effort_ladder | join(",")
+          else "low,medium,high"
+          end
+        ' "$CONFIG_FILE")"
+        echo "$VAL"
         ;;
       "")
         echo "Error: 'get' requires a subkey (e.g., 'get use_worktrees')" >&2
