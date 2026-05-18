@@ -1,7 +1,18 @@
 ---
 name: hspec-implement-plan
-description: Use when an hspec task is in 'planned' state and ready for execution. Builds a dependency-ordered wave plan from depends_on fields, dispatches executor subagents in parallel per wave, runs plan-vs-code-verifier inline per task, handles deviations by severity, and commits atomically per task.
+description: Execute the active hspec task's PLAN.md — build a dependency-ordered wave plan from depends_on, dispatch executor subagents per wave, verify plan-vs-code per task, and commit atomically. Use when active task is in 'planned' state. Triggers (bilingual) include "executar plano", "implement the plan", "rodar implement-plan", "kickoff implementation", "start executing the waves", or user dispatching executors for PLAN.md. Do NOT use when state is not 'planned'; NOT to create the plan (use hspec-create-plan); NOT to audit results (use hspec-audit); NOT to retry a single failed task in isolation.
 ---
+
+<required_reading>
+- plugins/engineering/shared/REQUIRED-READING.md
+- plugins/engineering/shared/CONTEXT-BUDGET.md
+- plugins/engineering/shared/TRIGGER-SURFACE.md
+- plugins/engineering/shared/GATES.md
+- plugins/engineering/shared/LANGUAGE-POLICY.md
+- plugins/engineering/shared/COMMIT-PROTOCOL.md
+- plugins/engineering/shared/COMMIT-FORBIDDEN.md
+- plugins/engineering/shared/PRECONDITIONS.md
+</required_reading>
 
 > Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
 
