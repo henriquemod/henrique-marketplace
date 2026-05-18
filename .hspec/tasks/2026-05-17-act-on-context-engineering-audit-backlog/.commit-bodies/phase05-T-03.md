@@ -1,0 +1,2 @@
+- Formaliza a convenção <required_reading> que cada SKILL.md vai citar para declarar referências shared/ assumidas como pré-carregadas.
+- Lista o catálogo canônico Phase 04 + Phase 05 num único lugar — Phase 06 lint vai resolver cada path contra ele.
