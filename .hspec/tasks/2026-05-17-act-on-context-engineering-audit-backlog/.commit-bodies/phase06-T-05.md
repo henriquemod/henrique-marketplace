@@ -1,0 +1,3 @@
+- Extrai o sub-procedimento Step 5 (archive-commit B.1–B.6) de `hspec-audit/SKILL.md` para `ARCHIVE-COMMIT.md`, atendendo F-PD-06.
+- Mantém intacta a referência a `shared/COMMIT-FORBIDDEN.md` (promovida em Phase 04) — extração é verbatim, sem mudança semântica.
+- Parent cai de 269 para 219 linhas, dentro do alvo de <230.
