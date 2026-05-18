@@ -72,7 +72,12 @@ This skill is the executor orchestrator. It does NOT write code itself — it di
 2. Read `.hspec/tasks/<slug>/state.json`. Status must be `planned` OR `implementing` (re-entry).
    - Anything else → abort with next valid command.
    - Re-entry on `planned` with existing `IMPLEMENTATION.md` → AskUserQuestion: "Continuar (retoma waves não executadas) / Recomeçar do zero / Cancelar".
-3. Transition state machine:
+3. **Read executor selection.** ANTES de dispatch da primeira wave, ler:
+   ```
+   executor=$(plugins/engineering/scripts/hspec-config.sh get implement_plan_executor)
+   ```
+   Default `claude`. Aceito léxico: `claude|codex|gemini` (gemini sem wiring). Registrar no log do skill qual executor foi selecionado (importa para auditoria histórica via `codex-runs.jsonl` quando `executor == "codex"`).
+4. Transition state machine:
    ```
    hspec state transition --to implementing
    ```
@@ -141,7 +146,9 @@ The execution loop is split across two co-located companions. Pick the lane base
 
 ### Executor subagent prompt
 
-The verbatim prompt skeleton injected into each executor subagent — including the path-safety contract, the `hspec commit run --stage implement-plan` invocation, the pre-merge rebase contract with its FORBIDDEN list (`git stash`, `git reset --hard`, `git rebase --abort`, `cd` out of the worktree), and the `.hspec-rebase-conflict.json` schema reference — lives in `EXECUTOR-PROMPT.md` next to this SKILL.md. Lazy-load that companion as the prompt source; do not inline-rewrite it.
+The verbatim prompt skeleton injected into each executor subagent — including the path-safety contract, the `hspec commit run --stage implement-plan` invocation, the pre-merge rebase contract with its FORBIDDEN list (`git stash`, `git reset --hard`, `git rebase --abort`, `cd` out of the worktree), and the `.hspec-rebase-conflict.json` schema reference — lives in `EXECUTOR-PROMPT.md` next to this SKILL.md (caminho Claude, dispatch via `Agent(isolation="worktree")`).
+
+Quando `agents.implement_plan_executor == "codex"`, o prompt alternativo co-localizado é `CODEX-EXECUTOR-PROMPT.md` — espelha 1:1 o contrato do EXECUTOR-PROMPT.md mas é consumido por `codex exec --cd <worktree>` ao invés do subagent genérico Claude. Lazy-load o companion correspondente ao `executor` selecionado em pre-conditions; nunca inline-rewrite.
 
 
 ## Step 3 — Conclusion
@@ -199,6 +206,8 @@ After the last wave completes, fechar o stage com um commit terminal dedicado ao
 
 8. **Never run `git commit` directly during implement-plan.** Each plan task ends with ``hspec commit run` --stage implement-plan --type <conv-type> --plan-task T-XX`. There is NO wave-summary commit and NO `## Wave summary` H2 block in any commit body — the wave recap lives in `IMPLEMENTATION.md`. If ``hspec commit run`` rejects a type or stage, re-invoke with the correction — do NOT use `git commit` as a fallback.
 
+9. **Worktree ownership é sempre do orquestrador.** `git worktree add` e `git worktree remove` são responsabilidade exclusiva do orquestrador, independente do executor selecionado (`claude` ou `codex`). O codex-executor opera apenas dentro do `cwd` recebido via `codex exec --cd`; o subagent Claude opera dentro do path retornado por `Agent(isolation="worktree")`. Nenhum executor cria ou remove worktree por conta própria.
+
 ## File outputs
 
 After execution:
@@ -209,6 +218,14 @@ After execution:
 ├── decisions.json (updated with phase=implementation entries)
 ├── IMPLEMENTATION.md
 └── state.json (status: implemented)
+```
+
+Quando `executor == "codex"`, também são produzidos (e versionados — D7):
+
+```
+.hspec/tasks/<slug>/
+├── codex-runs.jsonl              (telemetria JSONL append-only, uma linha por dispatch)
+└── logs/codex-executor-T-XX.log  (stdout/stderr do `codex exec`, NÃO parseado)
 ```
 
 Git history has N commits produced by ``hspec commit run``, one per task.
@@ -226,6 +243,8 @@ Git history has N commits produced by ``hspec commit run``, one per task.
 - ❌ Cross-wave parallelism — violates dependency contract.
 - ❌ Running `git commit` directly during implement-plan — bypasses ``hspec commit run`` validation and audit trail.
 - ❌ Emitting a separate wave-summary commit — there is no such commit; the wave recap lives in `IMPLEMENTATION.md`.
+- ❌ Deixar o codex-executor criar ou remover worktree por conta própria — ownership é sempre do orquestrador (Hard rule 9).
+- ❌ Parsear stdout do `codex exec` — o canal estruturado é exit-code + sinais on-disk (`.hspec-rebase-conflict.json`, commit no branch da task). O log em `logs/codex-executor-*.log` é só forensics humana.
 - ❌ Picking a Conventional Commits type outside `feat|fix|refactor|test|docs|chore|perf` for a per-task commit — ask the user if unsure.
 - ❌ Skipping ``hspec tree assert-clean`` after a per-task commit — uncommitted residue contaminates the next task's diff.
 
