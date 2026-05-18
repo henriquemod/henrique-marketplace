@@ -176,6 +176,26 @@
       "phase": "implementation",
       "decided_at": "2026-05-18T15:11:46Z",
       "links_to": []
+    },
+    {
+      "id": 13,
+      "question": "T-08 (fase 02): onde criar a suíte bats codex-executor-integration?",
+      "decision": "Co-localizar em plugins/engineering/tests/codex-executor-integration.bats (e fixtures em plugins/engineering/tests/fixtures/codex/) ao invés do path literal tests/engineering/... do PLAN.md.",
+      "rationale": "Repo não tem dir tests/ no root; todos os bats existentes vivem em plugins/engineering/tests/ e o runner (run-bats.sh) procura lá. Seguir path literal deixaria a suíte órfã do runner. Confirmado pelo usuário como major deviation aceitável.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-18T15:16:09Z",
+      "links_to": []
+    },
+    {
+      "id": 14,
+      "question": "T-08 (fase 02): bash -n na suite .bats falha por causa do @test não ser bash sintático?",
+      "decision": "Ignorar o criterion 'bash -n retorna 0' do PLAN — substituído pelo criterion mais forte 'bats run completa em 0' que JÁ está no plan ('Rodar suíte: ... finaliza com exit-code 0'). 11/11 testes passam via run-bats.sh.",
+      "rationale": "Arquivos .bats não são bash puro: @test é macro expandido pelo bats core. Lint shell básico (bash -n) é o critério errado; pass do runner real é a evidência canônica.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-18T15:17:19Z",
+      "links_to": []
     }
   ]
 }
