@@ -1,7 +1,17 @@
 ---
 name: hspec-ship
-description: Use when an hspec task is in 'audited' state and ready to become a pull request. Runs pre-flight checks, builds title/body from hspec artifacts (respecting repo PR templates and `<!-- HSPEC:FILL ... -->` sentinels), confirms preview with the user, then opens the PR via gh and persists pr_url + commit sha in state. Idempotent — safe to re-run when a PR already exists.
+description: Open the PR for an audited hspec task — pre-flight, build title/body from hspec artifacts (honoring repo PR templates and `HSPEC:FILL` sentinels), confirm preview, open via gh; persists pr_url + commit sha. Idempotent. Use when active task is `audited` and user says "abrir PR", "ship the task", "rodar ship", "open the pull request", "submit for review", or wants gh to create the PR. NOT when state ≠ `audited`; NOT for PR review comments (use hspec-pr-comments-review); NOT to update Jira (use hspec-update-ticket); NOT to push commits without a PR.
 ---
+
+<required_reading>
+- plugins/engineering/shared/REQUIRED-READING.md
+- plugins/engineering/shared/CONTEXT-BUDGET.md
+- plugins/engineering/shared/TRIGGER-SURFACE.md
+- plugins/engineering/shared/GATES.md
+- plugins/engineering/shared/LANGUAGE-POLICY.md
+- plugins/engineering/shared/COMMIT-PROTOCOL.md
+- plugins/engineering/shared/PRECONDITIONS.md
+</required_reading>
 
 > **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
 
