@@ -89,25 +89,7 @@ Parseia stdout como JSON no contrato D10: `{ok, comment_id}`.
 
 ### 3.2 — Registrar update em state.json (append-only)
 
-Em sucesso, append uma nova entrada em `.hspec/tasks/SLUG/state.json` no path `jira.updates[]` com shape literal:
-
-```
-{
-  "ts": "<ISO8601 UTC now>",
-  "kind": "comment",
-  "comment_id": "<id retornado pelo script>",
-  "triggered_by": "hspec-update-ticket",
-  "sha": "<git rev-parse HEAD>"
-}
-```
-
-Campos obrigatórios:
-
-- `"ts"` — timestamp ISO8601 UTC do momento do POST bem-sucedido.
-- `"kind"` — sempre o literal `"comment"` nesta skill (futuras skills poderão emitir outros kinds).
-- `"comment_id"` — id retornado pelo script.
-- `"triggered_by"` — sempre `"hspec-update-ticket"`.
-- `"sha"` — saída de `git rev-parse HEAD` no momento do POST.
+Em sucesso, append uma nova entrada em `.hspec/tasks/SLUG/state.json` no path `jira.updates[]`. O shape literal da entrada (`ts`, `kind="comment"`, `comment_id`, `triggered_by="hspec-update-ticket"`, `sha`) e seus campos obrigatórios estão definidos em `plugins/engineering/shared/JIRA-SHAPES.md` — siga aquela referência verbatim, sem reinlinar o shape aqui.
 
 A mutação é feita via `jq` de forma atômica (read → mutate → write to temp → `mv`), espelhando o padrão usado em `hspec-state.sh set-ship-fields`. Esta operação é **append-only** — nunca editar nem remover entradas existentes em `jira.updates[]`.
 

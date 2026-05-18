@@ -152,6 +152,18 @@
       "links_to": [
         "phase-06/T-04"
       ]
+    },
+    {
+      "id": 12,
+      "question": "T-07 hspec-new-task SKILL.md caiu 19 linhas vs alvo ≥40 do plano",
+      "decision": "Aceitar minor deviation; extração landed sobre o conteúdo que de fato existia",
+      "rationale": "O bloco em :139-164 que o plano contava como duplicate-shape era texto procedural de AskUserQuestion, não shape JSON; apenas o bloco em :46-83 (19 linhas) tinha shape duplicado de state.json.jira. JIRA-SHAPES.md agora é a única cópia das shapes (Shape A/B/C + post-creation + append-entry), consumido por hspec-new-task, hspec-open-ticket e hspec-update-ticket. Single-source-of-truth invariant cumprido.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-18T02:16:44Z",
+      "links_to": [
+        "phase-06/T-07"
+      ]
     }
   ]
 }

@@ -1,0 +1,3 @@
+- Promove as shapes do bloco `state.json.jira` para `shared/JIRA-SHAPES.md`, consolidando Shape A/B/C (hspec-new-task) + post-creation (hspec-open-ticket) + append-entry (hspec-update-ticket) num único source-of-truth, conforme F-PD-07 e o anchor F-PD-04 (≥2 consumidores).
+- Wire dos três consumidores aponta para `shared/JIRA-SHAPES.md` no step relevante (não em `<required_reading>`) porque a shape só importa em um passo específico de cada skill — manter como required reading inflaria invocações que nem mutam o bloco.
+- Iter-1 do plano assumia ~75 linhas extraíveis em dois blocos; na prática o segundo bloco (:139-164) era texto procedural de AskUserQuestion, não shape JSON. Apenas ~19 linhas tinham duplicação real — registrado como decisão #12.

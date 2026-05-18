@@ -91,17 +91,7 @@ Parsear stdout como JSON com campos `ok`, `ticket`, `url`, `code?` (per D10).
 
 ### 5. Persistir bloco `jira` em state (sem transição)
 
-Atualizar `.hspec/tasks/<slug>/state.json` via `jq` em arquivo temporário + `mv` atômico (nunca in-place):
-
-```json
-{
-  "jira": {
-    "ticket": "<KEY>",
-    "summary": "<SUMMARY>",
-    "origin": "created-by-open-ticket"
-  }
-}
-```
+Atualizar `.hspec/tasks/<slug>/state.json` via `jq` em arquivo temporário + `mv` atômico (nunca in-place). O shape canônico do bloco `jira` pós-criação (com `origin: "created-by-open-ticket"`) vive em `plugins/engineering/shared/JIRA-SHAPES.md` — siga aquela referência verbatim.
 
 **Não chamar `hspec-state.sh transition`.** D9 proíbe mudanças de máquina de estado neste skill — só o bloco `jira` é mutado.
 

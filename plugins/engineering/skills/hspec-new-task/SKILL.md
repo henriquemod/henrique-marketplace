@@ -64,26 +64,7 @@ Ao final do intake (após escrever `TASK.md`), grave o estado inicial da task es
 
 O bloco `jira` é escrito atomicamente via `update_state_jira` (em `plugins/engineering/scripts/lib/jira_common.py`), que aceita chaves desconhecidas (forward-compat) — isto permite gravar o campo irmão `suggest_open_after_grill` ou `opted_out` ao lado de `origin` na mesma escrita.
 
-Shapes possíveis do bloco `jira` na escrita inicial:
-
-- **Com key fornecida (flag `--ticket` OU opção (a) `Já tenho a key`):**
-  ```json
-  "jira": {"ticket": "<KEY>", "summary": "<str-or-null>", "origin": "provided-at-new-task"}
-  ```
-  `suggest_open_after_grill` **NÃO** deve ser gravado (ou explicitamente `false`).
-
-- **Opção (b) `Vou criar depois (no fim do grill)`:**
-  ```json
-  "jira": {"ticket": null, "summary": null, "origin": null, "suggest_open_after_grill": true}
-  ```
-
-- **Opção (c) `Não vou usar ticket`:**
-  ```json
-  "jira": {"ticket": null, "summary": null, "origin": null, "opted_out": true}
-  ```
-  `suggest_open_after_grill` **NÃO** deve ser gravado (ou explicitamente `false`).
-
-> O enum de `jira.origin` permanece **fechado** literalmente como `{provided-at-new-task, created-by-open-ticket, null}`. **Não** introduza novos valores no enum. O sentinela "criar depois" é o campo irmão booleano `jira.suggest_open_after_grill=true`, não um valor de `origin`.
+Shapes possíveis do bloco `jira` na escrita inicial (Shape A com key fornecida, Shape B "criar depois", Shape C opted-out) e o enum fechado de `jira.origin` vivem em `plugins/engineering/shared/JIRA-SHAPES.md` — consulte aquele arquivo como fonte autoritativa antes de gravar.
 
 Esta é a criação inicial do arquivo de estado por-task — `hspec-state.sh` (state-machine) **não** é invocado para transição aqui, já que não há estado anterior. A partir das skills seguintes (`hspec-grill` em diante), todas as mudanças de status são feitas exclusivamente via `hspec-state.sh transition --to <next>`.
 
