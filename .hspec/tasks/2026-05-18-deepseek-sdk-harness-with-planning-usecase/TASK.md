@@ -13,10 +13,10 @@ Construir, em Python, um harness próprio que combine o SDK OpenAI-compatível c
 ## Scope
 
 **In:**
-- *A definir durante o grill.*
+- _Resolved in FINDINGS.md §Scope._
 
 **Out:**
-- *A definir durante o grill.*
+- _Resolved in FINDINGS.md §Scope._
 
 ## Open Questions (for grill)
 

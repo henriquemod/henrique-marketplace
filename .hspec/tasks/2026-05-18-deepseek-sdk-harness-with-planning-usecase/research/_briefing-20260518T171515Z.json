@@ -1,0 +1,18 @@
+{
+  "question": "Quais são os modelos DeepSeek atualmente publicados (em especial variantes V4 como deepseek-v4-flash / deepseek-v4-pro) e como invocá-los via SDK OpenAI Python, incluindo exposição do reasoning trace?",
+  "sub_questions": [
+    "Os IDs `deepseek-v4-flash` e `deepseek-v4-pro` existem oficialmente em 2026? Listar todos os IDs EXATOS aceitos pela API OpenAI-compatível da DeepSeek hoje e indicar quais suportam reasoning (chain-of-thought / reasoning_content).",
+    "Como configurar o SDK OpenAI Python para apontar pra DeepSeek (base_url, env var convencional para api_key)? Fornecer exemplo mínimo de client.chat.completions.create com um modelo reasoning e descrever como o reasoning trace aparece na resposta (nome do campo, shape, streaming vs non-streaming).",
+    "Diferenças relevantes entre os modelos V4 (se existirem): context window, preço, latência, suporte a tool calling, structured outputs, limites de tokens de reasoning, parâmetros (reasoning_effort, max_tokens, temperature recomendada para reasoning).",
+    "Pegadinhas conhecidas do SDK OpenAI contra DeepSeek: params não suportados, comportamento de streaming, rate limits, auth header, qualquer divergência da spec OpenAI."
+  ],
+  "context": "Estamos abrindo uma task hspec para construir um harness Python que use o SDK OpenAI apontando para a API DeepSeek (modelos V4 com reasoning) como espinha dorsal de orquestração de agentes. O primeiro use-case será gerar um PLAN.md via deepseek-v4-pro (reasoning) e revisá-lo via Codex (gpt-5.5). O autor do TASK.md mencionou os IDs `deepseek-v4-flash` e `deepseek-v4-pro` mas o assistente desconhece esses IDs (cutoff Jan/2026 menciona apenas deepseek-chat / deepseek-reasoner V3/R1). Precisamos validar fidedignamente o catálogo atual antes de travar decisões de arquitetura. Se os IDs V4 não existirem como publicados, declarar 'não encontrado em fontes oficiais' explicitamente em vez de inferir.",
+  "success_criteria": [
+    "Listar IDs EXATOS de modelo aceitos pela API DeepSeek hoje, com URL oficial (api-docs.deepseek.com / platform.deepseek.com / blog DeepSeek) citada para cada claim",
+    "Indicar para cada modelo se suporta reasoning e como o trace aparece (campo, ex: `reasoning_content` ou similar)",
+    "Fornecer snippet mínimo Python com SDK OpenAI apontando para DeepSeek (base_url + env var) chamando um modelo reasoning",
+    "Se `deepseek-v4-flash` / `deepseek-v4-pro` não existirem como IDs publicados, declarar explicitamente 'não encontrado em fontes oficiais' e propor IDs reais equivalentes",
+    "Listar pegadinhas conhecidas do SDK OpenAI contra DeepSeek com fonte"
+  ],
+  "output_schema": "The response MUST be a single JSON object with exactly these top-level keys:\n\n- \"summary\": string. Short synthesis of the answer.\n- \"findings\": array. Each element is an object with exactly two keys:\n    - \"claim\": string. An atomic factual claim.\n    - \"source\": string. A URL or verifiable citation supporting the claim.\n- \"confidence\": string. One of \"high\", \"medium\", \"low\".\n- \"gaps\": array of strings. Each string describes a sub-question or aspect that was NOT answered.\n\nNo additional top-level keys. No prose outside the JSON object. No markdown fences around the JSON."
+}
