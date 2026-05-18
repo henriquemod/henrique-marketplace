@@ -3,15 +3,15 @@ name: hspec-new-task
 description: Use when starting a new engineering task with the hspec framework — no active task exists in .hspec/state.json and the user has a goal to spec out. Captures raw intent verbatim, agent-interpreted goal, scope hints, and open questions into TASK.md so the next command (hspec-grill) starts with a well-formed point of departure.
 ---
 
-> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+> Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
 
 ## Pre-conditions and state transitions
+
+Preconditions: see `plugins/engineering/shared/PRECONDITIONS.md`. Stage-specific notes for this skill:
 
 This skill is the entry point of the hspec flow — there is no prior task state to assert against. Instead, it bootstraps the workspace and registers a new active task.
 
 > Nota: este skill **não** invoca a máquina de estado para uma transição (não há task ativa ainda). A validação de "task ativa em curso" é feita lendo `.hspec/state.json` diretamente após o bootstrap.
-
-> Propagação de erros: o diagnóstico de qualquer script invocado abaixo é emitido em en-US (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)); o agente traduz ao relatar ao usuário.
 
 ### Bootstrap
 
@@ -95,11 +95,6 @@ Se algo estiver faltando ou inconsistente, surface o erro ao usuário e role bac
 
 This skill is the entry point of the hspec workflow. It is intentionally lightweight — its only job is to capture **just enough** structured context that the grill can begin meaningfully. The grill is where deep exploration happens; this skill should not duplicate that work.
 
-## Pre-conditions
-
-1. Bootstrap the workspace by calling `plugins/engineering/scripts/init-hspec.sh --idempotent`. This creates `.hspec/` and `.hspec/state.json` (with `{"active_task": null}`) if missing, and is a no-op otherwise. relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) on failure.
-2. Read `.hspec/state.json`. If `active_task` is non-null → abort with: "Task `<slug>` is currently active (state: <status>). Use `/engineering:hspec-audit` to finish it or `/engineering:hspec-archive` to abort before starting a new one."
-
 ## Inputs you collect
 
 Ask the user a SHORT round of questions — at most 5 total. The aim is L2 minimal-viable context, not L3 deep exploration.
@@ -128,7 +123,7 @@ If none, leave the section with `*Nenhuma identificada de cara — o grill vai d
 
 ## Slug proposal
 
-Generate the slug deterministically by calling `plugins/engineering/scripts/gen-slug.sh "<title>"`, where `<title>` is a short human title derived from the goal (e.g. "evolve engineering plugin"). The script owns all normalization rules and collision handling — do not reimplement them here. relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) on failure.
+Generate the slug deterministically by calling `plugins/engineering/scripts/gen-slug.sh "<title>"`, where `<title>` is a short human title derived from the goal (e.g. "evolve engineering plugin"). The script owns all normalization rules and collision handling — do not reimplement them here. Relay its diagnostic output to the user on failure.
 
 Example: `gen-slug.sh "evolve engineering plugin"` → `2026-05-16-evolve-engineering-plugin`.
 
@@ -208,7 +203,7 @@ hspec commit run \
 
 When the body file from step 1 exists, append `--body-file=.hspec/tasks/<dirname>/.commit-bodies/new-task.md`. Do **NOT** pass `--type` — it defaults to `chore`, which is correct for new-task.
 
-If `commit-task.sh` exits non-zero, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop. Do not retry with raw `git commit`.
+If `commit-task.sh` exits non-zero, relay its diagnostic output and stop. Do not retry with raw `git commit`. Commit protocol: see `plugins/engineering/shared/COMMIT-PROTOCOL.md`.
 
 ### 3. Assert clean tree (truly-final)
 
@@ -218,7 +213,7 @@ As the last action of this skill, invoke:
 hspec tree assert-clean
 ```
 
-If it exits non-zero, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop — do **NOT** fall back to `git add` + `git commit`.
+If it exits non-zero, relay its diagnostic output and stop — do **NOT** fall back to `git add` + `git commit`.
 
 ## TASK.md format
 

@@ -3,7 +3,7 @@ name: hspec-update-ticket
 description: Gancho pós-ship que traduz DEBRIEFING.md em comentário Jira pt-BR de 4 seções e move o ticket para "Ready to Test" — append-only com audit log, idempotente, suporta --no-transition.
 ---
 
-> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+> Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
 
 ## Overview
 
@@ -193,7 +193,7 @@ Sem markdown, sem múltiplas linhas, sem mencionar paths internos, scripts, ou I
 
 ## Step 6 — Commit do sync via commit-task.sh (mandatório)
 
-Após o Step 5 emitir a linha de sucesso, este skill **DEVE** materializar o sync como um commit atômico via `commit-task.sh`. **NUNCA** invocar `git commit` diretamente — a CLI compartilhada é a única forma legítima de criar commits dentro do framework hspec.
+Após o Step 5 emitir a linha de sucesso, este skill **DEVE** materializar o sync como um commit atômico via `hspec commit run --stage=update-ticket`. Commit protocol: see `plugins/engineering/shared/COMMIT-PROTOCOL.md`.
 
 ### 6.1 — Autor do body source (REQUIRED)
 
@@ -253,7 +253,7 @@ Se a árvore não estiver limpa após o commit, surface a saída verbatim e abor
 4. **`state.jira.updates[]` é a única fonte de verdade da idempotência**. Decisões de "já postado?" / "qual foi o último comment_id?" leem dessa lista — nunca consultar Jira como fonte primária.
 5. **Inferência semântica de transição é o ÚNICO passo gerativo** desta skill. Geração do corpo do comentário segue template fixo de 4 seções; tudo mais é determinístico.
 6. **`--no-transition` desliga APENAS o Step 4** — Steps 1, 2 e 3 (resolve, draft, post) executam normalmente.
-7. **Diagnóstico dos scripts Python é emitido em en-US** (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)); o agente traduz para pt-BR ao relatar ao usuário, sem reformatar, resumir ou engolir o conteúdo.
+7. **Diagnóstico dos scripts Python é emitido em en-US** — o agente traduz para pt-BR ao relatar ao usuário, sem reformatar, resumir ou engolir o conteúdo. Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
 8. **Never run `git commit` directly** — proibido invocar `git commit`/`git commit -m`/`git commit --amend` ou qualquer variação manual. O commit do sync **DEVE** passar por `commit-task.sh --stage=update-ticket` com `--body-file` apontando para `.hspec/tasks/<slug>/.commit-bodies/ticket.md`. Após o commit, `assert-clean-tree.sh` é o truly-final step e do NOT pular sob nenhuma circunstância.
 
 ## File outputs
