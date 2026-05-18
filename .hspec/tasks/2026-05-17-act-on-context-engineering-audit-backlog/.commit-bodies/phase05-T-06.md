@@ -1,0 +1,2 @@
+- Comprime a description: do hspec-grill para o formato canônico de TRIGGER-SURFACE.md e adiciona negative triggers explícitos.
+- Declara as referências shared/ (incluindo GATES.md por causa do revision loop) que o skill assume pré-carregadas.
