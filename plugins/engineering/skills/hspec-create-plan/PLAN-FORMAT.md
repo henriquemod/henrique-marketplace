@@ -1,6 +1,6 @@
 # Plan Format
 
-> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+> Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
 
 Canonical structure for `.hspec/tasks/<slug>/PLAN.md` (single-plan mode) or `.hspec/tasks/<slug>/phases/NN-<slug>/PLAN.md` (multi-phase mode). Produced by the `plan-builder` agent and audited by `plan-feasibility-judge` + `plan-alignment-judge`.
 

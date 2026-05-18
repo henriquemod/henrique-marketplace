@@ -3,43 +3,17 @@ name: hspec-create-plan
 description: Generate an executable plan for a grilled hspec task. Auto-detects single vs multi-phase; runs a 3-iteration revision loop with parallel feasibility + alignment judges. Requires an active task in 'grilled' state. Accepts --skip-ui-phase / --skip-research to bypass blocking gates explicitly.
 ---
 
-> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+> Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
 
 ## Pre-conditions and state transitions
 
-Before doing any planning work, validate state and transition into `planning`:
+Preconditions: see `plugins/engineering/shared/PRECONDITIONS.md`. Stage-specific gates for this skill:
 
-1. **Assert the gate.** Invoke:
-
-   ```bash
-   hspec state assert --expect grilled,planning
-   ```
-
-   The script reads `.hspec/state.json` to locate the active task and validates its status; re-entry from a prior `planning` session is allowed. If no task is active or status is unexpected, it exits non-zero. relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) (pt-BR messages are canonical inside the script) and abort.
-
-2. **Transition the task state to `planning` at skill start** by invoking:
-
-   ```bash
-   hspec state transition --to planning
-   ```
-
-   relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)); abort the skill on non-zero exit.
-
+1. **Assert the gate.** `hspec state assert --expect grilled,planning` (re-entry from a prior `planning` session is legal).
+2. **Transition to `planning`.** `hspec state transition --to planning` at skill start.
 3. **Re-entry on `grilled` with existing `PLAN.md`** → AskUserQuestion: "Continuar (aditivo) / Recomeçar do zero (arquiva PLAN.md atual em plan-reviews/iter-0-pre-rerun.md) / Cancelar".
-
-4. **Backward edge.** The only legal regression from `planning` is `transition --to grilled` (on user abort or BLOCK acceptance to re-grill):
-
-   ```bash
-   hspec state transition --to grilled
-   ```
-
-5. **Forward edge.** On success (both judges PASS or user-forced acceptance), transition to `planned`:
-
-   ```bash
-   hspec state transition --to planned
-   ```
-
-   relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)).
+4. **Backward edge.** Only legal regression from `planning` is `hspec state transition --to grilled` (on user abort or BLOCK acceptance).
+5. **Forward edge.** On success, `hspec state transition --to planned`.
 
 # hspec-create-plan
 
@@ -49,19 +23,6 @@ This skill is the orchestrator for the planning phase. It does not write plans i
 
 - **Single-plan mode:** `.hspec/tasks/<slug>/PLAN.md` plus `plan-reviews/iter-N/`.
 - **Multi-phase mode:** `.hspec/tasks/<slug>/ROADMAP.md` plus `phases/NN-<slug>/PLAN.md` and `phases/NN-<slug>/plan-reviews/iter-N/` per phase.
-
-## Pre-conditions
-
-1. Read `.hspec/state.json` → `active_task` must be non-null.
-2. The command (`/engineering:hspec-create-plan`) already ran `hspec state assert --expect grilled,planning` at Step 1; if you arrive here the gate has passed. relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) to the user on failure (no manual whitelist enumeration).
-3. If re-entry on `grilled` with existing `PLAN.md` → AskUserQuestion: "Continuar (aditivo) / Recomeçar do zero (arquiva PLAN.md atual em plan-reviews/iter-0-pre-rerun.md) / Cancelar".
-4. **Transition the task state to `planning` at skill start** by invoking:
-
-   ```bash
-   hspec state transition --to planning
-   ```
-
-   relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)); abort the skill on non-zero exit.
 
 ## Inputs to load
 
@@ -188,8 +149,7 @@ For iteration N in 1..3:
   6. For EACH verdict JSON received, validate it BEFORE trusting it:
        hspec research verdict plan-reviews/iter-N/feasibility.json
        hspec research verdict plan-reviews/iter-N/alignment.json
-     If validate-verdict.sh exits non-zero, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and treat that
-     judge's verdict as REVISE for the purposes of loop control (do NOT trust the raw JSON).
+     If validate-verdict.sh exits non-zero, relay its diagnostic output and treat that judge's verdict as REVISE for the purposes of loop control (do NOT trust the raw JSON).
   7. Inspect validated verdicts:
        - If both PASS → exit loop ✓
        - If any BLOCK → exit loop ✗ (surface to user)
@@ -212,7 +172,7 @@ If the user picks "Abortar planejamento", run:
 hspec state transition --to grilled
 ```
 
-This is the **only legal backward edge** from `planning`. relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)).
+This is the **only legal backward edge** from `planning`.
 
 ### After BLOCK
 
@@ -234,82 +194,42 @@ hspec state transition --to grilled
 
 ## Step 3 — Commit the plan(s)
 
-Immediately after the per-plan revision loop concludes with PASS (or user-forced acceptance) — and BEFORE the final `planned` state transition — the skill MUST commit the plan artifact(s) using `commit-task.sh`. Never run `git commit` directly.
+Immediately after each per-plan revision loop concludes with PASS (or user-forced acceptance), commit via `hspec commit run --stage plan`.
+
+Commit protocol: see `plugins/engineering/shared/COMMIT-PROTOCOL.md` for the invocation contract, hard rules, and stage list. Forbidden commit patterns: see `plugins/engineering/shared/COMMIT-FORBIDDEN.md`.
 
 ### Single-plan mode
 
-After `PLAN.md` is written and both judges return PASS (or user-forced acceptance):
+After `PLAN.md` passes both judges:
 
-1. **Compose a thematic subject.** Subject MUST follow `docs(<thematic-scope>): <thematic-description>`. The scope is drawn from the plan's topic (NOT the slug, NOT the word `plan`). The description summarizes the approach in prose. Example: `docs(commits): plano para enforcement mecânico do template de body`.
-
-2. **Author the body source** at `.hspec/tasks/<slug>/.commit-bodies/PLAN.md`. The body is optional (0 bullets is legal) and capped at 3 prose bullets that explain WHY the approach was chosen. Never include H2 sections, never list filenames, never list tasks by ID, never include PASS/REVISE/BLOCK verdict lists, never include legacy `Spec-*` trailers (the old `Spec-{Task,Stage,Plan-Task}` lines are dead).
-
-   Concrete example body (2-3 bullets):
-
-   ```markdown
-   - Escolhemos validar subject + body no próprio commit-task.sh porque qualquer enforcement em camada de skill é facilmente contornado.
-   - Mantemos `.commit-bodies/<stage>.md` como canal primário para preservar a DX dos prompts atuais; `--body` inline é override pontual.
-   - Cap mecânico de 5 bullets evita que o body volte a virar relatório de auditoria com o tempo.
-   ```
-
-3. **Transitionar o estado para `planned` ANTES do commit** (D1 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`) e stage o per-task `state.json` para que o commit absorva a mutação:
+1. Author `.hspec/tasks/<slug>/.commit-bodies/PLAN.md` (0-3 prose bullets, optional).
+2. Transition state and stage the per-task `state.json` so the commit absorbs the mutation (D1 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`):
 
    ```bash
    hspec state transition --to planned
    git add .hspec/tasks/<slug>/state.json
    ```
 
-4. **Invoke `commit-task.sh`** with the thematic subject and either the body file or an inline `--body`:
-
-   ```bash
-   hspec commit run \
-     --stage plan \
-     --subject "docs(<thematic-scope>): <thematic-description>" \
-     [--body "<inline prose>" | --body-file .hspec/tasks/<slug>/.commit-bodies/PLAN.md]
-   ```
-
-   relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) on non-zero exit and stop.
-
-5. **Truly-final step — assert clean tree:**
-
-   ```bash
-   hspec tree assert-clean
-   ```
-
-   On non-zero exit, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop.
+3. Invoke `hspec commit run --stage plan --subject "docs(<thematic-scope>): <thematic-description>" [--body "..." | --body-file .hspec/tasks/<slug>/.commit-bodies/PLAN.md]`. Example subject: `docs(commits): plano para enforcement mecânico do template de body`.
+4. Truly-final step: `hspec tree assert-clean`.
 
 ### Multi-phase mode
 
-Commit **ONCE PER PHASE PLAN** written in this invocation, sequentially. Each phase plan that completes its revision loop with PASS gets its own commit, and each commit ends with `assert-clean-tree.sh` BEFORE the next phase's revision loop begins. Do NOT batch multiple phase plans into a single commit.
+Commit **ONCE PER PHASE PLAN** sequentially. Each phase commit ends with `hspec tree assert-clean` BEFORE the next phase's revision loop begins. Do NOT batch multiple phase plans into a single commit.
 
 For each phase NN whose `phases/NN-<slug>/PLAN.md` has just passed:
 
-1. **Author** `.hspec/tasks/<slug>/.commit-bodies/plan-phase-NN.md` following the same 0-3 prose-bullet contract described in single-plan mode (no H2 sections, no filename bullets, no verdict lists, no trailers). Bullets explain WHY this phase's approach was chosen, not what files it touches.
-
-1.5. **Apenas no último commit da sequência multi-phase**, transicione o estado para `planned` e stage o per-task `state.json` ANTES do `commit-task.sh` (D1 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`). Para os commits de phases intermediárias, o estado segue como `planning` e nenhuma transição ocorre:
+1. Author `.hspec/tasks/<slug>/.commit-bodies/plan-phase-NN.md` (0-3 prose bullets).
+2. **Only on the LAST phase commit of the sequence**, transition state and stage `state.json` before the commit (D1 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`); intermediate-phase commits leave status as `planning`.
 
    ```bash
-   # Somente no commit do ÚLTIMO phase plan da sequência:
+   # Only on the LAST phase plan commit:
    hspec state transition --to planned
    git add .hspec/tasks/<slug>/state.json
    ```
 
-2. **Invoke `commit-task.sh`** with a thematic subject that references the phase's substantive scope (NOT the slug, NOT the word `plan`, NOT the phase number standalone — phase context belongs in the description prose):
-
-   ```bash
-   hspec commit run \
-     --stage plan \
-     --subject "docs(<thematic-scope>): <thematic-description for phase NN>" \
-     [--body "<inline prose>" | --body-file .hspec/tasks/<slug>/.commit-bodies/plan-phase-NN.md]
-   ```
-
-3. **Truly-final step for this phase — assert clean tree:**
-
-   ```bash
-   hspec tree assert-clean
-   ```
-
-   On non-zero exit, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop (do NOT proceed to the next phase).
+3. Invoke `hspec commit run --stage plan --subject "docs(<thematic-scope>): <thematic-description for phase NN>" [--body "..." | --body-file .hspec/tasks/<slug>/.commit-bodies/plan-phase-NN.md]`. The subject scope is the phase's substantive theme, NOT the slug, NOT the word `plan`, NOT the phase number standalone.
+4. Truly-final step for this phase: `hspec tree assert-clean`.
 
 ## Step 4 — Conclusion
 
@@ -343,21 +263,9 @@ After every plan artifact has been committed and its post-commit `assert-clean-t
 
 8. **Only one backward state edge.** From `planning`, the only legal regression is `transition --to grilled` (on user abort or BLOCK acceptance to re-grill). Forward edge is `planning → planned` after both judges PASS.
 
-9. **Never run git commit directly.** All commits for plan artifacts MUST go through `hspec commit run --stage plan` with a thematic `--subject` (form: `docs(<scope>): <description>`) and either `--body` inline or `--body-file .hspec/tasks/<slug>/.commit-bodies/plan*.md`. The truly-final step after every commit is `hspec tree assert-clean`.
+9. **Never run git commit directly.** All commits for plan artifacts go through `hspec commit run --stage plan`. Commit protocol: see `plugins/engineering/shared/COMMIT-PROTOCOL.md`. Forbidden commit patterns: see `plugins/engineering/shared/COMMIT-FORBIDDEN.md`.
 
-### Forbidden / Anti-patterns for the commit message
-
-The following are hard-forbidden in the subject and body the skill emits — `commit-task.sh` rejects them mechanically and the skill must not try to produce them:
-
-- ❌ Subject of the form `plan <slug>` or any subject containing the task slug as a substring.
-- ❌ Subject containing the standalone token `plan` as the operation (e.g. `docs(plan): ...`). The scope must be thematic, not the stage name.
-- ❌ Any other stage name as a standalone subject token: `grill`, `audit`, `implement-plan`, `implement`, `debrief`.
-- ❌ H2 section headings in the body: `## Outcome`, `## Plan summary`, `## Task list`, `## Judge verdicts`, `## Artifacts written`, `## Files touched`, `## Wave summary`, `## Decisions`, or any other `^## `.
-- ❌ Bulleted filename lists (`- src/foo.ts`, `- script.sh`) or path-with-slash bullets (`- plugins/engineering/...`).
-- ❌ PASS / REVISE / BLOCK verdict lists in the body.
-- ❌ Legacy `Spec-*` trailers (Spec dash Task, Spec dash Stage, Spec dash Plan dash Task) — they are dead and never reappear; the commit-task script rejects them mechanically.
-
-10. **Multi-phase commits are per-phase, not batched.** In multi-phase mode commit ONCE PER PHASE PLAN, sequentially, each followed by `assert-clean-tree.sh` before the next phase's revision loop begins.
+10. **Multi-phase commits are per-phase, not batched.** In multi-phase mode commit ONCE PER PHASE PLAN, sequentially, each followed by `hspec tree assert-clean` before the next phase's revision loop begins.
 
 11. **Gatekeeper is read-only.** `state.json.{ui,research}.required` is set by the grill (synthesis-check), never by this skill. The Step 1.5 gatekeeper only READS `check-gates.sh` output; `--skip-ui-phase` / `--skip-research` are pure runtime decisions, never persisted.
 
@@ -408,8 +316,8 @@ Multi-phase mode:
 
 Existem dois caminhos distintos para trazer fatos externos para o planning, e eles NAO se substituem:
 
-1. **Skills irmas de pre-plan (`/engineering:hspec-research` e `/engineering:hspec-ui-research`).** Cada uma produz seu artefato proprio (`RESEARCH.md` com as 4 secoes fixas Contexto externo / Pegadinhas e armadilhas / Analise de codebase / Recomendacoes para o planner, e `UI-RESEARCH.md` com as secoes `## Programmatic` e `## Visual`). O Step 1.5 desta skill consulta `check-gates.sh` para decidir se bloqueia o planning quando `state.json.{ui,research}.required` eh `true` e o artefato esta ausente. Ver `plugins/engineering/skills/hspec-research/SKILL.md` e `plugins/engineering/skills/hspec-ui-research/SKILL.md`.
+1. **Skills irmas de pre-plan (`/engineering:hspec-research` e `/engineering:hspec-ui-research`).** Cada uma produz seu artefato proprio (`RESEARCH.md` com as 4 secoes fixas Contexto externo / Pegadinhas e armadilhas / Analise de codebase / Recomendacoes para o planner, e `UI-RESEARCH.md` com as secoes `## Programmatic` e `## Visual`). O Step 1.5 desta skill consulta `check-gates.sh` para decidir se bloqueia o planning quando `state.json.{ui,research}.required` eh `true` e o artefato esta ausente.
 
-2. **Skill `web-research` ad-hoc.** Multi-backend (Codex / Gemini / fallback interno), disparada sob demanda em qualquer fase para Q&A pontual cuja resposta nao esta no codebase nem na conversa atual. Ver `plugins/engineering/skills/web-research/SKILL.md`. Util no plan-phase quando a viabilidade de uma task isolada depende de uma API ou biblioteca externa cuja documentacao nao esta em contexto, mas o caso nao foi capturado em `### Needs external research`.
+2. **Skill `web-research` ad-hoc.** Multi-backend, disparada sob demanda para Q&A pontual cuja resposta nao esta no codebase nem na conversa atual.
 
-A skill `web-research` permanece intocada por esta mudanca; o gate de Step 1.5 nao chama nem substitui ela.
+Web-research scope: see `plugins/engineering/shared/PRECONDITIONS.md` (Web-research scope disclaimer).
