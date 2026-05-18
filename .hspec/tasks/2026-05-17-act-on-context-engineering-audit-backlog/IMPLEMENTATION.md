@@ -13,7 +13,7 @@
 | 2     | closed      | `71b5b83..02646bf`    |
 | 3     | closed      | `412ca64..3cf64f0`    |
 | 4     | closed      | `979654f..4d32a62`    |
-| 5     | partial     | `1f1dd11..f4e3a80`    |
+| 5     | closed      | `1f1dd11..64389de`    |
 | 6     | pending     | —                     |
 
 Phase ordering and rationale are locked in `ROADMAP.md` (decision D1).
@@ -385,10 +385,29 @@ git branch -D worktree-agent-a1519a9794d8a0f4e
 
 ### Status
 
-Phase 05 is **partial**: 15/17 tasks merged. Task status remains
-`implementing` (unchanged) — Phase 06 will be planned/executed in a
-separate session, and T-13 + T-17 need manual resolution before either
-this phase or Phase 06 can close.
+Phase 05 is **closed**: 17/17 tasks merged. The two preserved-worktree
+conflicts (T-13, T-17) were resolved in a follow-up session before
+Phase 06 dispatch:
+
+- **T-13 — hspec-pr-comments-review** resolved by commit `f88d4e5`
+  (`refactor(hspec-pr-comments-review): compress description and add
+  required_reading`). The upstream 144-char description was kept; the
+  bilingual trigger surface was compressed to fit the 600-char cap
+  without re-introducing T-13's longer rewrite.
+- **T-17 — web-research** resolved by commits `47c8f83`
+  (`refactor(web-research): rewrite description and add
+  required_reading`) and `64389de` (`refactor(web-research): track
+  commit-body for T-17`). The `<required_reading>` block plus
+  language-blockquote replacement were re-applied against the
+  post-rebase base; the conflict-report JSON and worktree were cleaned
+  up after merge.
+
+Preserved-worktree directories under `.claude/worktrees/` were removed;
+`git worktree list` and `git branch | grep worktree-agent-` confirm no
+residue from Phase 05 remains on disk.
+
+Phase 05 commit range updated in the status table above to
+`1f1dd11..64389de`.
 
 ## Next step
 
