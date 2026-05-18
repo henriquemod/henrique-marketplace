@@ -196,6 +196,16 @@
       "phase": "implementation",
       "decided_at": "2026-05-18T15:17:19Z",
       "links_to": []
+    },
+    {
+      "id": 15,
+      "question": "Phase 03 T-01: codex review ou codex exec para o codex-auditor?",
+      "decision": "codex exec --output-schema <VERDICT-FORMAT.json>.",
+      "rationale": "codex review emite review-comments em formato CLI nativo que não casa 1:1 com VERDICT-FORMAT.md (PASS/REVISE/BLOCK + findings tipados). codex exec aceita --output-schema descrevendo o shape do output final, tornando o casamento com VERDICT-FORMAT.md explícito no contrato de invocação ao invés de parsing pós-fato.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-18T15:24:36Z",
+      "links_to": []
     }
   ]
 }
