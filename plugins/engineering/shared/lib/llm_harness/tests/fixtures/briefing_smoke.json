@@ -1,0 +1,16 @@
+{
+  "provider": "deepseek",
+  "model": "deepseek-v4-pro",
+  "purpose": "smoke",
+  "messages": [
+    {"role": "user", "content": "Say only the word: pong"}
+  ],
+  "output_path": "/tmp/harness-smoke-output.md",
+  "tools": {
+    "enabled": [],
+    "allowlist_root": "/tmp",
+    "max_calls": 4
+  },
+  "streaming": true,
+  "reasoning_effort": "low"
+}
