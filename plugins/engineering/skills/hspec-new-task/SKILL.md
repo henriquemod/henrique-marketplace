@@ -1,7 +1,15 @@
 ---
 name: hspec-new-task
-description: Use when starting a new engineering task with the hspec framework — no active task exists in .hspec/state.json and the user has a goal to spec out. Captures raw intent verbatim, agent-interpreted goal, scope hints, and open questions into TASK.md so the next command (hspec-grill) starts with a well-formed point of departure.
+description: Use when bootstrapping a new hspec task — captures raw intent verbatim, agent goal, scope, and open questions into TASK.md so hspec-grill has a well-formed start. WHEN .hspec/state.json has active_task=null and user has a goal to spec. Trigger phrases: "começar nova task hspec", "abrir task nova no hspec", "spec out a new engineering task", "create a new hspec task", "spin up a new task", or raw goal with no active_task. Não acione/Do NOT trigger when a task is already active (use hspec-grill or stage skill), to file a bug from a GitHub issue (use github-to-jira-bug), or to resume a task.
 ---
+
+<required_reading>
+- plugins/engineering/shared/REQUIRED-READING.md
+- plugins/engineering/shared/CONTEXT-BUDGET.md
+- plugins/engineering/shared/TRIGGER-SURFACE.md
+- plugins/engineering/shared/LANGUAGE-POLICY.md
+- plugins/engineering/shared/PRECONDITIONS.md
+</required_reading>
 
 > Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
 
