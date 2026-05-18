@@ -1,0 +1,3 @@
+- Single-plan: o cutover é atômico — SDK novo, hook deletado, hspec-audit atualizada e testes convertidos precisam aterrissar juntos para evitar a janela de bug rejeitada na decisão #11.
+- 9 tasks ordenadas em torno do pipeline simétrico vault+local com rollback, fechando a dívida do commit terminal standalone (decisão #10) via `hspec commit run --stage archive`.
+- Feasibility + alignment passaram na iteração 1 com cobertura integral das 15 decisões e dos 4 itens open-for-planner.
