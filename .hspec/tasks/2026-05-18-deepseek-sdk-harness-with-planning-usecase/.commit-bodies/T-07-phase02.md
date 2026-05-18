@@ -1,0 +1,1 @@
+- T-07 verificacao do gate condicional: CHANGELOG.md ausente no repo (regra "do nothing" da spec), SKILL.md ja menciona engine selector + triggers bilingues "usar deepseek pra planejar"/"rodar plan com harness" via T-03 — nenhum delta funcional, apenas registro do no-op em decisao #16.

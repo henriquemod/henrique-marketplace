@@ -229,6 +229,16 @@
       "phase": "implementation",
       "decided_at": "2026-05-18T18:48:18Z",
       "links_to": []
+    },
+    {
+      "id": 16,
+      "question": "Phase-02 T-07: CHANGELOG.md ausente; trigger surface ja alinhada por T-03 — como registrar?",
+      "decision": "T-07 executado como verification-only no-op por design: CHANGELOG.md nao existe no repo (conditional rule: 'do nothing'); description do SKILL.md ja menciona engine selector + bilingual triggers para deepseek/harness via T-03.",
+      "rationale": "Spec do T-07 explicitamente aceita o caminho de no-op quando CHANGELOG.md esta ausente; nao criar CHANGELOG por iniciativa propria evita inflar escopo da phase. Para nao quebrar o protocolo de commit atomico per-task, registro a verificacao em decisions.json + body file e commito apenas esses artefatos hspec.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-18T19:06:47Z",
+      "links_to": []
     }
   ]
 }
