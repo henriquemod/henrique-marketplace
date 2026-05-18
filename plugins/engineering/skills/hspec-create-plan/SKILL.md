@@ -1,7 +1,17 @@
 ---
 name: hspec-create-plan
-description: Generate an executable plan for a grilled hspec task. Auto-detects single vs multi-phase; runs a 3-iteration revision loop with parallel feasibility + alignment judges. Requires an active task in 'grilled' state. Accepts --skip-ui-phase / --skip-research to bypass blocking gates explicitly.
+description: Generates an executable PLAN.md (auto-detects single vs multi-phase) for a grilled hspec task via a 3-iteration revision loop with parallel feasibility + alignment judges. Use when active task is in `grilled` state and research/ui gates are satisfied (or skipped via --skip-research / --skip-ui-phase). Triggers (bilingual): "criar plano", "create the plan", "build a plan", "rodar create-plan", "transformar findings em plano". Do NOT trigger when state != grilled, to execute the plan (use hspec-implement-plan), or to revise a completed plan unless explicitly asked.
 ---
+
+<required_reading>
+- plugins/engineering/shared/REQUIRED-READING.md
+- plugins/engineering/shared/CONTEXT-BUDGET.md
+- plugins/engineering/shared/TRIGGER-SURFACE.md
+- plugins/engineering/shared/GATES.md
+- plugins/engineering/shared/LANGUAGE-POLICY.md
+- plugins/engineering/shared/COMMIT-PROTOCOL.md
+- plugins/engineering/shared/PRECONDITIONS.md
+</required_reading>
 
 > Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
 
