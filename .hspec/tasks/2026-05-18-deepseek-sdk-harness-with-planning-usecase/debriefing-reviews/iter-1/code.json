@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "issues": [],
+  "summary": "All factual claims in the DEBRIEFING.md are supported by the diff. Provider struct fields, reasoning_effort default ('high') and override ('max' in briefing builder), stdout-only-path contract, 3-channel streaming prefixes, read-only tool surface, N=3 loop, tokens_in/tokens_out=0 placeholder, output_schema shallow validation, shutil.copy2 silent fallback — each verified against the corresponding code."
+}
