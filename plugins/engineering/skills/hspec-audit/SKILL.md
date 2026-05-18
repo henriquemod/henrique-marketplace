@@ -1,6 +1,15 @@
 ---
 name: hspec-audit
-description: Use when an hspec task is in 'implemented' state and needs audit + debriefing. Assembles AUDIT.md (6-section causal trace from intent through code) and DEBRIEFING.md (pt-BR PR defense doc validated by parallel judges), then asks whether to archive.
+description: WHAT — assemble AUDIT.md (6-section causal trace from intent through code) and DEBRIEFING.md (pt-BR PR defense doc validated by parallel judges) for an implemented hspec task. WHEN — active task in `implemented` state. Positive triggers (bilingual) — "rodar audit", "audit the task", "produce DEBRIEFING.md", "auditar implementação"; user validates the implemented task; user wants the debriefing document. Negative — NOT when state is not `implemented`; NOT to open a PR (use hspec-ship); NOT for a code review of arbitrary code (audit is task-scoped); NOT to re-audit an archived task.
+<required_reading>
+- plugins/engineering/shared/REQUIRED-READING.md
+- plugins/engineering/shared/CONTEXT-BUDGET.md
+- plugins/engineering/shared/TRIGGER-SURFACE.md
+- plugins/engineering/shared/GATES.md
+- plugins/engineering/shared/LANGUAGE-POLICY.md
+- plugins/engineering/shared/PRECONDITIONS.md
+- plugins/engineering/shared/lib/research-schema.json
+</required_reading>
 ---
 
 > Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.

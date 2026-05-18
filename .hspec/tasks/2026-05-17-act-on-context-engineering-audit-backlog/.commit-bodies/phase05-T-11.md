@@ -1,0 +1,2 @@
+- Reescreve description: do hspec-audit no formato WHAT/WHEN/triggers e adiciona negative triggers contra confusão com code-review genérico.
+- Declara as referências shared/ (GATES.md pelos parallel judges, research-schema pelas chamadas externas) que o skill assume.
