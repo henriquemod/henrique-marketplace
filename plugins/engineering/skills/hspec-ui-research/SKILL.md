@@ -33,6 +33,8 @@ Por D11 esta skill **não transiciona status da task** — a task continua `gril
 
 ## Pré-condições
 
+A regex canonica de anchor terms UI que decide se uma task toca interface (consumida tanto por esta skill quanto pelo synthesis-check de `hspec-grill`) vive em `plugins/engineering/shared/UI-HEURISTICS.md` — consulte-a como fonte unica antes de raciocinar sobre trigger detection.
+
 1. Existe `.hspec/tasks/<slug>/` para o slug ativo (ou passado).
 2. A skill executa mesmo quando `state.json.ui.required` é `false` — escape hatch documentado em D4. A flag é introduzida em phase 03; nesta fase a ausência da chave é tolerada (skill roda silenciosamente).
 3. **Não** é exigido status específico — diferente de `/engineering:hspec-research`, esta skill não asserta `grilled`. A task permanece em `grilled` durante toda a execução (D11). Nenhum `hspec state assert` ou `transition` é invocado.
