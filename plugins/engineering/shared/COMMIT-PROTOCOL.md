@@ -1,0 +1,145 @@
+# COMMIT-PROTOCOL — canonical hspec commit ceremony
+
+Single source of truth for the commit ceremony repeated across every
+hspec stage skill. Skills MUST cite this file with a one-line pointer
+rather than restating the recipe inline.
+
+## Invocation
+
+The canonical SDK invocation for every hspec stage commit is:
+
+```bash
+hspec commit run \
+  --stage <stage> \
+  --subject "<type>(<thematic-scope>): <thematic-description>" \
+  --body-file .hspec/tasks/<slug>/.commit-bodies/<stage>.md
+```
+
+Followed by the truly-final clean-tree assertion:
+
+```bash
+hspec tree assert-clean
+```
+
+The body is sourced from `.hspec/tasks/<slug>/.commit-bodies/<stage>.md`
+when present (preferred). An inline `--body "..."` override is permitted
+when no on-disk body is needed; do NOT pass both `--body` and
+`--body-file`.
+
+During phases 04 and 05 of the context-engineering migration, the legacy
+`plugins/engineering/scripts/commit-task.sh` continues to work as a
+deprecation shim per decision D7 and will be deleted in phase 06 (B-05).
+Skills MUST cite the SDK form (`hspec commit run`) — the shim mention
+lives here once, not repeated in every skill. Likewise, the legacy
+`plugins/engineering/scripts/assert-clean-tree.sh` survives as a shim
+that execs `hspec tree assert-clean`.
+
+If the SDK invocation exits non-zero, relay its diagnostic output to the
+user — scripts emit en-US; translate when surfacing it to the user (see
+[LANGUAGE-POLICY.md](LANGUAGE-POLICY.md)). Correct the invocation and
+re-run. Do NOT fall back to `git add` + `git commit`.
+
+## Hard rules
+
+- **Never run `git commit` directly during an hspec stage.** Every stage
+  commit goes through `hspec commit run`. The SDK owns prefix derivation,
+  body validation, and subject normalization.
+- **Never bypass `--stage` gating.** The stage flag drives default type,
+  prefix, allowed subjects, and body validation. Omitting it is a usage
+  error (exit 2).
+- **Never hand-craft the commit-message prefix.** The prefix
+  `[hspec/<slug>]` is derived by the SDK from `active_task`; skills that
+  emit it manually break the audit's `git log` filter.
+- **Never run `git commit --amend` to fix a per-stage commit.** Re-run
+  `hspec commit run` after fixing the underlying problem, or open a
+  follow-up task.
+- **Never run `git commit` after the SDK's clean-tree assertion fails.**
+  Diagnose residue first; commit nothing on top of dirty state.
+
+## Stages (canonical enum)
+
+The stage enum is owned by the SDK. The runtime source is the case
+statement in `commit-task-impl.sh`; `hspec state stages` will expose it
+as a subcommand in a future phase. Drift between the SDK enum and any
+skill that enumerates peers is resolved in favor of the SDK.
+
+| Stage             | One-line description                                                       |
+|-------------------|----------------------------------------------------------------------------|
+| `new-task`        | Initial task scaffolding committed by `hspec-new-task`.                    |
+| `grill`           | Decisions + FINDINGS commit at end of `hspec-grill`.                       |
+| `create-plan`     | Synonym for `plan`; used by `hspec-create-plan`'s terminal commit.         |
+| `plan`            | PLAN.md commit at end of plan generation (multi-phase or single-plan).     |
+| `implement-plan`  | Per-task commits during `hspec-implement-plan` execution and its close.    |
+| `implement`       | Legacy synonym for `implement-plan` (still accepted).                      |
+| `audit`           | AUDIT.md + DEBRIEFING.md commit at end of `hspec-audit`.                   |
+| `debrief`         | Synonym for `audit` (still accepted).                                      |
+| `archive`         | Archive commit moving the task to `.hspec/tasks/archived/` (uses --slug).  |
+| `update-ticket`   | Jira-comment commit emitted by `hspec-update-ticket`.                      |
+| `pr-review`       | Resolution commits emitted by `hspec-pr-comments-review`.                  |
+| `nuke`            | Destructive teardown commit emitted by `hspec-nuke`.                       |
+| `open-ticket`     | Folder-rename commit emitted by `hspec-open-ticket` after Jira creation.   |
+
+Skills MUST NOT restate this list. Pass `--stage <X>` with the single
+stage relevant to the skill; do not enumerate peers as documentation.
+
+## Worktree stage transitions (canonical chain)
+
+When `use_worktrees=true`, the implementation skill tracks each
+per-task executor through this canonical chain in
+`.hspec/tasks/<slug>/state.json` under `implementation.worktrees[]`:
+
+```
+dispatched
+  → executor-finished-verifier-pending
+  → verifier-passed | verifier-flagged-minor | verifier-flagged-major
+  → committed
+  → merged
+```
+
+Failure terminals: `failed` (verifier or merge gave up) and
+`blocked_on_rebase_conflict` (executor wrote
+`<worktree-root>/.hspec-rebase-conflict.json` and exited non-zero; the
+orchestrator preserved the worktree for forensics).
+
+This chain is more granular than an earlier script-side chain
+(`spawned → committed → rebased → merged → removed`) that the now-shimmed
+`hspec-state.sh` once documented. The implement-plan chain is canonical
+because it matches the actual subagent lifecycle and because
+`hspec-state.sh` is a deprecation shim after phase 03. The legacy chain
+is preserved here only as a cross-reference.
+
+The legal transitions out of each stage are enforced by
+`hspec state set-worktree-stage`; never mutate the worktrees array
+directly.
+
+## Forbidden patterns
+
+The forbidden-subject and forbidden-body anti-pattern catalogue lives
+in `plugins/engineering/shared/COMMIT-FORBIDDEN.md`. Skills MUST cite
+that companion rather than restating the list inline.
+
+## Provenance
+
+This document resolves the following findings from the
+`2026-05-17-context-engineering` audit
+(`docs/hspec/audits/2026-05-17-context-engineering.md`):
+
+- **F-DUP-01** — Commit-protocol recipe replicated across six stage
+  skills. Sources reconciled here: `hspec-grill/SKILL.md:61-109`,
+  `hspec-create-plan/SKILL.md:235-313`, `hspec-audit/SKILL.md:172-223`,
+  `hspec-implement-plan/SKILL.md:321-368,480-516`,
+  `hspec-update-ticket/SKILL.md:200-252`, `hspec-new-task/SKILL.md`
+  (terminal commit step). Tie-breaker: most recent unambiguous wording
+  in the file with the longest stage chain — `hspec-implement-plan`
+  wins for the worktree section, `hspec-grill` wins for the invocation
+  block (clearest example wording with both file-body and inline-body
+  variants spelled out).
+- **F-DUP-07** — Stage list duplicated inside `commit-task.sh` and
+  asserted from consuming skills. Canonical location is the SDK enum
+  documented in the "Stages" section above.
+- **F-DUP-09** — Worktree stage enum drift between
+  `hspec-state.sh:32-39` (`spawned → committed → rebased → merged →
+  removed`) and `hspec-implement-plan/SKILL.md:232-245,301-311`
+  (`dispatched → executor-finished-verifier-pending → ...`). Picked
+  the implement-plan chain as canonical per the rationale above; the
+  script-side chain is preserved only as a cross-reference.
