@@ -29,7 +29,7 @@ Coletar **todas** as falhas antes de abortar (collect-then-fail). Mensagens can�
 - **(a) Active task.** `.hspec/state.json` → `active_task` MUST ser não-nulo. Sem tarefa ativa, não há contexto para gerar o ticket.
 - **(b) Status allowlist.** `.hspec/tasks/<slug>/state.json` → `status` MUST ser um de **`grilled`, `planned`, `implemented`, `audited`, `shipped`** (allowlist literal nesta ordem). Statuses anteriores (`initialized`, `grilling`) não têm material suficiente; `archived` está fora do escopo.
 - **(c) Sem ticket prévio.** `state.json.jira.origin == null`. Se já houver ticket, recusa citando `jira.ticket` e `jira.origin` existentes e oriente o usuário a usar Jira diretamente.
-- **(d) Working tree limpo.** `git status --porcelain` MUST estar vazio. Recusa pedindo `git commit` ou `git stash` antes — o rename via `git mv` não funciona em árvore suja e o commit final precisa ficar isolado (D4 cenário B).
+- **(d) Working tree limpo.** `git status --porcelain` MUST estar vazio. Recusa pedindo `git commit` ou `git stash` antes — o rename via `git mv` não funciona em árvore suja e o commit final precisa ficar isolado (D4 cenário B). Preconditions: see `plugins/engineering/shared/PRECONDITIONS.md`.
 
 ## Steps
 

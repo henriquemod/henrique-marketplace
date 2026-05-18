@@ -59,7 +59,7 @@ Após a destruição, o stderr aponta o operador para [`RECOVERY.md`](./RECOVERY
 2. **Cancelar é a opção default** no AskUserQuestion. A escolha segura precisa ser a inércia.
 3. **Sem motivo capturado (D7).** Não escrever `NUKE-REASON.md`, não criar diretório de quarentena, não persistir nenhum campo de justificativa em state. Histórico do git basta.
 4. **Single dedicated commit.** O commit de nuke contém exclusivamente a remoção de `.hspec/tasks/<slug>/` e o reset de `active_task`. Nunca misturar com outras mudanças.
-5. **Working tree limpo é pré-requisito.** Se `git status --porcelain` retornar não-vazio, recusa antes de prosseguir.
+5. **Working tree limpo é pré-requisito.** Se `git status --porcelain` retornar não-vazio, recusa antes de prosseguir. Preconditions: see `plugins/engineering/shared/PRECONDITIONS.md`.
 
 ## Anti-patterns
 

@@ -37,7 +37,7 @@ The skill is idempotent: re-running after a PR already exists adopts that PR rat
 
 ## Step 1 — Pre-flight
 
-Run `plugins/engineering/scripts/hspec-ship-preflight.sh <slug>`. This script checks: `gh` installed + authenticated, a remote exists, the working tree is clean (or only contains `.hspec/` churn the user expects), the current branch is not the default branch, and at least one commit exists ahead of the base.
+Run `plugins/engineering/scripts/hspec-ship-preflight.sh <slug>`. This script checks: `gh` installed + authenticated, a remote exists, the working tree is clean (or only contains `.hspec/` churn the user expects), the current branch is not the default branch, and at least one commit exists ahead of the base. Preconditions: see `plugins/engineering/shared/PRECONDITIONS.md`.
 
 Surface its pt-BR errors verbatim on non-zero exit and **abort**. Do not attempt to recover.
 

@@ -42,7 +42,7 @@ git fetch origin
 git status --porcelain
 ```
 
-- Se o output de `git status --porcelain` não estiver vazio (working tree suja), abortar em pt-BR: "Working tree suja. Commit ou stash antes de rodar pr-comments-review."
+- Se o output de `git status --porcelain` não estiver vazio (working tree suja), abortar em pt-BR: "Working tree suja. Commit ou stash antes de rodar pr-comments-review." Preconditions: see `plugins/engineering/shared/PRECONDITIONS.md`.
 - Comparar `git rev-list --left-right --count origin/<branch>...HEAD`. Se a branch local estiver atrás do remote, usar **AskUserQuestion** em pt-BR ("Branch atrás do remote por N commits. Fazer `git pull --rebase`?") com opções **Confirmar** e **Cancelar** (default: Cancelar). Se Cancelar, abortar.
 
 ## Step 3 — Fetch de threads não-resolvidos
