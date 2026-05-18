@@ -1,0 +1,257 @@
+{
+  "task_slug": "2026-05-18-move-obsidian-archive-to-sdk",
+  "decisions": [
+    {
+      "id": 1,
+      "question": "Quando SPEC_OBSIDIAN_VAULT não está configurada e --local não foi passado, o que hspec archive faz?",
+      "decision": "Erro duro: exit code != 0, nada se move, task continua ativa (active_task preservado). Sem fallback, sem prompt interativo.",
+      "rationale": "Substitui o comportamento implícito do hook atual (falha silenciosa → archive local) por contrato explícito. Arquivar local por engano é destrutivo no sentido prático — libera o slot achando que foi pro vault. --local cobre o caso legítimo de archive-só-local.",
+      "alternatives_considered": [
+        "Erro duro com prompt interativo perguntando se cai pra --local (rejeitado: skill hspec-archive já tem AskUserQuestion próprio",
+        "empilhar prompt no SDK polui); manter fallback silencioso (rejeitado: é o anti-padrão que motivou o refactor)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T15:48:36Z",
+      "links_to": [
+        "task:scope"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "O que acontece com o hook archive_transpile.py e com o call-site git mv cru em hspec-audit?",
+      "decision": "Deletar o hook (archive_transpile.py, _vault_paths.py, registro em hooks.json) e atualizar a skill hspec-audit para também chamar o SDK em vez de git mv cru. Uma única autoridade de archive: o SDK.",
+      "rationale": "O hook é o anti-padrão que motivou o refactor (heurística frágil de regex de mv, warn-and-proceed silencioso). Mantê-lo como rede de segurança preservaria a duplicidade. Atualizar hspec-audit garante que NÃO sobrem call-sites que dependem do hook — sem código morto, sem caminho oculto.",
+      "alternatives_considered": [
+        "Manter hook como rede de segurança (rejeitado: duplica autoridade); deletar hook e fazer hspec-audit chamar archive-task.sh diretamente (variante válida",
+        "mas a forma exata do call entra em decisão posterior sobre superfície do SDK)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T15:49:23Z",
+      "links_to": [
+        "decision:1",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 3,
+      "question": "Onde vive a lógica de cópia-pro-vault no SDK e qual a superfície CLI?",
+      "decision": "Novo namespace 'hspec archive' com subcomando 'hspec archive task [--local] [<slug>]'. Lógica pesada em Python (canibaliza archive_transpile.py + _vault_paths.py). archive-task.sh é apagado (ou vira shim fino), e a skill hspec-archive passa a chamar 'hspec archive task' diretamente. Skill ↔ SDK seguem o padrão existente (hspec-grill skill ↔ hspec vault SDK, hspec-create-plan skill ↔ hspec plan SDK).",
+      "rationale": "Encaixa no padrão SDK existente (state, commit, decision, vault, tree → archive). Abre espaço para extensões futuras (archive list, archive restore). Centraliza filesystem local + I/O em vault em um único ponto auditável. Usuário confirmou explicitamente que a homonímia skill/SDK faz sentido lógico (mesmo padrão de outros pares).",
+      "alternatives_considered": [
+        "Inflar archive-task.sh com lógica de vault (rejeitado: mistura responsabilidades em shell",
+        "ruim de testar); subcomando 'hspec vault archive-task' (rejeitado: namespace vault hoje é mutações granulares durante grill",
+        "arquivar task inteira é conceito diferente)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T15:52:10Z",
+      "links_to": [
+        "decision:1",
+        "decision:2",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 4,
+      "question": "Ordem das operações e atomicidade quando algo falha no meio do archive vault-first?",
+      "decision": "Ordem: (1) validar env+SRC+colisões, (2) copiar SRC → vault com deny-list, (3) mv SRC → .hspec/tasks/archived/<slug>/, (4) zerar active_task em .hspec/state.json. Se passos 3 ou 4 falharem, fazer rollback do vault (rmtree do destino copiado). Garantia: ou tudo terminou consistente, ou nada se moveu permanentemente.",
+      "rationale": "Vault é o archive autoritativo agora — cópias órfãs no vault são tão ruins quanto archive local fantasma (o anti-padrão atual). O hook já tem precedente de copy+cleanup (shutil.rmtree antes de copytree em colisão). Falhas em mv local ou jq são raras; tratar com cleanup do vault é cheap.",
+      "alternatives_considered": [
+        "Local-first depois vault (rejeitado: reproduz o modo de falha 'archive fantasma local' que motivou o refactor); vault-first sem rollback (rejeitado: deixa cópia órfã no vault",
+        "força lógica de retry complicada)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T15:55:19Z",
+      "links_to": [
+        "decision:1",
+        "decision:3",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 5,
+      "question": "Como lidar com colisão de slug em vault e/ou archived/ local?",
+      "decision": "Flags unificadas: --force sobrescreve onde colidir (vault e/ou local); --suffix=ts anexa timestamp UTC onde colidir. Sem flag, em qualquer colisão, exit !=0 com mensagem canônica dizendo qual lado colidiu (vault, local, ou ambos). Default explícito, opt-in para destrutivo.",
+      "rationale": "Mantém princípio 'default = erro explícito, opt-in para destrutivo' consistente com decisão #1. Menos superfície CLI que flags separadas vault/local. Caso patológico (tratamentos diferentes pros dois lados) é raro e tem workaround manual.",
+      "alternatives_considered": [
+        "Flags separadas --vault-force/--vault-suffix=ts e --force/--suffix=ts (rejeitado: mais flags",
+        "mais confusão",
+        "ganho marginal); sobrescrever vault silenciosamente como o hook atual (rejeitado: viola princípio explícito > implícito que motivou o refactor)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T15:58:20Z",
+      "links_to": [
+        "decision:1",
+        "decision:4",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 6,
+      "question": "O que fazer com os 3 testes shell do hook archive_transpile que serão deletados junto com o hook?",
+      "decision": "Reaproveitar fixtures (vault fake, repo fake) dos 3 testes existentes e converter para testar 'hspec archive task' diretamente. Deletar a parte que testa o hook em si. Cobertura nova precisa incluir: caminho feliz (vault setado), erro duro sem env, --local, colisão com erro/--force/--suffix=ts, rollback quando passos 3/4 falham, deny-list aplicada.",
+      "rationale": "Fixtures de vault/repo fake são caros de montar do zero — reaproveitar economiza trabalho. Conteúdo dos testes precisa cobrir o NOVO contrato (erro duro, rollback, flags unificadas), não o hook morto.",
+      "alternatives_considered": [
+        "Deletar 3 testes e escrever tudo do zero (rejeitado: desperdiça fixtures úteis); manter como regression marker garantindo que hook não atua mais (rejeitado: sem o hook + skill hspec-audit atualizada",
+        "não há comportamento anômalo pra detectar)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T15:58:56Z",
+      "links_to": [
+        "decision:2",
+        "decision:4",
+        "decision:5",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 7,
+      "question": "Semântica de --local: ainda valida/tenta vault, ou desliga totalmente?",
+      "decision": "--local desliga toda a parte de vault: ignora SPEC_OBSIDIAN_VAULT mesmo se setada, não copia pra vault, não valida env. Flags unificadas (--force, --suffix=ts) são compatíveis com --local e agem apenas no lado local (archived/). Equivale a um archive puramente local, sem qualquer espírito 'best-effort' de tentar vault.",
+      "rationale": "'--local' como opt-out total é o contrato mais claro e simétrico com decisão #1 (default vault-first, erro duro sem env). 'Best-effort' silencioso seria reintroduzir o anti-padrão do hook.",
+      "alternatives_considered": [
+        "--local com tentativa best-effort de vault e warning (rejeitado: reintroduz o anti-padrão); flags vault separadas das locais (rejeitado em decisão #5)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T16:00:11Z",
+      "links_to": [
+        "decision:1",
+        "decision:5",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 8,
+      "question": "Deny-list (.commit-bodies/, .judge-cache/, verdict files, *.tmp/*.bak/*~) aplica-se ao vault, ao local, ou aos dois?",
+      "decision": "Deny-list aplica-se aos DOIS lados: vault E archived/ local. Artefatos de processo (.commit-bodies/, .judge-cache/, PLAN-REVIEW-iter-*.md, feasibility-verdict-*.json, alignment-verdict-*.json, *.tmp/*.bak/*~) NÃO são preservados em nenhum destino — são apagados/ignorados durante o archive.",
+      "rationale": "Reversão consciente do comportamento atual do hook (que aplica deny-list só no vault). Usuário prefere os dois destinos limpos: archived/ local também serve como referência histórica navegável, não junkyard de artefatos transitórios de processo. Simplifica a implementação (um único filtro, aplicado em ambos os passos).",
+      "alternatives_considered": [
+        "Deny-list só no vault",
+        "local preserva tudo (rejeitado pelo usuário: contradiz preferência por archived/ limpo); sem deny-list (rejeitado: polui o vault",
+        "anti-padrão)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T16:01:02Z",
+      "links_to": [
+        "decision:4",
+        "decision:6",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 9,
+      "question": "Como o lado local (archived/) executa a filtragem da deny-list e a operação de filesystem?",
+      "decision": "Pipeline simétrico aos dois lados: (1) copytree filtrado (deny-list) de SRC → vault, (2) copytree filtrado (deny-list) de SRC → archived/<slug>/, (3) rm -rf SRC depois das duas cópias terem sucesso, (4) zerar active_task em state.json. Não usar mv — usar cópia filtrada + rm de origem. Rollback (decisão #4) fica trivial: enquanto SRC existe, abortar é rm -rf nos dois destinos.",
+      "rationale": "Único pipeline de filtragem, mesmo código (shutil.copytree com ignore=) reaproveitado do hook que será deletado. Decisão #8 já forçou que deny-list valha pros dois lados, então mv puro local não era mais viável. Bônus: rollback trivial enquanto SRC intacto.",
+      "alternatives_considered": [
+        "mv local seguido de rm -rf dos artefatos da deny-list pós-mv (rejeitado pelo usuário: prefere processo único simétrico)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T16:04:41Z",
+      "links_to": [
+        "decision:4",
+        "decision:8",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 10,
+      "question": "O caminho standalone de hspec archive task deve fechar com commit terminal via SDK, em vez de deixar working tree sujo pro usuário comitar manualmente?",
+      "decision": "Sim. Após (1) cópias filtradas + rm de SRC + atualização de state.json, o SDK encadeia 'hspec commit run --stage archive' (que já existe). Isso cobre: git add do diretório archived/<slug>/ recém-criado, git add do .hspec/state.json mutado, git commit com subject thematic. Working tree fica limpo ao fim do comando. Reverte o contrato D3 da task 2026-05-17-evitar-state-json-sujo (que documentava 'sem commit terminal no standalone' como dívida consciente).",
+      "rationale": "Operações git pós-archive são determinísticas (sempre os mesmos paths: archived/<slug>/ e .hspec/state.json). Embutir no SDK elimina classe inteira de erro humano e fricção repetitiva, alinhado com o princípio explícito > implícito que motivou o refactor. Reaproveita hspec commit run (uma autoridade pra commit). Fecha a dívida documentada em hspec-archive.md.",
+      "alternatives_considered": [
+        "Manter caminho standalone sem commit terminal (rejeitado: dívida explícita documentada",
+        "fricção desnecessária); SDK rodar git add + git commit diretamente em vez de delegar pra hspec commit run (rejeitado: duplica autoridade de commit)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T16:04:52Z",
+      "links_to": [
+        "decision:3",
+        "decision:9",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 11,
+      "question": "Escopo do refactor: o caminho hspec-audit (segundo call-site do hook, com 'git mv' cru) entra nesta task ou fica para follow-up?",
+      "decision": "Tudo nesta task: SDK novo (hspec archive task) + hook deletado + hooks.json/README atualizado + skill hspec-archive standalone atualizada (com commit terminal) + skill hspec-audit atualizada para chamar SDK em vez de git mv cru + 3 testes do hook convertidos para o SDK. Zero call-sites legados quando o hook morre.",
+      "rationale": "Atualizar hspec-audit é cirúrgico (trocar uma chamada de 'git mv .hspec/tasks/ .hspec/tasks/archived/' por invocação do SDK). Deixar o hook vivo 'só pra hspec-audit' reintroduz a duplicidade que motivou todo o refactor. Janela de bug com hook morto + hspec-audit ainda emitindo git mv cru é inaceitável: archive via audit é o caminho do happy path pós-PR.",
+      "alternatives_considered": [
+        "Deixar hspec-audit para follow-up com hook removido nesta task (rejeitado: janela de bug atingindo o caminho mais comum); hook fica vivo até hspec-audit ser atualizada (rejeitado: viola decisão #2 e mantém duplicidade)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T16:06:14Z",
+      "links_to": [
+        "decision:2",
+        "decision:6",
+        "decision:10",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 12,
+      "question": "Como casar o commit terminal embutido (decisão #10) com o pipeline de commits do hspec-audit integrado?",
+      "decision": "SDK aceita flag --no-commit. Sem flag (default), 'hspec archive task' encerra com 'hspec commit run --stage archive' (caminho standalone via skill hspec-archive). Com --no-commit, o SDK termina deixando archived/<slug>/ criado, SRC removido, state.json mutado, sem comitar — a skill chamadora absorve essas mudanças no seu próprio commit terminal. hspec-audit integrado invoca com --no-commit para preservar o pipeline atual de stages (audit/debrief/archive).",
+      "rationale": "hspec-audit já tem pipeline de commits cuidadosamente desenhado (D2/D3 da task 2026-05-17-evitar-state-json-sujo). Forçar audit a absorver um commit interno do SDK reorganizaria o pipeline a custo alto pra ganho duvidoso. --no-commit é convenção SDK conhecida (git stash, gh pr merge etc). Mantém decisão #10 intacta pro caminho mais usado (standalone).",
+      "alternatives_considered": [
+        "SDK sempre comita e hspec-audit reorganiza (rejeitado: custo alto",
+        "ganho duvidoso); SDK nunca comita e standalone deixa tree sujo (rejeitado: reverte decisão #10 pelo caminho mais comum)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T16:08:46Z",
+      "links_to": [
+        "decision:10",
+        "decision:11",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 13,
+      "question": "O que fazer com _vault_paths.py quando o hook for deletado?",
+      "decision": "Mover de plugins/engineering/hooks/_vault_paths.py para plugins/engineering/scripts/ (ou scripts/lib/) com nome estável (vault_paths.py, sem underscore privado). Novo módulo Python do SDK importa. Caminho exato (scripts/ vs scripts/lib/) é detalhe de execução, definido durante create-plan.",
+      "rationale": "Lógica útil e testável isoladamente (detecção de owner/repo via git remote, montagem de path do vault). Segue padrão do diretório scripts/ — análogo Python ao lib/hspec_common.sh do shell. Custo é trivial (mv + ajustar import). Mantém reusabilidade pra futuros consumidores.",
+      "alternatives_considered": [
+        "Inline dentro do módulo Python do SDK e apagar (rejeitado: perde reusabilidade); manter em hooks/ como código morto (rejeitado: cruft sem importadores)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T16:09:39Z",
+      "links_to": [
+        "decision:2",
+        "decision:11",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 14,
+      "question": "archive-task.sh é apagado, vira shim, ou permanece como caminho equivalente?",
+      "decision": "Apagar archive-task.sh completamente. Skills hspec-archive e hspec-audit são atualizadas (decisão #11) para invocar 'hspec archive task' diretamente. Zero shim, zero indireção.",
+      "rationale": "Dois consumidores conhecidos do script (skill hspec-archive standalone e skill hspec-audit integrado) já estão sendo atualizados nesta task (#11). Sem outros call-sites no repo. Shim seria carga sem ganho. Refactor é total: a única autoridade é o SDK.",
+      "alternatives_considered": [
+        "Manter como shim de 3 linhas (rejeitado: zero ganho",
+        "mais cruft); manter como caminho equivalente em paralelo (rejeitado: reintroduz duplicidade que motivou todo o refactor)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T16:10:43Z",
+      "links_to": [
+        "decision:3",
+        "decision:11",
+        "task:scope"
+      ]
+    },
+    {
+      "id": 15,
+      "question": "Idioma das mensagens de erro do novo SDK e como elas chegam ao usuário?",
+      "decision": "SDK emite mensagens em en-US (alinhado com LANGUAGE-POLICY.md e scripts SDK mais novos: hspec state assert, hspec commit run). Skill hspec-archive relaya/traduz para pt-BR ao surfaçar para o usuário, padrão atual das outras skills. Paga dívida histórica do archive-task.sh atual (que emite pt-BR direto).",
+      "rationale": "Política explícita: scripts en-US, skills traduzem. Consistência com SDK existente. Decisão #14 apaga archive-task.sh, então não há retrocompat de mensagens a preservar.",
+      "alternatives_considered": [
+        "Apenas en-US sem tradução na skill (rejeitado: skill é a fronteira que fala com usuário); pt-BR no SDK preservando tom atual (rejeitado: viola política e cria assimetria com outros SDK commands)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T16:11:57Z",
+      "links_to": [
+        "decision:3",
+        "decision:14",
+        "task:scope"
+      ]
+    }
+  ]
+}

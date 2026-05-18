@@ -13,10 +13,10 @@ Substituir a abordagem atual baseada em hooks (que falha) por uma implementaçã
 ## Scope
 
 **In:**
-- *A definir durante o grill.*
+- _Resolved in FINDINGS.md §Scope._
 
 **Out:**
-- *A definir durante o grill.*
+- _Resolved in FINDINGS.md §Scope._
 
 ## Open Questions (for grill)
 
