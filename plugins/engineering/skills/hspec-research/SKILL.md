@@ -1,7 +1,16 @@
 ---
 name: hspec-research
-description: Codex-only research gate that produces RESEARCH.md for an hspec task. Invocação manual nesta fase; a partir da fase 03, hspec-create-plan bloqueia até este gate ter rodado quando required=true. Não transiciona status.
+description: Codex-only research gate producing RESEARCH.md for active hspec task; invoked manually in early phases; from phase 03, hspec-create-plan blocks until run when state.research.required is true; does not transition status. Triggers "rodar research gate", "run hspec research", "produce RESEARCH.md", "preciso de research externo", gather external context, prep for hspec-create-plan. NOT for UI research (use hspec-ui-research); NOT for generic web-research backend; NOT to skip gate (use --skip-research on hspec-create-plan).
 ---
+
+<required_reading>
+- plugins/engineering/shared/REQUIRED-READING.md
+- plugins/engineering/shared/CONTEXT-BUDGET.md
+- plugins/engineering/shared/TRIGGER-SURFACE.md
+- plugins/engineering/shared/LANGUAGE-POLICY.md
+- plugins/engineering/shared/PRECONDITIONS.md
+- plugins/engineering/shared/lib/research-schema.json
+</required_reading>
 
 > Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
 
