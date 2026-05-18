@@ -55,10 +55,14 @@ fi
 # Escrita atômica: grava em .tmp e renomeia com mv.
 printf '%s\n' '{"active_task": null, "version": 1}' > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE"
 
-# Template de config.json — inclui toggle use_worktrees explícito (default true).
+# Template de config.json — inclui toggle use_worktrees explícito (default true)
+# e bloco agents com defaults documentados em D2/D3 (decisions.json desta task).
 # use_worktrees controla se hspec-implement-plan dispara executores em git worktrees
 # isolados (true) ou roda sequencial na branch atual (false). Default: true.
+# agents.implement_plan_executor e agents.audit selecionam o backend ("claude",
+# "codex" ou "gemini" — "gemini" aceito léxico, sem wiring nesta fase).
+# agents.executor_effort_ladder define a escala de effort do codex-executor.
 CONFIG_FILE="$ROOT/.hspec/config.json"
 if [[ ! -e "$CONFIG_FILE" ]]; then
-  printf '%s\n' '{"use_worktrees": true}' > "$CONFIG_FILE.tmp" && mv "$CONFIG_FILE.tmp" "$CONFIG_FILE"
+  printf '%s\n' '{"use_worktrees": true, "agents": {"implement_plan_executor": "claude", "audit": "claude", "executor_effort_ladder": ["low", "medium", "high"]}}' > "$CONFIG_FILE.tmp" && mv "$CONFIG_FILE.tmp" "$CONFIG_FILE"
 fi
