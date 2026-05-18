@@ -1,0 +1,2 @@
+- Estabelece a doutrina de orçamento de contexto citável que GATES.md, REQUIRED-READING.md e TRIGGER-SURFACE.md vão usar como referência canônica.
+- Trava limites concretos (250 linhas de body, 600 chars de description) que Phase 06 lint vai mecanizar como gate.
