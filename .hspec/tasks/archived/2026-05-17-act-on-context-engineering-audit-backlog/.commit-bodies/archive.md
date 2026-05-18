@@ -1,0 +1,2 @@
+- task movida para .hspec/tasks/archived/2026-05-17-act-on-context-engineering-audit-backlog/ e active_task limpado em .hspec/state.json
+- pointer pro audit commit SHA: 4eabc0d3057504c6c8c20fe14335b25217b067e1
