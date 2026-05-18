@@ -1,7 +1,17 @@
 ---
 name: hspec-open-ticket
-description: Use when an active hspec task has no Jira ticket yet and the user wants to open one — abre um ticket Jira a partir do TASK.md atual, persiste `jira.ticket`/`summary`/`origin` no state da task e renomeia a pasta para `<TICKET>-<slug>` num commit dedicado. Cobre o cenário D4 B (ticket criado a partir da task). Cancelar é o default-safe na confirmação.
+description: Opens a Jira ticket from the active TASK.md, persists jira.ticket in state, and renames the folder to <TICKET>-<slug> in a dedicated commit. Use when an active hspec task has no Jira ticket yet AND the user wants to open one (scenario D4 B). Positive triggers:  "abrir ticket Jira", "open a Jira ticket for this task", "create the Jira from this task", "preciso de ticket Jira", "spin up a Jira ticket from current TASK.md". Negative:  NOT when task already has a Jira ticket; NOT to update (use hspec-update-ticket); NOT to transition; NOT without an active task.
 ---
+
+<required_reading>
+- plugins/engineering/shared/REQUIRED-READING.md
+- plugins/engineering/shared/CONTEXT-BUDGET.md
+- plugins/engineering/shared/TRIGGER-SURFACE.md
+- plugins/engineering/shared/GATES.md
+- plugins/engineering/shared/LANGUAGE-POLICY.md
+- plugins/engineering/shared/COMMIT-PROTOCOL.md
+- plugins/engineering/shared/PRECONDITIONS.md
+</required_reading>
 
 > **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
 

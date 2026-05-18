@@ -1,0 +1,2 @@
+- Reescreve description: do hspec-open-ticket diferenciando-o de update-ticket via negative triggers explícitos.
+- Declara as referências shared/ (COMMIT-PROTOCOL.md pelo commit de rename, GATES.md pela confirmação) que o skill assume.
