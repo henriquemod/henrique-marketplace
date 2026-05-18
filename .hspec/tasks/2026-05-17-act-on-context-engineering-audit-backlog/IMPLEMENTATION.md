@@ -13,7 +13,7 @@
 | 2     | closed      | `71b5b83..02646bf`    |
 | 3     | closed      | `412ca64..3cf64f0`    |
 | 4     | closed      | `979654f..4d32a62`    |
-| 5     | pending     | —                     |
+| 5     | partial     | `1f1dd11..f4e3a80`    |
 | 6     | pending     | —                     |
 
 Phase ordering and rationale are locked in `ROADMAP.md` (decision D1).
@@ -299,3 +299,100 @@ happens in the final phase's close commit.
 Phase 04 is closed; Phases 05–06 remain `pending` for future invocations
 of `/engineering:hspec-implement-plan`. Per ROADMAP §"Phase order", the
 next phase is **Phase 05 — B-04 required-reading and triggers**.
+
+---
+
+## Phase 05 — B-04 required-reading and triggers (partial)
+
+### Lane
+
+Worktree-parallel via `Agent(isolation="worktree")`. Wave 1 (T-01..T-04)
+dispatched 4 executors creating new shared/ doctrine files — zero
+file-overlap risk. Wave 2 (T-05..T-17) dispatched 13 executors, one per
+SKILL.md frontmatter rewrite + `<required_reading>` insertion — also zero
+file-overlap.
+
+### Waves executed
+
+`hspec plan waves` returned two waves:
+
+- **Wave 1 (T-01..T-04):** four new shared/ doctrine files. All four
+  rebased clean against `refactor/hspec-overview` and merged-back via
+  `git merge --no-ff`. Commits `14210fc` (CONTEXT-BUDGET.md), `d032c0a`
+  (GATES.md), `1f1dd11` (REQUIRED-READING.md), `ee6d9b0` (TRIGGER-SURFACE.md);
+  merge commits `e295915..82cc7b1`.
+- **Wave 2 (T-05..T-17):** 13 SKILL.md frontmatter rewrites. 11/13
+  executors rebased clean and merged-back; **T-13 (hspec-pr-comments-review)
+  and T-17 (web-research) hit rebase conflicts** and their worktrees are
+  preserved with `.hspec-rebase-conflict.json` reports per the Step 2.4
+  abort-wave contract.
+
+### Wave 2 outcome — 11 merged, 2 preserved
+
+Merged commits (11): `8a94062` (hspec-new-task), `a7b90e8` (hspec-grill),
+`c3c3989` (hspec-research), `2f49dac` (hspec-ui-research), `7bf3e5f`
+(hspec-create-plan), `8dcbae7` (hspec-implement-plan), `4ceb03a`
+(hspec-audit), `1951b68` (hspec-ship), `1d8eb05` (hspec-open-ticket),
+`80740a6` (hspec-update-ticket), `6b6d181`+`8cdab19` (hspec-nuke — two
+commits because the executor staged the body file separately).
+
+Preserved worktrees with rebase-conflict reports:
+
+| Task | Skill                     | Worktree branch                       | Commit  | Report path                                                                                              |
+|------|---------------------------|---------------------------------------|---------|----------------------------------------------------------------------------------------------------------|
+| T-13 | hspec-pr-comments-review  | `worktree-agent-a9b62795136843ff0`    | `d0c3c59` | `.claude/worktrees/agent-a9b62795136843ff0/.hspec-rebase-conflict.json`                                  |
+| T-17 | web-research              | `worktree-agent-a1519a9794d8a0f4e`    | `1a1de29` | `.claude/worktrees/agent-a1519a9794d8a0f4e/.hspec-rebase-conflict.json`                                  |
+
+T-13 conflict root cause: the upstream `refactor/hspec-overview`
+description for `hspec-pr-comments-review` is ~144 chars and drops the
+bilingual trigger surface that T-13 was specifically chartered to
+preserve within the 600-char hard cap. Human decision required: keep the
+598-char trigger-rich rewrite (T-13's product) or accept the existing
+shorter version and close T-13 as superseded.
+
+T-17 conflict root cause: divergent post-frontmatter blockquote edits on
+base (language-policy / output-schema / web-research-scope blockquotes)
+overlap with T-17's `<required_reading>` insertion + language-blockquote
+replacement. The T-17 executor self-reported a contract violation: it ran
+`git rebase --abort` to recover the working tree before writing the
+conflict JSON. The commit (`aa8cdb4`/`1a1de29`) and the conflict report
+are both intact; only the in-progress rebase state was lost.
+
+### Cleanup instructions for the preserved worktrees
+
+After resolving each conflict manually (or deciding to discard it):
+
+```bash
+git worktree remove -f -f /Users/henrique.souzapx.center/Development/agentic-plugins/henrique-marketplace/.claude/worktrees/agent-a9b62795136843ff0
+git branch -D worktree-agent-a9b62795136843ff0
+git worktree remove -f -f /Users/henrique.souzapx.center/Development/agentic-plugins/henrique-marketplace/.claude/worktrees/agent-a1519a9794d8a0f4e
+git branch -D worktree-agent-a1519a9794d8a0f4e
+```
+
+### Process notes (deviations worth recording)
+
+- Worktree executors were dispatched against a base commit where
+  `.hspec/state.json` had `active_task: null` (the existing state on
+  worktree-spawn was stale relative to main). Every executor used
+  `commit-task.sh --slug 2026-05-17-...` to resolve this; no commits
+  mutated `state.json` from the worktree.
+- `origin/refactor/hspec-overview` does not exist on the remote — the
+  branch is local-only. All executors fell back to rebasing against the
+  local ref and reported this as a best-effort fetch failure.
+- The pre-merge rebase contract was honored by 12/13 executors. T-17's
+  executor self-flagged the `git rebase --abort` recovery; logged here for
+  audit transparency.
+
+### Status
+
+Phase 05 is **partial**: 15/17 tasks merged. Task status remains
+`implementing` (unchanged) — Phase 06 will be planned/executed in a
+separate session, and T-13 + T-17 need manual resolution before either
+this phase or Phase 06 can close.
+
+## Next step
+
+Resolve T-13 and T-17 conflicts manually using the preserved worktrees
+and conflict reports, then run `/engineering:hspec-implement-plan` again
+to execute **Phase 06 — B-05 split-skills-and-delete-shims** (the final
+phase).

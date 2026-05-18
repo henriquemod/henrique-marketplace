@@ -1,0 +1,2 @@
+- Fecha Phase 05 como `partial`: 15/17 tasks merged (Wave 1 inteira + 11 de 13 da Wave 2); T-13 e T-17 ficam preservadas em worktrees com .hspec-rebase-conflict.json para resolução manual.
+- Task status continua `implementing` por convenção multi-phase — a transição para `implemented` espera o close de Phase 06.
