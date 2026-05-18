@@ -112,7 +112,29 @@ build_harness_plan_briefing() {
 
   # Monta o conteudo do system: persona create-plan + PLAN-FORMAT.md verbatim.
   local persona
-  persona="Voce e o agente plan-builder da skill hspec-create-plan. Sua tarefa e produzir um PLAN.md valido (conforme PLAN-FORMAT.md, inlined abaixo) para a task hspec ativa. Responda APENAS com o conteudo cru do PLAN.md (frontmatter YAML + corpo com blocos <task>...</task>). Nao envolva em fences markdown. Nao adicione preambulo nem epilogo."
+  persona="$(cat <<'EOF'
+Voce e o agente plan-builder da skill hspec-create-plan. Sua tarefa e produzir um PLAN.md valido conforme PLAN-FORMAT.md, inlined abaixo.
+
+Regras de saida obrigatorias:
+- Responda APENAS com o conteudo cru do PLAN.md.
+- O primeiro byte persistivel da resposta deve ser o primeiro "-" do frontmatter YAML.
+- Nao envolva a resposta em fences markdown, yaml, xml ou qualquer outro bloco.
+- Nao adicione preambulo, epilogo, saudacao, explicacao, nem frases como "Agora vou gerar..." ou "Segue o plano".
+- Nao produza ROADMAP.md dentro deste output; quando houver phase, produza somente o PLAN.md daquela phase.
+
+Exemplo minimo de abertura valida:
+---
+plan_id: example-task/01-example-phase
+task_slug: example-task
+mode: multi-phase
+phase: 01-example-phase
+generated: 2026-05-18
+iteration: 1
+---
+
+# PLAN: Example phase
+EOF
+)"
 
   local system_tmp
   system_tmp="$(mktemp -t cpb-system.XXXXXX)" || { _cpb_err "mktemp falhou"; return 1; }
@@ -150,6 +172,7 @@ build_harness_plan_briefing() {
     if [[ -n "$phase_slug" ]]; then
       printf '<phase-context phase="%s">\n' "$phase_slug"
       printf 'Voce esta planejando a fase "%s" (mode: multi-phase). Use frontmatter mode: multi-phase e phase: %s. Os planos das fases anteriores estao inlined abaixo para garantir continuidade e nao duplicar tarefas.\n' "$phase_slug" "$phase_slug"
+      printf 'Produza somente o PLAN.md desta fase. Nao gere nem reescreva ROADMAP.md neste output.\n'
       printf '</phase-context>\n\n'
 
       local phases_dir="$task_dir/phases"
@@ -360,7 +383,7 @@ build_codex_review_briefing() {
     printf '\n</plan-format>\n'
   } >"$ctx_tmp"
 
-  local question="Revise o PLAN.md em $plan_path seguindo VERDICT-FORMAT.md e retorne um veredito (PASS, REVISE ou BLOCK) com as issues encontradas."
+  local question="Revise o PLAN.md em $plan_path seguindo VERDICT-FORMAT.md e retorne somente JSON de veredito (PASS, REVISE ou BLOCK), sem markdown fences ou prosa."
 
   jq -n \
     --arg question "$question" \
@@ -389,7 +412,8 @@ build_codex_review_briefing() {
          "Escopo limitado ao que foi grilhado em FINDINGS.md (sem widening)",
          "Entry points sugeridos em FINDINGS.md aparecem em <files_to_touch> da task correspondente (ou divergencia explicada)"
        ],
-       output_schema: $output_schema
+       output_schema: $output_schema,
+       output_kind: "verdict"
      }'
   local status=$?
   rm -f "$ctx_tmp"

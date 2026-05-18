@@ -76,6 +76,7 @@ Usage:
   hspec research dispatch [--strict] <backend> <briefing.json>
 
 Backends: gemini, codex, claude.
+Briefing output_kind defaults to "research"; use "verdict" for VERDICT-FORMAT JSON.
 EOF
 }
 

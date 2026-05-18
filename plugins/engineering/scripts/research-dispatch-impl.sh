@@ -45,6 +45,8 @@ Backends suportados: gemini, codex, claude.
 O briefing precisa ser um JSON valido contendo as chaves:
   question (string nao vazia), sub_questions (array), context (string),
   success_criteria (array de strings), output_schema (string).
+Chave opcional:
+  output_kind ("research" | "verdict"; default: "research").
 EOF
 }
 
@@ -220,6 +222,24 @@ if [[ "$output_schema_type" != "string" ]]; then
   exit 3
 fi
 
+# output_kind: research (default) ou verdict
+output_kind_type="$(jq -r 'if has("output_kind") then (.output_kind | type) else "missing" end' "$BRIEFING_PATH")"
+if [[ "$output_kind_type" == "missing" ]]; then
+  OUTPUT_KIND="research"
+elif [[ "$output_kind_type" != "string" ]]; then
+  echo "Erro: briefing invalido: chave 'output_kind' deve ser string (tipo atual: $output_kind_type) em $BRIEFING_PATH" >&2
+  exit 3
+else
+  OUTPUT_KIND="$(jq -r '.output_kind' "$BRIEFING_PATH")"
+fi
+case "$OUTPUT_KIND" in
+  research|verdict) ;;
+  *)
+    echo "Erro: briefing invalido: chave 'output_kind' deve ser research ou verdict (valor atual: $OUTPUT_KIND)" >&2
+    exit 3
+    ;;
+esac
+
 # ---------- resolve active task (reuse helper from lib/hspec_common.sh) ----------
 # Resolve TASK_SLUG via find_hspec_root + .hspec/state.json. Mantemos o mesmo
 # contrato dos demais comandos hspec (`hspec commit run`, `hspec state`). O slug sera
@@ -368,7 +388,7 @@ dispatch() {
 }
 
 # ---------- schema validation (T-04) ----------
-# validate_schema <arquivo-json>
+# validate_research_schema <arquivo-json>
 # Aplica o output_schema canonico definido pela skill web-research:
 #   { summary: string, findings: [{claim: string, source: string}, ...],
 #     confidence: "high"|"medium"|"low", gaps: [string, ...] }
@@ -376,7 +396,7 @@ dispatch() {
 # fazemos exatamente 1 retry com instrucao reforcada antes de cair para fallback
 # Markdown (ou exit nao-zero quando --strict). Retorna 0 em sucesso, nao-zero em
 # falha, sempre emitindo a primeira assercao quebrada em pt-BR no stderr.
-validate_schema() {
+validate_research_schema() {
   local file="$1"
   if ! jq -e 'type == "object"' "$file" >/dev/null 2>&1; then
     echo "schema invalido: topo deve ser objeto JSON" >&2
@@ -403,6 +423,25 @@ validate_schema() {
     return 1
   fi
   return 0
+}
+
+validate_verdict_schema() {
+  local file="$1"
+  local err
+  if ! err="$(bash "$SCRIPT_DIR/validate-verdict-impl.sh" --quiet "$file" 2>&1 >/dev/null)"; then
+    printf '%s\n' "$err" >&2
+    return 1
+  fi
+  return 0
+}
+
+validate_schema() {
+  local file="$1"
+  case "$OUTPUT_KIND" in
+    research) validate_research_schema "$file" ;;
+    verdict)  validate_verdict_schema "$file" ;;
+    *) echo "schema invalido: output_kind desconhecido: $OUTPUT_KIND" >&2; return 1 ;;
+  esac
 }
 
 # dispatch_with_retry_instruction <backend> <briefing> <outfile>

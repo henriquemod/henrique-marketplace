@@ -50,6 +50,20 @@ write_valid_briefing() {
 EOF
 }
 
+# write_verdict_briefing <path>
+write_verdict_briefing() {
+  cat >"$1" <<'EOF'
+{
+  "question": "Review this plan.",
+  "sub_questions": ["Does it match PLAN-FORMAT?"],
+  "context": "ctx",
+  "success_criteria": ["Return a valid verdict JSON"],
+  "output_schema": "VERDICT-FORMAT",
+  "output_kind": "verdict"
+}
+EOF
+}
+
 # make_stub_gemini <stub_dir> <body_script>
 # Escreve um stub `gemini` que ignora flags e executa <body_script> com bash.
 make_stub_gemini() {
@@ -245,6 +259,61 @@ fi
   jq -e '.delegated == "claude-internal"' "$LAST" >/dev/null \
     || fail "scenario f: sentinel .delegated != claude-internal"
   echo "ok: SCENARIO f — claude-internal sentinel"
+)
+
+# ============================================================================
+# SCENARIO g — output_kind=verdict aceita VERDICT-FORMAT
+# ============================================================================
+(
+  TMP_G="$(mktemp -d)"
+  trap 'rm -rf "$TMP_G"' EXIT
+  make_hspec_layout "$TMP_G" "task-g"
+  BRIEF="$TMP_G/briefing.json"
+  write_verdict_briefing "$BRIEF"
+  STUB="$TMP_G/stub"
+  make_stub_gemini "$STUB" 'cat <<JSON
+{"verdict":"PASS","summary":"ok","issues":[]}
+JSON'
+  export PATH="$STUB:/usr/bin:/bin"
+
+  set +e
+  OUT_FILE="$TMP_G/out.log"
+  ERR_FILE="$TMP_G/err.log"
+  ( cd "$TMP_G" && "$HSPEC_BIN" research dispatch gemini "$BRIEF" ) >"$OUT_FILE" 2>"$ERR_FILE"
+  RC=$?
+  set -e
+  [[ "$RC" == "0" ]] || fail "scenario g: esperado exit 0, obtido $RC (stderr=$(cat "$ERR_FILE"))"
+  LAST="$(tail -n 1 "$OUT_FILE")"
+  [[ -f "$LAST" ]] || fail "scenario g: arquivo nao existe: $LAST"
+  [[ "$LAST" == *.json ]] || fail "scenario g: extensao esperada .json, obtido $LAST"
+  jq -e '.verdict == "PASS" and (.issues | type == "array")' "$LAST" >/dev/null \
+    || fail "scenario g: verdict JSON invalido"
+  echo "ok: SCENARIO g — output_kind=verdict persists valid verdict JSON"
+)
+
+# ============================================================================
+# SCENARIO h — output_kind=verdict invalido em --strict falha fechado
+# ============================================================================
+(
+  TMP_H="$(mktemp -d)"
+  trap 'rm -rf "$TMP_H"' EXIT
+  make_hspec_layout "$TMP_H" "task-h"
+  BRIEF="$TMP_H/briefing.json"
+  write_verdict_briefing "$BRIEF"
+  STUB="$TMP_H/stub"
+  make_stub_gemini "$STUB" 'printf "%s\n" "{\"summary\":\"not a verdict\"}"'
+  export PATH="$STUB:/usr/bin:/bin"
+
+  set +e
+  OUT_FILE="$TMP_H/out.log"
+  ERR_FILE="$TMP_H/err.log"
+  ( cd "$TMP_H" && "$HSPEC_BIN" research dispatch --strict gemini "$BRIEF" ) >"$OUT_FILE" 2>"$ERR_FILE"
+  RC=$?
+  set -e
+  [[ "$RC" != "0" ]] || fail "scenario h: esperado exit nao-zero"
+  [[ ! -s "$OUT_FILE" ]] || fail "scenario h: strict invalido nao deveria emitir path em stdout"
+  grep -q 'modo --strict' "$ERR_FILE" || fail "scenario h: stderr nao mencionou modo --strict"
+  echo "ok: SCENARIO h — invalid verdict with --strict aborts"
 )
 
 echo "[OK] all scenarios passed"

@@ -92,6 +92,8 @@ echo "$brief_out" | jq -e '
   and (.messages | length) >= 2
   and (.messages[0].content | contains("<plan-format>"))
   and (.messages[0].content | contains("# Plan Format"))
+  and (.messages[0].content | contains("primeiro byte"))
+  and (.messages[0].content | contains("Nao envolva a resposta em fences"))
 ' >/dev/null || fail "briefing JSON nao casa: $brief_out"
 pass "briefing harness: provider/model/reasoning_effort/messages OK"
 
@@ -110,6 +112,7 @@ echo "$codex_out" | jq -e '
   and (.success_criteria | type) == "array"
   and (.output_schema | type) == "string"
   and (.output_schema | contains("\"verdict\""))
+  and .output_kind == "verdict"
   and (.context | contains("# Plan Format"))
 ' >/dev/null || fail "codex review briefing JSON nao casa: $codex_out"
 pass "codex review briefing: question/success_criteria/output_schema OK"

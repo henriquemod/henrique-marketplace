@@ -98,6 +98,87 @@ mkdir -p "$REVIEWS_DIR"
 PREV_PLAN=""
 PREV_REVIEW=""
 
+normalize_plan_artifact() {
+  local plan_path="$1"
+  local tmp
+  tmp="$(mktemp -t cpp-plan-normalized.XXXXXX)"
+  if ! python - "$plan_path" "$tmp" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+src = Path(sys.argv[1])
+dst = Path(sys.argv[2])
+text = src.read_text(encoding="utf-8")
+if text.startswith("\ufeff"):
+    text = text[1:]
+
+frontmatter_re = re.compile(r"\A---[ \t]*\r?\n")
+task_re = re.compile(r"<task\b")
+
+def is_plan(candidate: str) -> bool:
+    candidate = candidate.lstrip("\ufeff").strip()
+    return bool(frontmatter_re.match(candidate)) and bool(task_re.search(candidate))
+
+candidates = []
+
+if is_plan(text):
+    candidates.append(text)
+
+fence_re = re.compile(r"```[^\n`]*\r?\n(.*?)\r?\n```", re.DOTALL)
+for match in fence_re.finditer(text):
+    block = match.group(1)
+    if is_plan(block):
+        candidates.append(block)
+
+for match in re.finditer(r"(?m)^---[ \t]*\r?$", text):
+    block = text[match.start():]
+    if is_plan(block):
+        candidates.append(block)
+
+if not candidates:
+    print(
+        "normalizacao PLAN.md: nenhum candidato com frontmatter inicial e bloco <task> encontrado",
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
+normalized = candidates[0].lstrip("\ufeff").strip()
+dst.write_text(normalized.rstrip() + "\n", encoding="utf-8")
+PY
+  then
+    rm -f "$tmp"
+    return 1
+  fi
+  mv "$tmp" "$plan_path"
+}
+
+write_synthetic_revise_review() {
+  local review_path="$1"
+  local problem_path="$2"
+  local summary
+  summary="$(sed -n '1p' "$problem_path" | cut -c1-240)"
+  if [[ -z "$summary" ]]; then
+    summary="PLAN.md invalido antes da revisao Codex"
+  fi
+  jq -n \
+    --arg summary "$summary" \
+    --rawfile problem "$problem_path" \
+    '{
+      verdict: "REVISE",
+      summary: $summary,
+      issues: [
+        {
+          severity: "major",
+          location: "global",
+          problem: $problem,
+          evidence: "create-plan-harness-pipeline normalize_plan_artifact + hspec plan extract --validate-only",
+          suggested_fix: "Reemitir somente o PLAN.md cru: frontmatter YAML iniciando com --- no primeiro byte, sem fences, preambulo ou epilogo."
+        }
+      ]
+    }' >"$review_path"
+}
+
 for iteration in 1 2 3; do
   echo "[pipeline] iteracao ${iteration}/3 — harness deepseek gerando PLAN.md em $OUTPUT_PLAN_PATH" >&2
 
@@ -124,7 +205,41 @@ for iteration in 1 2 3; do
     echo "Erro: harness nao gravou PLAN.md em $OUTPUT_PLAN_PATH (iteracao $iteration)" >&2
     exit 1
   fi
+
+  norm_err="$(mktemp -t cpp-plan-normalize-err.XXXXXX)"
+  set +e
+  normalize_plan_artifact "$OUTPUT_PLAN_PATH" 2>"$norm_err"
+  norm_rc=$?
+  set -e
+
+  validate_err="$(mktemp -t cpp-plan-validate-err.XXXXXX)"
+  set +e
+  hspec plan extract --validate-only "$OUTPUT_PLAN_PATH" >/dev/null 2>"$validate_err"
+  validate_rc=$?
+  set -e
+
   cp "$OUTPUT_PLAN_PATH" "$iter_dir/plan.md"
+
+  if [[ $norm_rc -ne 0 || $validate_rc -ne 0 ]]; then
+    problem_tmp="$(mktemp -t cpp-plan-synthetic-review.XXXXXX)"
+    if [[ $norm_rc -ne 0 ]]; then
+      cat "$norm_err" >>"$problem_tmp"
+    fi
+    if [[ $validate_rc -ne 0 ]]; then
+      if [[ -s "$problem_tmp" ]]; then
+        printf '\n' >>"$problem_tmp"
+      fi
+      cat "$validate_err" >>"$problem_tmp"
+    fi
+    write_synthetic_revise_review "$iter_dir/review.json" "$problem_tmp"
+    rm -f "$norm_err" "$validate_err" "$problem_tmp"
+
+    echo "[pipeline] iteracao ${iteration}: PLAN.md invalido antes do Codex — REVISE sintetico." >&2
+    PREV_PLAN="$OUTPUT_PLAN_PATH"
+    PREV_REVIEW="$iter_dir/review.json"
+    continue
+  fi
+  rm -f "$norm_err" "$validate_err"
 
   echo "[pipeline] iteracao ${iteration}/3 — codex revisando PLAN.md" >&2
   review_briefing="$(mktemp -t cpp-codex-brief.XXXXXX)"
@@ -135,7 +250,7 @@ for iteration in 1 2 3; do
   fi
 
   set +e
-  review_path="$(hspec research dispatch codex "$review_briefing")"
+  review_path="$(hspec research dispatch --strict codex "$review_briefing")"
   rc=$?
   set -e
   rm -f "$review_briefing"

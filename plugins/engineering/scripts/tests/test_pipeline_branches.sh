@@ -19,6 +19,9 @@ IFS=$'\n\t'
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SHIM="$SCRIPT_DIR/../create-plan-harness-pipeline-impl.sh"
+HSPEC_BIN="$(cd "$SCRIPT_DIR/../.." && pwd)/bin/hspec"
+FIXTURES="$SCRIPT_DIR/fixtures"
+DEFAULT_PLAN_FIXTURE="$FIXTURES/plan-raw-fenced.md"
 
 if [[ ! -x "$SHIM" ]]; then
   echo "FATAL: shim nao encontrado/exec: $SHIM" >&2
@@ -41,10 +44,17 @@ write_stub_hspec() {
 #   research dispatch codex BRIEFING
 #   research verdict PATH
 set -u
+REAL_HSPEC_BIN='$HSPEC_BIN'
 COUNTER_FILE='$counter_file'
 VERDICT_SEQ='$seq'
 
-cmd="\${1:-}"; sub="\${2:-}"; what="\${3:-}"; arg="\${4:-}"
+cmd="\${1:-}"; sub="\${2:-}"; what="\${3:-}"; arg="\${4:-}"; arg5="\${5:-}"
+
+if [[ "\$cmd" == "plan" && "\$sub" == "extract" ]]; then
+  shift 2
+  "\$REAL_HSPEC_BIN" plan extract "\$@"
+  exit \$?
+fi
 
 case "\$cmd \$sub \$what" in
   "harness run deepseek")
@@ -59,31 +69,65 @@ case "\$cmd \$sub \$what" in
       exit 99
     fi
     mkdir -p "\$(dirname "\$out_path")"
+    if [[ -n "\${STUB_PLAN_FIXTURE:-}" ]]; then
+      cp "\$STUB_PLAN_FIXTURE" "\$out_path"
+      printf '%s\n' "\$out_path"
+      exit 0
+    fi
     cat >"\$out_path" <<'PLAN_EOF'
 ---
 plan_id: stub-plan
 task_slug: stub-task
-mode: single-phase
-generated: 2026-01-01T00:00:00Z
+mode: single-plan
+generated: 2026-05-18
 iteration: 1
 ---
 
+## Tasks
+
 <task id="T-01">
   <name>stub task</name>
-  <description>stub</description>
-  <files_to_touch>stub.txt</files_to_touch>
+  <description><![CDATA[stub]]></description>
+  <files_to_touch>
+- stub.txt
+  </files_to_touch>
   <depends_on></depends_on>
-  <verification_criteria>true</verification_criteria>
+  <verification_criteria>
+- true
+  </verification_criteria>
 </task>
 PLAN_EOF
     printf '%s\n' "\$out_path"
     exit 0
     ;;
-  "research dispatch codex")
+esac
+
+if [[ "\$cmd" == "research" && "\$sub" == "dispatch" ]]; then
+  strict=0
+  if [[ "\$what" == "--strict" ]]; then
+    strict=1
+    backend="\$arg"
+    briefing="\$arg5"
+  else
+    backend="\$what"
     briefing="\$arg"
+  fi
+  if [[ "\$backend" == "codex" ]]; then
     if [[ ! -f "\$briefing" ]]; then
       echo "stub hspec: briefing codex nao existe: \$briefing" >&2
       exit 99
+    fi
+    if [[ "\${STUB_CODEX_INVALID:-0}" == "1" ]]; then
+      if [[ "\$strict" -eq 1 ]]; then
+        echo "stub hspec: modo --strict simulou verdict invalido" >&2
+        exit 6
+      fi
+      artifact="\$(mktemp -t stub-codex-review-invalid.XXXXXX)"
+      mv "\$artifact" "\$artifact.md"
+      artifact="\$artifact.md"
+      printf '%s\n' '{"summary":"not a verdict"}' >"\$artifact"
+      printf '%s\n' "\$artifact"
+      exit 0
     fi
     # avanca contador
     idx=0
@@ -107,16 +151,13 @@ PLAN_EOF
 JSON_EOF
     printf '%s\n' "\$artifact"
     exit 0
-    ;;
-  "research verdict ")
-    # 3 args: research verdict PATH (no \$4)
-    exit 0
-    ;;
-esac
+  fi
+fi
 
 # fallback: research verdict PATH chega como cmd=research sub=verdict what=PATH
 if [[ "\$cmd" == "research" && "\$sub" == "verdict" ]]; then
-  exit 0
+  "\$REAL_HSPEC_BIN" research verdict "\$what"
+  exit \$?
 fi
 
 echo "stub hspec: subcomando nao suportado: \$*" >&2
@@ -186,7 +227,7 @@ run_case() {
   set +e
   (
     cd "$tmp"
-    PATH="$stub_dir:$PATH" DEEPSEEK_API_KEY=stub \
+    PATH="$stub_dir:$PATH" DEEPSEEK_API_KEY=stub STUB_PLAN_FIXTURE="$DEFAULT_PLAN_FIXTURE" \
       bash "$SHIM" "$out_plan" "$reviews_dir" \
       >"$stdout_file" 2>"$stderr_file"
   )
@@ -227,8 +268,22 @@ run_case() {
   rm -rf "$tmp"
 }
 
-# --- Caso 1: PASS na primeira iteracao ---
-run_case "case-1-PASS" "PASS" "PASS" 0
+# --- Caso 1: PASS na primeira iteracao, normalizando variantes de output ---
+run_normalize_case() {
+  local name="$1"
+  local fixture="$2"
+  local old_fixture="$DEFAULT_PLAN_FIXTURE"
+  DEFAULT_PLAN_FIXTURE="$fixture"
+  run_case "$name" "PASS" "PASS" 0 \
+    'head -n1 "$out_plan" | grep -qx -- "---"' \
+    '! grep -q "Agora tenho" "$out_plan"' \
+    '! grep -q "$(printf '\''\\x60\\x60\\x60'\'')" "$out_plan"' \
+    '"$HSPEC_BIN" plan extract --validate-only "$out_plan" >/dev/null'
+  DEFAULT_PLAN_FIXTURE="$old_fixture"
+}
+run_normalize_case "case-1a-PASS-keeps-valid-plan" "$FIXTURES/plan-raw-valid.md"
+run_normalize_case "case-1b-PASS-normalizes-fenced-plan" "$FIXTURES/plan-raw-fenced.md"
+run_normalize_case "case-1c-PASS-normalizes-preamble-plan" "$FIXTURES/plan-raw-preamble.md"
 
 # --- Caso 2: REVISE,PASS ---
 # Precisamos verificar dentro do tmpdir, mas ele e removido apos run_case.
@@ -246,7 +301,7 @@ run_case_2() {
   set +e
   (
     cd "$tmp"
-    PATH="$stub_dir:$PATH" DEEPSEEK_API_KEY=stub \
+    PATH="$stub_dir:$PATH" DEEPSEEK_API_KEY=stub STUB_PLAN_FIXTURE="$DEFAULT_PLAN_FIXTURE" \
       bash "$SHIM" "$out_plan" "$reviews_dir" \
       >"$tmp/stdout.txt" 2>"$tmp/stderr.txt"
   )
@@ -283,7 +338,7 @@ run_case_3() {
   set +e
   (
     cd "$tmp"
-    PATH="$stub_dir:$PATH" DEEPSEEK_API_KEY=stub \
+    PATH="$stub_dir:$PATH" DEEPSEEK_API_KEY=stub STUB_PLAN_FIXTURE="$DEFAULT_PLAN_FIXTURE" \
       bash "$SHIM" "$out_plan" "$reviews_dir" \
       >"$tmp/stdout.txt" 2>"$tmp/stderr.txt"
   )
@@ -325,7 +380,7 @@ run_case_5() {
   set +e
   (
     cd "$tmp"
-    PATH="$stub_dir:$PATH" DEEPSEEK_API_KEY=stub \
+    PATH="$stub_dir:$PATH" DEEPSEEK_API_KEY=stub STUB_PLAN_FIXTURE="$DEFAULT_PLAN_FIXTURE" \
       bash "$SHIM" "$out_plan" "$reviews_dir" \
       >"$tmp/stdout.txt" 2>"$tmp/stderr.txt"
   )
@@ -352,6 +407,79 @@ run_case_5() {
   rm -rf "$tmp"
 }
 run_case_5
+
+# --- Caso 6: Codex strict invalido aborta sem consumir iteracao 2 ---
+run_case_6() {
+  local name="case-6-codex-strict-invalid-aborts"
+  local seq="PASS"
+  local tmp; tmp="$(mktemp -d -t pipeline-branch.XXXXXX)"
+  setup_workspace "$tmp"
+  local stub_dir="$tmp/stub-bin"
+  local counter_file="$tmp/.codex-counter"
+  write_stub_hspec "$stub_dir" "$counter_file" "$seq"
+  local out_plan="$tmp/PLAN.md"
+  local reviews_dir="$tmp/.hspec/tasks/stub-task/reviews"
+  set +e
+  (
+    cd "$tmp"
+    PATH="$stub_dir:$PATH" DEEPSEEK_API_KEY=stub STUB_PLAN_FIXTURE="$DEFAULT_PLAN_FIXTURE" STUB_CODEX_INVALID=1 \
+      bash "$SHIM" "$out_plan" "$reviews_dir" \
+      >"$tmp/stdout.txt" 2>"$tmp/stderr.txt"
+  )
+  local rc=$?
+  set -e
+  local ok=1
+  [[ "$rc" -eq 6 ]] || { ok=0; echo "[FAIL] $name: exit=$rc"; }
+  [[ ! -d "$reviews_dir/iter-2" ]] || { ok=0; echo "[FAIL] $name: iter-2 nao deveria existir"; }
+  if [[ "$ok" -eq 1 ]]; then
+    echo "[OK]   $name (exit=$rc strict abort ok)"
+    PASSES=$((PASSES + 1))
+  else
+    FAILS=$((FAILS + 1))
+    sed -n '1,60p' "$tmp/stderr.txt" >&2 || true
+  fi
+  rm -rf "$tmp"
+}
+run_case_6
+
+# --- Caso 7: PLAN.md sem candidato valido vira REVISE sintetico e nao chama Codex ---
+run_case_7() {
+  local name="case-7-invalid-plan-synthetic-revise"
+  local seq="PASS"
+  local tmp; tmp="$(mktemp -d -t pipeline-branch.XXXXXX)"
+  setup_workspace "$tmp"
+  local stub_dir="$tmp/stub-bin"
+  local counter_file="$tmp/.codex-counter"
+  write_stub_hspec "$stub_dir" "$counter_file" "$seq"
+  local out_plan="$tmp/PLAN.md"
+  local reviews_dir="$tmp/.hspec/tasks/stub-task/reviews"
+  set +e
+  (
+    cd "$tmp"
+    PATH="$stub_dir:$PATH" DEEPSEEK_API_KEY=stub STUB_PLAN_FIXTURE="$FIXTURES/plan-raw-invalid.md" \
+      bash "$SHIM" "$out_plan" "$reviews_dir" \
+      >"$tmp/stdout.txt" 2>"$tmp/stderr.txt"
+  )
+  local rc=$?
+  set -e
+  local sentinel
+  sentinel="$(tail -n1 "$tmp/stdout.txt" 2>/dev/null || true)"
+  local ok=1
+  [[ "$rc" -eq 8 ]] || { ok=0; echo "[FAIL] $name: exit=$rc"; }
+  [[ "$sentinel" == "CAP_EXHAUSTED" ]] || { ok=0; echo "[FAIL] $name: sentinela=$sentinel"; }
+  jq -e '.verdict == "REVISE" and (.issues[0].problem | contains("normalizacao PLAN.md"))' \
+    "$reviews_dir/iter-1/review.json" >/dev/null || { ok=0; echo "[FAIL] $name: review sintetico invalido"; }
+  [[ ! -f "$counter_file" ]] || { ok=0; echo "[FAIL] $name: Codex nao deveria ter sido chamado"; }
+  if [[ "$ok" -eq 1 ]]; then
+    echo "[OK]   $name (synthetic revise, no codex)"
+    PASSES=$((PASSES + 1))
+  else
+    FAILS=$((FAILS + 1))
+    sed -n '1,80p' "$tmp/stderr.txt" >&2 || true
+  fi
+  rm -rf "$tmp"
+}
+run_case_7
 
 echo
 echo "Resultado: $PASSES passou(aram), $FAILS falhou(aram)."
