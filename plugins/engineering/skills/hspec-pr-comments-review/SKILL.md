@@ -1,9 +1,18 @@
 ---
 name: hspec-pr-comments-review
-description: "Resolve comentários de review do PR de uma task hspec em estado 'shipped' — triagem por thread com confirmação explícita do usuário."
+description: "Resolve comentários não-resolvidos do PR de uma task hspec em estado 'shipped' — classifica cada thread com tier de confiança, aplica fixes e posta rebuttals em pt-BR sob confirmação explícita. Acione para: 'revisar comentários do PR', 'resolver feedback', 'tratar reviews', 'passar pelo PR', 'triagem de comentários', 'address PR comments'; ou quando o usuário fornecer URL/número de PR e pedir para agir sobre o feedback. NÃO acione para abrir PR (use hspec-ship), nem para criar bug a partir de issue GitHub (use github-to-jira-bug), nem quando state != 'shipped', nem para merge."
 ---
+<required_reading>
+- plugins/engineering/shared/REQUIRED-READING.md
+- plugins/engineering/shared/CONTEXT-BUDGET.md
+- plugins/engineering/shared/TRIGGER-SURFACE.md
+- plugins/engineering/shared/GATES.md
+- plugins/engineering/shared/LANGUAGE-POLICY.md
+- plugins/engineering/shared/COMMIT-PROTOCOL.md
+- plugins/engineering/shared/PRECONDITIONS.md
+</required_reading>
 
-> Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
+> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
 
 # hspec-pr-comments-review
 
@@ -17,7 +26,7 @@ A skill é **idempotente**: rodar de novo sem threads pendentes não cria artefa
 
 ## Pré-condições e transições de state
 
-1. **Validar state.** Rodar `hspec state assert --expect shipped`. Se sair non-zero, relatar a diagnóstico do script ao usuário — scripts emitem em en-US; o agente traduz ao surfacing (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) e abortar. Sem duplicar validação em prosa: o script já produz mensagens en-US canônicas — o agente traduz ao relatar.
+1. **Validar state.** Rodar `plugins/engineering/scripts/hspec-state.sh assert --expect shipped`. Se sair non-zero, relatar a diagnóstico do script ao usuário — scripts emitem em en-US; o agente traduz ao surfacing (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) e abortar. Sem duplicar validação em prosa: o script já produz mensagens en-US canônicas — o agente traduz ao relatar.
 2. **Sem transição.** Esta skill NÃO transiciona state. A task continua em `shipped` durante toda a rodada de review e depois dela. Rodadas múltiplas são esperadas.
 3. **Pré-requisitos externos.** `gh` CLI autenticado, `python3` disponível, Agent tool disponível para investigação paralela.
 
@@ -42,7 +51,7 @@ git fetch origin
 git status --porcelain
 ```
 
-- Se o output de `git status --porcelain` não estiver vazio (working tree suja), abortar em pt-BR: "Working tree suja. Commit ou stash antes de rodar pr-comments-review." Preconditions: see `plugins/engineering/shared/PRECONDITIONS.md`.
+- Se o output de `git status --porcelain` não estiver vazio (working tree suja), abortar em pt-BR: "Working tree suja. Commit ou stash antes de rodar pr-comments-review."
 - Comparar `git rev-list --left-right --count origin/<branch>...HEAD`. Se a branch local estiver atrás do remote, usar **AskUserQuestion** em pt-BR ("Branch atrás do remote por N commits. Fazer `git pull --rebase`?") com opções **Confirmar** e **Cancelar** (default: Cancelar). Se Cancelar, abortar.
 
 ## Step 3 — Fetch de threads não-resolvidos
@@ -163,7 +172,7 @@ Para cada fix ALTA CONFIANÇA aprovado (ou BAIXA CONFIANÇA cujo usuário escolh
 2. `git add <arquivos do fix>` (nunca `git add -A`).
 3. Commitar via:
    ```bash
-   hspec commit run \
+   plugins/engineering/scripts/commit-task.sh \
      --stage pr-review \
      --type fix \
      --subject "fix(<scope>): <síntese pt-BR do que mudou>" \
@@ -238,7 +247,7 @@ Gerar `.hspec/tasks/<slug>/pr-review/round-NN.md` com schema rígido:
 Commitar via:
 
 ```bash
-hspec commit run \
+plugins/engineering/scripts/commit-task.sh \
   --stage pr-review \
   --type docs \
   --subject "docs(pr-review): round NN — N fixes, M rebuttals" \
