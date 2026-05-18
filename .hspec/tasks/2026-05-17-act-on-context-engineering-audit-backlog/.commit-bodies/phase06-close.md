@@ -1,0 +1,3 @@
+- Fecha implementação do plano multi-phase: 17 tasks em Phase 06 (`3cea61a..fcc56db`) consolidam B-05 — body splits, registers F-XS-07/08, validation triad D5 e D7 final cutover dos 9 shims.
+- Atualiza `IMPLEMENTATION.md` com a seção narrativa de Phase 06 (lanes, waves, deviations #11–#17, gates D5 verdes, residual follow-ups) e flipa status de Phase 06 para `closed` na tabela mestra; transiciona task status de `implementing` para `implemented`.
+- Bats full suite 83/83 verde, smoke 13/13 verde, lint 0 errors no fechamento; próximo passo é `/engineering:hspec-audit` para auditar o conjunto antes do ship.

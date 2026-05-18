@@ -14,7 +14,7 @@
 | 3     | closed      | `412ca64..3cf64f0`    |
 | 4     | closed      | `979654f..4d32a62`    |
 | 5     | closed      | `1f1dd11..64389de`    |
-| 6     | pending     | —                     |
+| 6     | closed      | `3cea61a..fcc56db`    |
 
 Phase ordering and rationale are locked in `ROADMAP.md` (decision D1).
 
@@ -415,3 +415,109 @@ Resolve T-13 and T-17 conflicts manually using the preserved worktrees
 and conflict reports, then run `/engineering:hspec-implement-plan` again
 to execute **Phase 06 — B-05 split-skills-and-delete-shims** (the final
 phase).
+
+---
+
+## Phase 06 — B-05 split-skills-and-delete-shims
+
+### Lane
+
+Sequential-on-main (no worktrees). User decision at kickoff; matches the
+lane used in Phases 01–04. Phase 05 used worktrees and surfaced two
+rebase-conflict deadlocks that needed manual resolution — Phase 06
+sidesteps that by serializing all dispatches.
+
+### Waves executed
+
+`hspec plan waves` returned five waves; executed sequentially with
+inline `plan-vs-code-verifier` and atomic commits per task.
+
+- **Wave 1 (T-01..T-11, 11 tasks):** Eight body splits + one shared
+  promotion + state header chunk + research config externalization.
+  Commits `3cea61a` (hspec-implement-plan split), `549b4a6`
+  (hspec-create-plan Gatekeeper), `217f943` (hspec-grill synthesis +
+  shared/UI-HEURISTICS), `a807fbc` (hspec-update-ticket
+  TRANSITION-PROTOCOL), `8e24251` (hspec-audit ARCHIVE-COMMIT), `fae348e`
+  (VISUAL-COMPANION per-step index), `295a7dd` (shared/JIRA-SHAPES),
+  `2be6e59` (hspec-pr-comments-review AGENT-PROMPTS + TIERS), `406b36f`
+  (hspec-ship SENTINELS), `4dbd376` (cmd-state help chunk +
+  externalized schemas), `826e395` (cmd-research config externalized).
+- **Wave 2 (T-12, T-13):** Two register files plus SDK wiring. Commits
+  `aef0386` (`shared/COMMIT-TYPES.md` + cmd-commit enforcement) and
+  `c4a81cb` (`shared/POST-TRANSITION-COMMITS.md` + cmd-state
+  observability warning).
+- **Wave 3 (T-14, T-15, T-16):** Validation triad gating shim deletion.
+  Commits `c7167ba` (lint-skills.sh + PHASE-NOTES.md), `c9def06`
+  (trigger-surface fixture + skill-router-tester contract + bats
+  wrapper), `b809357` (E2E smoke harness against the archived audit
+  task).
+- **Wave 4 (T-17):** Final D7 cutover. Commit `fcc56db` deletes the
+  nine SDK deprecation shims (`hspec-state.sh`, `commit-task.sh`,
+  `add-decision.sh`, `extract-plan.sh`, `compute-waves.sh`,
+  `research-dispatch.sh`, `check-gates.sh`, `validate-verdict.sh`,
+  `assert-clean-tree.sh`), `lib/legacy-shim.sh`, and two pre-SDK test
+  harnesses; migrates all live callers in `skills/**`, `agents/`,
+  `shared/`, and `lib/cmd-*.sh` header comments to the SDK form
+  `hspec <ns> <cmd>`. `grill_vault.py` preserved (canonical impl, not a
+  shim).
+
+### Deviations recorded (Phase 06)
+
+All `minor`; intent preserved in every case:
+
+- **Decision #11 (T-04):** SKILL.md shrunk to 223 lines vs plan target
+  <220 — threshold drift; pre-size was 287 not 283.
+- **Decision #12 (T-07):** hspec-new-task dropped 19 lines vs plan
+  target ≥40 — the second "shape block" the plan referenced was
+  procedural text, not duplicate JSON.
+- **Decision #13 (T-08):** hspec-pr-comments-review SKILL.md at 249
+  vs plan target <240 — pre-size was 306 not 297.
+- **Decision #14 (T-09):** Hard Rule 1 + two anti-patterns migrated
+  from hspec-ship/SKILL.md to SENTINELS.md beyond pure relocation —
+  content preserved verbatim in companion.
+- **Decision #15 (T-10):** `hspec-state-impl.sh` front-matter edited
+  outside files_to_touch — authorized by task description as the
+  mechanical complement of the schema externalization.
+- **Decision #16 (T-14):** Plan's awk verifier criteria C5/C6/C7 have a
+  bug that closes range on heading; PHASE-NOTES.md content fully
+  satisfies semantic intent (verified by criterion 8 with correct
+  awk).
+- **Decision #17 (T-17):** files_to_touch expanded to ~20 SKILL.md/
+  companion + `shared/PRECONDITIONS.md` + `shared/CONTEXT-BUDGET.md` —
+  mechanically required for lint rule E4 to pass; pure text
+  substitution.
+
+### Validation gates (D5 layers)
+
+All three layers green at phase close:
+
+- **Layer (a) — lint:** `plugins/engineering/tests/lint-skills.sh`
+  exits 0 with 1 non-fatal warning (lowercase-hyphen
+  `rebase-conflict-report.md` off the canonical convention; tracked,
+  not blocking).
+- **Layer (b) — trigger-surface diff:** static mode green via
+  `run-trigger-diff.sh`; live mode gated behind
+  `HSPEC_ROUTER_TESTER_AGENT=1` per the in-CI LLM access limitation.
+- **Layer (c) — E2E smoke:** `smoke-e2e.sh` passes 13/13 against the
+  archived audit task `2026-05-17-optimize-hspec-context-engineering-and-progressiv`;
+  archive not mutated (`git status --porcelain` empty post-run).
+
+Full bats suite: **83/83 green** at phase close.
+
+### Residual follow-ups (out of scope, not blocking)
+
+- `plugins/engineering/scripts/tests/test_*.sh` and
+  `plugins/engineering/scripts/test_commit_task_in_worktree.sh`
+  contain references to deleted shim basenames. These harnesses are
+  NOT invoked by the bats suite or by `smoke-e2e.sh`, so the D7
+  cutover is intact. A follow-up sweep should either repoint them at
+  `*-impl.sh` or delete them — the bats suite covers the same
+  scenarios. Captured in PHASE-NOTES.md "Preserved historical
+  references".
+
+### Status
+
+Phase 06 is **closed**: 17/17 tasks merged. The six-phase context-engineering
+audit backlog is fully delivered. Task transitions from
+`implementing` to `implemented` after this implementation summary
+lands.
