@@ -1,7 +1,16 @@
 ---
 name: hspec-ui-research
-description: UI research gate paralelo — dispara Codex em background para a vertente programática e conduz o visual companion (foreground, subset etapas 2-4 de brainstorming) para a vertente visual. Sintetiza ambos em UI-RESEARCH.md. Não transiciona status. A partir da fase 03, hspec-create-plan bloqueia até este gate ter rodado quando state.json.ui.required é true.
+description: Parallel UI research gate — Codex background (programmatic) plus foreground visual-companion subset (visual) synthesized into UI-RESEARCH.md. WHEN — active hspec task with state.ui.required true; from phase 03 hspec-create-plan blocks until this runs. Triggers — "rodar ui research", "preciso de research visual", "kickoff ui-research", "investigar UI/design", design tokens, visual exploration, interface brainstorming. NOT for non-visual research (use hspec-research), NOT the generic web-research backend, NOT when ui.required is false, NOT to author final UI components.
 ---
+
+<required_reading>
+- plugins/engineering/shared/REQUIRED-READING.md
+- plugins/engineering/shared/CONTEXT-BUDGET.md
+- plugins/engineering/shared/TRIGGER-SURFACE.md
+- plugins/engineering/shared/LANGUAGE-POLICY.md
+- plugins/engineering/shared/PRECONDITIONS.md
+- plugins/engineering/shared/lib/research-schema.json
+</required_reading>
 
 > **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
 
