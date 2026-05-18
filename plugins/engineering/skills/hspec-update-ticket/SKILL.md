@@ -1,7 +1,17 @@
 ---
 name: hspec-update-ticket
-description: Gancho pós-ship que traduz DEBRIEFING.md em comentário Jira pt-BR de 4 seções e move o ticket para "Ready to Test" — append-only com audit log, idempotente, suporta --no-transition.
+description: Gancho pós-ship — traduz DEBRIEFING.md em comentário Jira pt-BR de 4 seções e move o ticket para "Ready to Test". Append-only, idempotente, suporta --no-transition. Use quando a active task está em estado `shipped` com ticket Jira linkado e DEBRIEFING.md presente. Triggers (bilingual) "atualizar Jira", "comentar no Jira", "rodar update-ticket", "move o ticket para Ready to Test", "post DEBRIEFING to Jira", "publish task debriefing to Jira". NOT para abrir ticket (use hspec-open-ticket); NOT quando não há ticket Jira; NOT sem DEBRIEFING.md; NOT para comentários arbitrários.
 ---
+
+<required_reading>
+- plugins/engineering/shared/REQUIRED-READING.md
+- plugins/engineering/shared/CONTEXT-BUDGET.md
+- plugins/engineering/shared/TRIGGER-SURFACE.md
+- plugins/engineering/shared/GATES.md
+- plugins/engineering/shared/LANGUAGE-POLICY.md
+- plugins/engineering/shared/COMMIT-PROTOCOL.md
+- plugins/engineering/shared/PRECONDITIONS.md
+</required_reading>
 
 > Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
 

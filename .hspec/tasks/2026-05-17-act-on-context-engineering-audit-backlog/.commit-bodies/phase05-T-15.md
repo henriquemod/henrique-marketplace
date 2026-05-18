@@ -1,0 +1,2 @@
+- Reescreve description: do hspec-update-ticket diferenciando-o de open-ticket via negative triggers explícitos.
+- Declara as referências shared/ que o append-only + transition assumem.
