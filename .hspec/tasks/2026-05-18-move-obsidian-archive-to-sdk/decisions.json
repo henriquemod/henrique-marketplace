@@ -262,6 +262,16 @@
       "phase": "implementation",
       "decided_at": "2026-05-18T16:42:34Z",
       "links_to": []
+    },
+    {
+      "id": 17,
+      "question": "T-09: how were the three deleted hook tests reborn under the SDK contract?",
+      "decision": "Replaced with three SDK-suite shell tests at canonical names: test_archive_task_happy.sh (scenarios 1, 3, 8), test_archive_task_negative.sh (scenarios 2, 7), test_archive_task_collisions.sh (scenarios 4, 5, 6). The pre-existing test_archive_task.sh was also deleted (its target is removed in T-06).",
+      "rationale": "The plan note in T-09 explicitly permitted dropping the '_hook' suffix and reviewing test_archive_task.sh for duplicate coverage. New names are intent-driven (happy / negative / collisions) and align with the SDK's surface; keeping the old suffix would have implied the deleted hook still existed. All eight scenarios from the plan are represented across the three new files and every test exits 0.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-18T16:45:05Z",
+      "links_to": []
     }
   ]
 }
