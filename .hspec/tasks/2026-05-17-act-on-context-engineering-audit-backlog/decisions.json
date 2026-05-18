@@ -130,6 +130,16 @@
         "decision:1",
         "decision:5"
       ]
+    },
+    {
+      "id": 10,
+      "question": "T-14's files_to_touch missed 3 skill folders with legacy script invocations (hspec-ui-research, web-research, hspec-pr-comments-review). Should T-14 scope expand to cover them?",
+      "decision": "Expand T-14 scope inline; include the 3 missing folders in the same T-14 commit so global cutover verification passes",
+      "rationale": "Planning gap, not a behavioral divergence. Leaving these 3 folders untouched would block Wave 3's global cutover check (T-14 verification #3) and force a follow-up task. Scope expansion costs one extra executor dispatch and keeps Phase 03 closed cleanly.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-18T00:46:51Z",
+      "links_to": []
     }
   ]
 }

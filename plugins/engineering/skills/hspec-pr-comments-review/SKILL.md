@@ -17,7 +17,7 @@ A skill é **idempotente**: rodar de novo sem threads pendentes não cria artefa
 
 ## Pré-condições e transições de state
 
-1. **Validar state.** Rodar `plugins/engineering/scripts/hspec-state.sh assert --expect shipped`. Se sair non-zero, relatar a diagnóstico do script ao usuário — scripts emitem em en-US; o agente traduz ao surfacing (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) e abortar. Sem duplicar validação em prosa: o script já produz mensagens en-US canônicas — o agente traduz ao relatar.
+1. **Validar state.** Rodar `hspec state assert --expect shipped`. Se sair non-zero, relatar a diagnóstico do script ao usuário — scripts emitem em en-US; o agente traduz ao surfacing (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) e abortar. Sem duplicar validação em prosa: o script já produz mensagens en-US canônicas — o agente traduz ao relatar.
 2. **Sem transição.** Esta skill NÃO transiciona state. A task continua em `shipped` durante toda a rodada de review e depois dela. Rodadas múltiplas são esperadas.
 3. **Pré-requisitos externos.** `gh` CLI autenticado, `python3` disponível, Agent tool disponível para investigação paralela.
 
@@ -163,7 +163,7 @@ Para cada fix ALTA CONFIANÇA aprovado (ou BAIXA CONFIANÇA cujo usuário escolh
 2. `git add <arquivos do fix>` (nunca `git add -A`).
 3. Commitar via:
    ```bash
-   plugins/engineering/scripts/commit-task.sh \
+   hspec commit run \
      --stage pr-review \
      --type fix \
      --subject "fix(<scope>): <síntese pt-BR do que mudou>" \
@@ -238,7 +238,7 @@ Gerar `.hspec/tasks/<slug>/pr-review/round-NN.md` com schema rígido:
 Commitar via:
 
 ```bash
-plugins/engineering/scripts/commit-task.sh \
+hspec commit run \
   --stage pr-review \
   --type docs \
   --subject "docs(pr-review): round NN — N fixes, M rebuttals" \

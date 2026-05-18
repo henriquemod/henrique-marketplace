@@ -114,7 +114,7 @@ Atualizar `.hspec/state.json` setando `active_task = "<NEW>"` via `jq` atomic wr
 `git add .hspec/state.json` e commitar via `commit-task.sh`:
 
 ```bash
-plugins/engineering/scripts/commit-task.sh \
+hspec commit run \
   --stage=open-ticket \
   --subject "chore(hspec): link ticket <TICKET> for <NEW>" \
   --body "Linked Jira <TICKET>. Folder renamed from <OLD> to <NEW>."
@@ -132,7 +132,7 @@ Próximo passo: <next-command>
 Onde `<next-command>` vem de:
 
 ```bash
-plugins/engineering/scripts/hspec-state.sh next-command <STATUS>
+hspec state next-command <STATUS>
 ```
 
 (O status não mudou; o helper só resolve o próximo comando válido para orientação do usuário.)

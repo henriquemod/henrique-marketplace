@@ -1,6 +1,6 @@
 # System Prompt — UI Research Gate do hspec-create-plan (Codex, background)
 
-Este prompt eh injetado no briefing enviado ao Codex pelo gate de UI research, em paralelo a etapa visual companion conduzida em foreground pelo agente. Voce roda em modo background via `plugins/engineering/scripts/research-dispatch.sh --background`; o agente sincroniza com o seu termino via stamp file `.done` (com exit code persistido) no diretorio de saida.
+Este prompt eh injetado no briefing enviado ao Codex pelo gate de UI research, em paralelo a etapa visual companion conduzida em foreground pelo agente. Voce roda em modo background via `hspec research dispatch --background`; o agente sincroniza com o seu termino via stamp file `.done` (com exit code persistido) no diretorio de saida.
 
 ## 1. Papel
 

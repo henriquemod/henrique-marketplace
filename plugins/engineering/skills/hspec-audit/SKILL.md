@@ -9,11 +9,11 @@ description: Use when an hspec task is in 'implemented' state and needs audit + 
 
 Before doing any audit work, validate state and transition the task into `auditing`. This section absorbs the orchestration logic previously gated by `/engineering:hspec-audit`.
 
-1. **Validate state.** Run `plugins/engineering/scripts/hspec-state.sh assert --expect implemented,auditing`. If the script exits non-zero, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and abort. The script handles the active-task check and produces canonical en-US error messages — the agent translates them when relaying; no prose validation is duplicated here.
+1. **Validate state.** Run `hspec state assert --expect implemented,auditing`. If the script exits non-zero, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and abort. The script handles the active-task check and produces canonical en-US error messages — the agent translates them when relaying; no prose validation is duplicated here.
 2. **Re-entry handling.** If status is already `auditing`, AskUserQuestion: "Continuar (regenera os dois docs) / Cancelar". Anything other than `implemented` or `auditing` → abort with next valid command.
-3. **Transition to `auditing`.** Invoke `plugins/engineering/scripts/hspec-state.sh transition --to auditing` to set status. relatar a diagnóstico do script ao usuário — scripts emitem em en-US; o agente traduz ao surfacing (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)).
+3. **Transition to `auditing`.** Invoke `hspec state transition --to auditing` to set status. relatar a diagnóstico do script ao usuário — scripts emitem em en-US; o agente traduz ao surfacing (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)).
 
-After both AUDIT.md and DEBRIEFING.md are written successfully, transition to `audited` via `plugins/engineering/scripts/hspec-state.sh transition --to audited` (see Step 3 below), then prompt via AskUserQuestion whether to archive immediately.
+After both AUDIT.md and DEBRIEFING.md are written successfully, transition to `audited` via `hspec state transition --to audited` (see Step 3 below), then prompt via AskUserQuestion whether to archive immediately.
 
 Confirmation after orchestration completes:
 
@@ -39,7 +39,7 @@ At conclusion, asks via AskUserQuestion whether to archive the task immediately.
 2. Read `.hspec/tasks/<slug>/state.json`. Status must be `implemented` OR `auditing` (re-entry).
    - Anything else → abort with next valid command.
    - Re-entry → AskUserQuestion: "Continuar (regenera os dois docs) / Cancelar".
-3. Invoke `plugins/engineering/scripts/hspec-state.sh transition --to auditing` to set status. relatar a diagnóstico do script ao usuário — scripts emitem em en-US; o agente traduz ao surfacing (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)).
+3. Invoke `hspec state transition --to auditing` to set status. relatar a diagnóstico do script ao usuário — scripts emitem em en-US; o agente traduz ao surfacing (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)).
 
 ## Inputs to load
 
@@ -73,7 +73,7 @@ For attempt N in 1..3:
        <task-md>, <audit-md>, <verdict-schema>
   3. Save verdicts to debriefing-reviews/iter-N/{code.json, narrative.json}
   4. Before trusting any judge verdict JSON, run
-     `plugins/engineering/scripts/validate-verdict.sh <path-to-verdict.json>`
+     `hspec research verdict <path-to-verdict.json>`
      on each file. If validate-verdict exits non-zero, the audit fails — stderr
      is propagated as-is (no swallowing, no retry on schema failure).
   5. If both PASS (and both passed validate-verdict) → exit ✓
@@ -126,7 +126,7 @@ AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the
 3. **Transitionar o estado ANTES do commit** (D1 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`) e stage o `state.json` para que o audit commit absorva a mutação atomicamente:
 
    ```
-   plugins/engineering/scripts/hspec-state.sh transition --to audited
+   hspec state transition --to audited
    git add .hspec/tasks/<slug>/state.json
    ```
 
@@ -135,7 +135,7 @@ AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the
 4. Invoke `commit-task.sh` with the new structured flags. Body source is either the file at `.commit-bodies/audit.md` (default) or an inline `--body` override:
 
    ```
-   plugins/engineering/scripts/commit-task.sh \
+   hspec commit run \
      --stage audit \
      --subject "docs(commits): registrar veredito do audit sobre enforcement de bodies" \
      --body-file .hspec/tasks/<slug>/.commit-bodies/audit.md
@@ -144,7 +144,7 @@ AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the
    Or with an inline body when no file is needed:
 
    ```
-   plugins/engineering/scripts/commit-task.sh \
+   hspec commit run \
      --stage audit \
      --subject "docs(commits): registrar veredito do audit sobre enforcement de bodies" \
      --body "- veredito PASS sem chain breaks"
@@ -154,7 +154,7 @@ AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the
 
 5. Capture the audit commit SHA: `AUDIT_SHA=$(git rev-parse HEAD)`. This is used as the pointer in the archive body.
 
-6. Invoke `plugins/engineering/scripts/assert-clean-tree.sh` como passo verdadeiramente final do Step 3. On non-zero exit, STOP — relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and do not proceed to the archive prompt.
+6. Invoke `hspec tree assert-clean` como passo verdadeiramente final do Step 3. On non-zero exit, STOP — relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and do not proceed to the archive prompt.
 
 ## Step 4 — Archive prompt
 
@@ -213,14 +213,14 @@ Do NOT invoke `archive-task.sh` separately if it would duplicate this work. The 
 **B.5 — Commit via `commit-task.sh` with EXPLICIT `--slug`.** Because `active_task` is no longer set, `commit-task.sh`'s normal slug resolution from state.json will fail. The slug MUST be passed explicitly via the `--slug` flag, which bypasses the `active_task` lookup:
 
 ```
-plugins/engineering/scripts/commit-task.sh --stage=archive --subject="chore(<scope>): archive task" --body-file=.hspec/tasks/archived/${SLUG}/.commit-bodies/archive.md --slug=${SLUG}
+hspec commit run --stage=archive --subject="chore(<scope>): archive task" --body-file=.hspec/tasks/archived/${SLUG}/.commit-bodies/archive.md --slug=${SLUG}
 ```
 
 Note: the subject MUST NOT contain `${SLUG}` — the validator's leak guard (`hspec_validate_subject`) rejects subjects that include the active slug substring. Use a slug-free Conventional Commits header (e.g., `chore(<task-scope>): archive task`).
 
 If `commit-task.sh` rejects `--slug` (older checkout without the flag), **ESCALATE to the user immediately**. Do NOT silently fall back to `git commit`.
 
-**B.6 — Final clean-tree assertion.** Invoke `plugins/engineering/scripts/assert-clean-tree.sh` as the truly-final step of the entire hspec lifecycle. Output: "Task arquivada. `.hspec/tasks/archived/${SLUG}/` contém todos os artefatos. Você pode iniciar uma nova task com `/engineering:hspec-new-task`."
+**B.6 — Final clean-tree assertion.** Invoke `hspec tree assert-clean` as the truly-final step of the entire hspec lifecycle. Output: "Task arquivada. `.hspec/tasks/archived/${SLUG}/` contém todos os artefatos. Você pode iniciar uma nova task com `/engineering:hspec-new-task`."
 
 ## Hard rules
 
@@ -236,7 +236,7 @@ If `commit-task.sh` rejects `--slug` (older checkout without the flag), **ESCALA
 
 6. **DEBRIEFING.md regeneration is from scratch.** Don't edit a rejected version — discard and rebuild with judge findings as inputs.
 
-7. **Never run `git commit` directly.** Both terminal commits in this skill — the **audit commit** (Step 3) and the **archive commit** (Step 5) — MUST go through `plugins/engineering/scripts/commit-task.sh`. Direct `git commit` invocations are forbidden and bypass the type/scope/footer conventions enforced by phase 01. If `commit-task.sh` rejects an invocation, ESCALATE to the user — do NOT fall back to `git commit`.
+7. **Never run `git commit` directly.** Both terminal commits in this skill — the **audit commit** (Step 3) and the **archive commit** (Step 5) — MUST go through `hspec commit run`. Direct `git commit` invocations are forbidden and bypass the type/scope/footer conventions enforced by phase 01. If `commit-task.sh` rejects an invocation, ESCALATE to the user — do NOT fall back to `git commit`.
 
 8. **`assert-clean-tree.sh` runs after BOTH commits.** Once after the audit commit (Step 3.3) and once as the truly-final step after the archive commit (Step 5 / B.6). A non-zero exit halts the lifecycle.
 

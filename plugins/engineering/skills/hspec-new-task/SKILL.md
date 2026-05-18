@@ -21,7 +21,7 @@ This skill is the entry point of the hspec flow — there is no prior task state
    - Se falhar, propague a stderr e aborte.
 
 2. Leia `.hspec/state.json`. Se `active_task` for não-nulo:
-   - Leia `.hspec/tasks/<active_task>/state.json` para obter o `status` atual (via `plugins/engineering/scripts/hspec-state.sh get`).
+   - Leia `.hspec/tasks/<active_task>/state.json` para obter o `status` atual (via `hspec state get`).
    - Aborte com:
 
      > Já existe uma task ativa: `<slug>` (estado: `<status>`).
@@ -201,7 +201,7 @@ The body is **optional** for `new-task` — skip it for trivial scaffolds. When 
 Run:
 
 ```bash
-plugins/engineering/scripts/commit-task.sh \
+hspec commit run \
   --stage=new-task \
   --subject="scaffold task <slug>"
 ```
@@ -215,7 +215,7 @@ If `commit-task.sh` exits non-zero, relay its diagnostic output to the user — 
 As the last action of this skill, invoke:
 
 ```bash
-plugins/engineering/scripts/assert-clean-tree.sh
+hspec tree assert-clean
 ```
 
 If it exits non-zero, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop — do **NOT** fall back to `git add` + `git commit`.

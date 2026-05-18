@@ -26,16 +26,16 @@ Por D11 esta skill **não transiciona status da task** — a task continua `gril
 
 1. Existe `.hspec/tasks/<slug>/` para o slug ativo (ou passado).
 2. A skill executa mesmo quando `state.json.ui.required` é `false` — escape hatch documentado em D4. A flag é introduzida em phase 03; nesta fase a ausência da chave é tolerada (skill roda silenciosamente).
-3. **Não** é exigido status específico — diferente de `/engineering:hspec-research`, esta skill não asserta `grilled`. A task permanece em `grilled` durante toda a execução (D11). Nenhum `hspec-state.sh assert` ou `transition` é invocado.
+3. **Não** é exigido status específico — diferente de `/engineering:hspec-research`, esta skill não asserta `grilled`. A task permanece em `grilled` durante toda a execução (D11). Nenhum `hspec state assert` ou `transition` é invocado.
 
-> **Schema oracle:** O bloco `ui` em `state.json` segue o shape de 5 campos (`status`, `ran_at`, `backend`, `skipped_reason`, `required`) declarado em `plugins/engineering/scripts/hspec-state.sh:54-69` — paralelo ao bloco `research`. Esta skill não re-declara o schema; consulte o oráculo. A divergência de gating vs `hspec-research` (esta skill não transiciona status) permanece governada por D11.
+> **Schema oracle:** O bloco `ui` em `state.json` segue o shape de 5 campos (`status`, `ran_at`, `backend`, `skipped_reason`, `required`) declarado em `plugins/engineering/scripts/hspec-state-impl.sh:54-69` — paralelo ao bloco `research`. Esta skill não re-declara o schema; consulte o oráculo. A divergência de gating vs `hspec-research` (esta skill não transiciona status) permanece governada por D11.
 
 ## Step 1 — Dispatch Codex (programmatic track)
 
 Invoque o dispatcher com o prompt auxiliar deste skill:
 
 ```
-plugins/engineering/scripts/research-dispatch.sh \
+hspec research dispatch \
   --prompt plugins/engineering/skills/hspec-ui-research/UI-RESEARCH-PROMPT.md \
   --output-dir .hspec/tasks/<slug>/ui-research/programmatic/ \
   --reasoning-effort low
@@ -102,8 +102,8 @@ Recapitulando D11 explicitamente: esta skill **não modifica `state.json.status`
 
 ## Regras duras
 
-- **Não** invocar `plugins/engineering/scripts/hspec-state.sh transition` em nenhum caminho.
-- **Não** invocar `hspec-state.sh assert` — diferente de hspec-research, esta skill não exige status específico.
+- **Não** invocar `hspec state transition` em nenhum caminho.
+- **Não** invocar `hspec state assert` — diferente de hspec-research, esta skill não exige status específico.
 - **Não** escrever em `decisions.json` (leitura-only no Codex briefing; o agente também não muta durante a síntese).
 - O único artefato canônico produzido na raiz da task é `UI-RESEARCH.md`. Os subdirs `ui-research/programmatic/` e `ui-research/visual/` existem apenas para auditoria.
 - O contrato de envvars `BRAINSTORM_DIR` / `BRAINSTORM_HOST` / `BRAINSTORM_URL_HOST` / `BRAINSTORM_OWNER_PID` lidos pelo `server.cjs` permanece inalterado nesta fase — só o namespace de disco (`.hspec/ui-research-sessions/`) e os comentários humanos foram renomeados.

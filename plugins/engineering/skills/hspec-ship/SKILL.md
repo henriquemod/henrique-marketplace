@@ -9,7 +9,7 @@ description: Use when an hspec task is in 'audited' state and ready to become a 
 
 Before doing any ship work, validate state. This skill is the orchestrator previously gated by `/engineering:hspec-ship`.
 
-1. **Validate state.** Run `plugins/engineering/scripts/hspec-state.sh assert --expect audited,shipped`. If the script exits non-zero, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and abort. The script handles the active-task check and produces canonical en-US error messages — the agent translates them when relaying; no prose validation is duplicated here.
+1. **Validate state.** Run `hspec state assert --expect audited,shipped`. If the script exits non-zero, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and abort. The script handles the active-task check and produces canonical en-US error messages — the agent translates them when relaying; no prose validation is duplicated here.
 2. **Re-entry handling.** If status is already `shipped`, fall through to the PR-detection step (Step 2) — see the four reentrancy branches in `## Reentrancy`. Anything other than `audited` or `shipped` → abort with next valid command.
 3. **No transition yet.** Unlike audit, `hspec-ship` does **not** flip state to an intermediate "shipping" status. State only advances `audited → shipped` after `gh pr create` succeeds (Step 10). A failed ship leaves state on `audited` so the user can retry without manual surgery.
 
@@ -45,7 +45,7 @@ Surface its pt-BR errors verbatim on non-zero exit and **abort**. Do not attempt
 
 Run `gh pr list --head <branch> --state open --json url,number`. Decide based on result × current state:
 
-See `## Reentrancy` for the full branch matrix. If an open PR is found and current state is `audited`, persist its `url` and the current commit sha via `plugins/engineering/scripts/hspec-state.sh set-ship-fields <pr_url> <commit_sha>`, transition `audited → shipped` (`hspec-state.sh transition --to shipped`), report **"PR adotado"** with the URL, and exit successfully — do not run title/body builders, do not call `gh pr create`.
+See `## Reentrancy` for the full branch matrix. If an open PR is found and current state is `audited`, persist its `url` and the current commit sha via `hspec state set-ship-fields <pr_url> <commit_sha>`, transition `audited → shipped` (`hspec-state.sh transition --to shipped`), report **"PR adotado"** with the URL, and exit successfully — do not run title/body builders, do not call `gh pr create`.
 
 ## Step 3 — Build title
 
@@ -93,8 +93,8 @@ On `gh pr create` success:
 
 1. Parse the PR URL from stdout.
 2. Capture current commit sha (`git rev-parse HEAD`).
-3. Run `plugins/engineering/scripts/hspec-state.sh set-ship-fields <pr_url> <commit_sha>`.
-4. Run `plugins/engineering/scripts/hspec-state.sh transition --to shipped`.
+3. Run `hspec state set-ship-fields <pr_url> <commit_sha>`.
+4. Run `hspec state transition --to shipped`.
 5. Output: `PR aberto: <pr_url>`.
 6. **Jira follow-up suggestion (informational only).** Re-read `.hspec/tasks/<slug>/state.json` and inspect `jira.ticket`. If `jira.ticket != null` (suppressed when the field is null or absent), emit one additional pt-BR line immediately after the `PR aberto:` line, formatted EXACTLY as:
 

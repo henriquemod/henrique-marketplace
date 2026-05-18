@@ -100,7 +100,7 @@ The `<UTC-timestamp>` in the filename is `date -u +%Y%m%dT%H%M%SZ` so artifacts 
 Run the dispatcher with two positional arguments — chosen backend and absolute path to the briefing file:
 
 ```bash
-path=$(plugins/engineering/scripts/research-dispatch.sh "$backend" "$briefing_path")
+path=$(hspec research dispatch "$backend" "$briefing_path")
 ```
 
 Stdout contract: on success the script prints **a single line** containing the **absolute path** to the persisted artifact under `.hspec/tasks/<slug>/research/`. Extension semantics:
@@ -134,10 +134,10 @@ If the artifact is a `.md` fallback, present its first paragraph (or up to ~10 l
 
 ### Linking from decisions.json
 
-When a research result feeds a decision the consumer skill is about to lock, attach the link via `add-decision.sh`:
+When a research result feeds a decision the consumer skill is about to lock, attach the link via `hspec decision add`:
 
 ```bash
-plugins/engineering/scripts/add-decision.sh \
+hspec decision add \
   --id <decision-id> \
   --title "<decision title>" \
   --rationale "<rationale>" \

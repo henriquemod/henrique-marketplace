@@ -14,7 +14,7 @@ This section absorbs the state-gating and orchestration guarantees previously en
 Run:
 
 ```bash
-plugins/engineering/scripts/hspec-state.sh assert --expect planned,implementing
+hspec state assert --expect planned,implementing
 ```
 
 The script reads `.hspec/state.json`, resolves the active task, and confirms its status is in the expected set (`planned` or `implementing` for re-entry). If the assertion fails, abort and relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) — it already contains the actionable next command. Do not re-implement validation prose here.
@@ -28,8 +28,8 @@ Before dispatching any executor:
 
 ### State transitions owned by the skill
 
-- Transition to `implementing` via `plugins/engineering/scripts/hspec-state.sh transition --to implementing` before Step 1.
-- Transition to `implemented` via `plugins/engineering/scripts/hspec-state.sh transition --to implemented` after `IMPLEMENTATION.md` is written.
+- Transition to `implementing` via `hspec state transition --to implementing` before Step 1.
+- Transition to `implemented` via `hspec state transition --to implemented` after `IMPLEMENTATION.md` is written.
 - stderr from `hspec-state.sh` is propagated as-is and aborts the skill on non-zero exit.
 
 ### Post-conditions to confirm
@@ -53,7 +53,7 @@ This skill is the executor orchestrator. It does NOT write code itself — it di
 - **Wave-based parallelism** — independent tasks run together, computed by `compute-waves.sh`.
 - **Verifier inline** — each task is checked against its plan spec immediately after the executor finishes.
 - **Hybrid deviation policy** — `minor` deviations auto-record as decisions; `major` deviations pause for user.
-- **Atomic commits per task** — performed exclusively via `plugins/engineering/scripts/commit-task.sh`.
+- **Atomic commits per task** — performed exclusively via `hspec commit run`.
 
 ## Pre-conditions
 
@@ -63,7 +63,7 @@ This skill is the executor orchestrator. It does NOT write code itself — it di
    - Re-entry on `planned` with existing `IMPLEMENTATION.md` → AskUserQuestion: "Continuar (retoma waves não executadas) / Recomeçar do zero / Cancelar".
 3. Transition state machine:
    ```
-   plugins/engineering/scripts/hspec-state.sh transition --to implementing
+   hspec state transition --to implementing
    ```
    relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and aborts the skill on non-zero exit.
 
@@ -83,7 +83,7 @@ This skill is the executor orchestrator. It does NOT write code itself — it di
 
 5. **Re-entry inspection of in-flight worktrees.** Run:
    ```
-   plugins/engineering/scripts/hspec-state.sh read-implementation
+   hspec state read-implementation
    ```
    to load the persisted `implementation` object (current_wave, total_waves,
    worktrees[]). Cross-check each recorded `path` against
@@ -103,17 +103,17 @@ The skill MUST NOT parse `PLAN.md` itself — no regex, no manual frontmatter/XM
 
 1. Run:
    ```
-   plugins/engineering/scripts/extract-plan.sh <PLAN.md>
+   hspec plan extract <PLAN.md>
    ```
    This emits canonical JSON to stdout. Pipe it into:
    ```
-   plugins/engineering/scripts/compute-waves.sh
+   hspec plan waves
    ```
    which prints the wave-ordered task plan as JSON.
 
 2. Single-call shortcut (equivalent, preferred when no intermediate JSON is needed):
    ```
-   plugins/engineering/scripts/compute-waves.sh --from-plan <PLAN.md>
+   hspec plan waves --from-plan <PLAN.md>
    ```
 
 3. **Error propagation.** stderr from `extract-plan.sh` and `compute-waves.sh` — including cycle detection, invalid `depends_on` reference, broken YAML frontmatter, malformed `<task>` blocks — is propagated as-is to the user and aborts implementation. The skill never attempts to recover or re-parse.
@@ -214,7 +214,7 @@ For every task that survived 2.1 in the worktree lane:
 
 2. Record the dispatch in state.json atomically:
    ```
-   plugins/engineering/scripts/hspec-state.sh upsert-worktree \
+   hspec state upsert-worktree \
      --task-id <T-XX> --branch worktree-agent-<id> --path <path> \
      --stage dispatched
    ```
@@ -225,7 +225,7 @@ For every task that survived 2.1 in the worktree lane:
    absolute-path guards apply.
 
 Stage transitions follow the canonical chain documented at
-`plugins/engineering/scripts/hspec-state.sh:32-39` (source of truth):
+`plugins/engineering/scripts/hspec-state-impl.sh:32-39` (source of truth):
 spawned → committed → rebased → merged → removed. `failed` and
 `blocked_on_rebase_conflict` are terminal error stages reachable from any
 upstream stage. Update via `hspec-state.sh set-worktree-stage` after each
@@ -340,7 +340,7 @@ The body file is REQUIRED (decision 3). Procedure:
    d. **Invoke** (the executor runs this inside its worktree):
 
       ```
-      plugins/engineering/scripts/commit-task.sh \
+      hspec commit run \
         --stage implement-plan \
         --type <conv-type> \
         --subject "<type>(<thematic-scope>): <thematic-description>" \
@@ -353,7 +353,7 @@ The body file is REQUIRED (decision 3). Procedure:
    e. **Assert clean tree** after the commit (still inside the worktree):
 
       ```
-      plugins/engineering/scripts/assert-clean-tree.sh
+      hspec tree assert-clean
       ```
 
       On non-zero exit, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and STOP the wave — do not dispatch the next task.
@@ -422,7 +422,7 @@ before any git operation.
 Commit your work via the per-task commit procedure documented in Step 2.4
 of the orchestrator skill:
 
-  plugins/engineering/scripts/commit-task.sh \
+  hspec commit run \
     --stage implement-plan \
     --type <conv-type> \
     --subject "<type>(<thematic-scope>): <thematic-description>" \
@@ -434,7 +434,7 @@ the Conventional Commits type, and the subject — do NOT pick a type
 yourself, do NOT include the slug or the word `implement`/`implement-plan`
 in the subject, and do NOT fall back to `git commit` or
 `commit-task.sh -m "..."`. After the
-commit, run plugins/engineering/scripts/assert-clean-tree.sh to confirm
+commit, run hspec tree assert-clean to confirm
 no residue.
 
 After `assert-clean-tree.sh` passes, you MUST perform a pre-merge rebase
@@ -483,14 +483,14 @@ After the last wave completes, fechar o stage com um commit terminal dedicado ao
 2. **Transitionar o estado ANTES do commit terminal** e stage tanto `IMPLEMENTATION.md` quanto o per-task `state.json`:
 
    ```bash
-   plugins/engineering/scripts/hspec-state.sh transition --to implemented
+   hspec state transition --to implemented
    git add .hspec/tasks/<slug>/IMPLEMENTATION.md .hspec/tasks/<slug>/state.json
    ```
 
 3. **Invocar o commit terminal** via `commit-task.sh --stage implement-plan`. Este commit é deliberadamente análogo ao audit commit do Step 3 de hspec-audit — ele NÃO é um wave-summary (Hard rule #8 continua valendo: nada de `## Wave summary` no body). O subject é temático, o body é 0-3 bullets em prosa explicando o porquê:
 
    ```bash
-   plugins/engineering/scripts/commit-task.sh \
+   hspec commit run \
      --stage implement-plan \
      --type chore \
      --subject "chore(<thematic-scope>): fechar implementação do plano" \
@@ -500,7 +500,7 @@ After the last wave completes, fechar o stage com um commit terminal dedicado ao
 4. **Truly-final clean-tree assertion**:
 
    ```bash
-   plugins/engineering/scripts/assert-clean-tree.sh
+   hspec tree assert-clean
    ```
 
    relatar a diagnóstico do script ao usuário — scripts emitem em en-US; o agente traduz ao surfacing (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) em qualquer falha.

@@ -21,7 +21,7 @@ Pontos-chave:
 2. O status da task ativa deve ser `grilled`. A skill valida via:
 
    ```bash
-   plugins/engineering/scripts/hspec-state.sh assert --expect grilled
+   hspec state assert --expect grilled
    ```
 
    Em caso de assert falho, propaga stderr e sai sem efeito colateral.
@@ -69,7 +69,7 @@ Pontos-chave:
 5. **Invocação do dispatcher.** Chama:
 
    ```
-   plugins/engineering/scripts/research-dispatch.sh codex <briefing.json> --reasoning-effort medium
+   hspec research dispatch codex <briefing.json> --reasoning-effort medium
    ```
 
    `--service-tier` permanece no default até que medição empírica justifique alteração.

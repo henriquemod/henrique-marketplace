@@ -6,7 +6,7 @@ Define os dois contratos de dados que atravessam o skill `web-research`: o **bri
 
 ## Briefing input
 
-O briefing é um documento JSON construído pelo skill consumidor e passado para `plugins/engineering/scripts/research-dispatch.sh`. Cinco chaves, todas obrigatórias:
+O briefing é um documento JSON construído pelo skill consumidor e passado para `hspec research dispatch`. Cinco chaves, todas obrigatórias:
 
 - `question` (string, required) — pergunta principal a ser pesquisada.
 - `sub_questions` (array of strings, required, pode ser vazio) — decomposição da pergunta principal em sub-perguntas exploráveis.
