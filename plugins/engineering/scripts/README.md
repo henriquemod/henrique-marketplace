@@ -41,7 +41,6 @@ Falta de qualquer dependência runtime resulta em exit code `3`.
 ## Scripts cobertos nesta fase
 
 - `add-decision.sh` — append atômico de decisão em `decisions.json` (precedente de padrão para os demais).
-- `archive-task.sh` — move `tasks/<slug>/` para `tasks/archived/<slug>/`; resolve colisão via `--suffix=ts`/`--force`; zera `active_task` se aplicável.
 - `commit-task.sh` — backend legado de `hspec commit run`; exige subject Conventional Commits completo, valida body/slug/stage, e falha com `24` quando nada foi staged.
 - `compute-waves.sh` — calcula ondas de execução via topo-sort de `depends_on`; detecta ciclos e refs inválidas.
 - `extract-plan.sh` — parseia `PLAN.md` (front-matter YAML + tasks) e emite JSON normalizado. Contrato de input documentado em `skills/hspec-create-plan/PLAN-FORMAT.md`.
