@@ -3,7 +3,9 @@ name: hspec-research
 description: Codex-only research gate that produces RESEARCH.md for an hspec task. Invocação manual nesta fase; a partir da fase 03, hspec-create-plan bloqueia até este gate ter rodado quando required=true. Não transiciona status.
 ---
 
-> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+> Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
+
+> Web-research scope: see `plugins/engineering/shared/PRECONDITIONS.md` (Web-research scope disclaimer).
 
 ## Overview
 

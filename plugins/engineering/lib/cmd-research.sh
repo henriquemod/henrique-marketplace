@@ -9,10 +9,22 @@
 # same stdout/stderr. Namespace owns only:
 #   - `--help` / `-h` rendering (top-level and per-subcommand)
 #   - Unknown-subcommand error + exit 2
+#   - Exposing the canonical research-dispatch output schema location via
+#     HSPEC_RESEARCH_SCHEMA so downstream validators (research-dispatch-impl.sh)
+#     and consumer skills (web-research/SKILL.md) read from a single source.
+#     Canonical path: plugins/engineering/shared/lib/research-schema.json.
 #
 # Per-subcommand `--help` is honored only when `--help` is the sole arg, to
 # avoid swallowing a literal `--help` the legacy script may want to see (same
 # pattern as cmd-plan.sh).
+
+# Export the canonical schema path. Downstream impls and bats fixtures may
+# consume this env var to validate jq predicates against the shared file.
+if [[ -z "${HSPEC_RESEARCH_SCHEMA:-}" ]]; then
+  _cmd_research_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  export HSPEC_RESEARCH_SCHEMA="${_cmd_research_root}/shared/lib/research-schema.json"
+  unset _cmd_research_root
+fi
 
 if [[ -z "${HSPEC_DISPATCH_LOADED:-}" ]]; then
   _cmd_research_self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

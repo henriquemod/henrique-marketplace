@@ -3,7 +3,11 @@ name: web-research
 description: Shared protocol for hspec skills (hspec-grill, hspec-create-plan, hspec-audit) to delegate open external questions to a research backend (Gemini CLI, Codex CLI, or Claude-internal fallback) with a fixed briefing input and a fixed output schema. Use when a consumer skill needs current external facts that the codebase and the current conversation cannot provide.
 ---
 
-> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+> Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
+
+> Output schema: see `plugins/engineering/shared/lib/research-schema.json`. The schema string consumers paste into `briefing.output_schema` derives from that file (the literal canonical text below stays as an operational example).
+
+> Web-research scope: this section defines the canonical scope; shared consumers reference it via `plugins/engineering/shared/PRECONDITIONS.md` (Web-research scope disclaimer).
 
 Contracts: see ./CONTRACTS.md
 

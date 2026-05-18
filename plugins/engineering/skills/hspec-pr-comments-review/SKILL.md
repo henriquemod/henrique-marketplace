@@ -3,7 +3,7 @@ name: hspec-pr-comments-review
 description: "Resolve comentários de review do PR de uma task hspec em estado 'shipped' — triagem por thread com confirmação explícita do usuário."
 ---
 
-> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+> Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
 
 # hspec-pr-comments-review
 
