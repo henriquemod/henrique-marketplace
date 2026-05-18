@@ -342,3 +342,7 @@ Existem dois caminhos distintos para trazer fatos externos para o planning, e el
 2. **Skill `web-research` ad-hoc.** Multi-backend, disparada sob demanda para Q&A pontual cuja resposta nao esta no codebase nem na conversa atual.
 
 Web-research scope: see `plugins/engineering/shared/PRECONDITIONS.md` (Web-research scope disclaimer).
+
+## References
+
+- [`plugins/engineering/skills/shared/VERDICT-FORMAT.md`](../shared/VERDICT-FORMAT.md) — canonical verdict schema for BOTH the existing plan judges (feasibility + alignment) AND the Codex review path. Do not fork variants.
