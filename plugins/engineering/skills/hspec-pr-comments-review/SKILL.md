@@ -74,70 +74,13 @@ e sair com sucesso. **NÃO** criar `round-NN.md`, **NÃO** commitar — a skill 
 
 Para cada thread, spawnar **dois Agents genéricos em paralelo** (tipo `general-purpose`, pois `codebase-analyzer`/`thoughts-locator`/`web-search-researcher` não existem como subagent types neste marketplace). Lançar todos os pares numa única mensagem para máxima paralelização.
 
-### Agent A — Analisador de código (papel equivalente ao `codebase-analyzer` original)
-
-```
-Analise a implementação no local abaixo em detalhe.
-
-## Alvo
-- Arquivo: <thread.path>
-- Linhas: <thread.startLine ou thread.line> até <thread.line>
-- Linhas originais (no review): <thread.originalStartLine> até <thread.originalLine>
-
-## O que analisar
-1. Ler o arquivo e entender o código nas linhas referenciadas.
-2. Traçar fluxo de dados entrando e saindo dessa seção.
-3. Identificar callers, dependências, side effects.
-4. Ler arquivos relacionados (imports, tipos, testes) para o contexto amplo.
-5. Anotar padrões/convenções que o código segue.
-
-## Diff
-```
-<thread.diff_patch>
-```
-
-Devolva análise com referências exatas arquivo:linha.
-```
-
-### Agent B — Pesquisador de contexto (papel equivalente ao `thoughts-locator`)
-
-```
-Procure documentos de design, tickets, notas de pesquisa ou planos relacionados a:
-
-- Título do PR: <pr.title>
-- Arquivo em discussão: <thread.path>
-- Palavras-chave da feature: <2-3 do título do PR e do corpo do comentário>
-
-Liste documentos relevantes com path e resumo de uma linha.
-```
-
-**Fallback:** se o Agent retornar vazio ou falhar, o LLM principal lê diretamente o arquivo e o diff via Read/Bash. Documentado aqui como fallback aceitável — não é o caminho preferido.
-
-### Web research opcional
-
-Se o comentário cita docs externas, APIs de bibliotecas, best practices ou specs, spawnar um Agent adicional com instrução de web-search:
-
-```
-Verifique a alegação técnica feita no review:
-- Alegação: "<trecho do comentário>"
-- Contexto: <arquivo e função do código>
-
-Encontre fontes autoritativas (docs oficiais, specs, referências reputadas) e reporte.
-```
+Os skeletons literais de prompt para Agent A (analisador de código), Agent B (pesquisador de contexto) e o Agent opcional de web research vivem em [AGENT-PROMPTS.md](AGENT-PROMPTS.md) — incluindo o fallback aceitável quando um Agent retorna vazio ou falha.
 
 ## Step 5 — Vereditos e tiers de confiança
 
 Após todos os Agents concluírem, sintetizar findings e atribuir veredito + tier por thread.
 
-| Tier | Significado | Ação |
-|---|---|---|
-| **VÁLIDO — ALTA CONFIANÇA** | Bug claro, lógica faltando ou melhoria válida, confirmado por análise de código | Aplicar fix após aprovação |
-| **VÁLIDO — BAIXA CONFIANÇA** | Provavelmente válido, mas investigação inconclusiva ou contexto ambíguo | Apresentar ao usuário, recomendar revisão manual |
-| **INVÁLIDO — ALTA CONFIANÇA** | Revisor entendeu errado; análise prova que implementação atual está correta | Postar rebuttal após aprovação |
-| **INVÁLIDO — BAIXA CONFIANÇA** | Provavelmente OK, mas não dá pra confirmar 100% | Apresentar ao usuário, recomendar revisão manual |
-| **NEEDS-CONTEXT** | Não é possível determinar — exige conhecimento de domínio, regra de negócio ou info fora do código/docs | Sinalizar ao usuário com explicação do que falta |
-
-**Regras de confiança:** ALTA exige evidência corroborante do Agent A (fluxo de dados traçado, teste cobrindo o cenário, etc.). BAIXA quando análise é ambígua ou toca regra de negócio. NEEDS-CONTEXT quando depende de info não documentada no repo. Não inflar confiança para evitar perguntar ao usuário.
+A tabela completa dos veredito-tiers (VÁLIDO/INVÁLIDO × ALTA/BAIXA CONFIANÇA, mais NEEDS-CONTEXT) com critérios, ação correspondente e as regras de calibração de confiança vive em [TIERS.md](TIERS.md). Consultar lá antes de atribuir tier.
 
 ## Step 6 — Relatório consolidado e confirmação granular
 

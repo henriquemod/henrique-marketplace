@@ -164,6 +164,18 @@
       "links_to": [
         "phase-06/T-07"
       ]
+    },
+    {
+      "id": 13,
+      "question": "T-08 hspec-pr-comments-review SKILL.md ficou em 249 linhas vs alvo <240",
+      "decision": "Aceitar minor deviation; extração verbatim landed",
+      "rationale": "Pre-size real era 306, não 297 como o plano assumia — diferença de 9 linhas decorre desse threshold drift. A extração de Agent A/B prompts (52 linhas) + Verdict tiers (11 linhas) cumpriu o intent do critério: -57 linhas, dois companions in-bound-referenced, frontmatter intacta.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-18T02:18:54Z",
+      "links_to": [
+        "phase-06/T-08"
+      ]
     }
   ]
 }
