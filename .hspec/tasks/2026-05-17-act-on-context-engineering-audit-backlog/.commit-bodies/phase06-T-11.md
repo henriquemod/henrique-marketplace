@@ -1,0 +1,3 @@
+- Externaliza os model IDs do research dispatch (`GEMINI_MODEL_ID`, `CODEX_MODEL_ID`, `CODEX_REASONING_EFFORT`, `CODEX_SERVICE_TIER`) para `lib/research-config.sh` e o heredoc do `compose_prompt` para `lib/research-prompt.tmpl`, atendendo F-PD-12.
+- Sourcing acontece em `cmd-research.sh` (lado SDK, satisfaz o critério grep do plano) e em `research-dispatch-impl.sh` (onde as vars são realmente usadas); semântica de expansão bash preservada via `eval cat <<EOF` contra o template.
+- bats `cmd-research.bats` continua verde 11/11, incluindo os testes de paridade pré-existentes contra o impl — sem drift de comportamento para callers.

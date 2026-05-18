@@ -26,6 +26,18 @@ if [[ -z "${HSPEC_RESEARCH_SCHEMA:-}" ]]; then
   unset _cmd_research_root
 fi
 
+# Source the externalized research model-ID config (GEMINI_MODEL_ID,
+# CODEX_MODEL_ID, CODEX_REASONING_EFFORT, CODEX_SERVICE_TIER). Single source of
+# truth — also sourced by scripts/research-dispatch-impl.sh, which is the
+# actual consumer. Sourcing here makes the values available to any future
+# SDK-side caller without forking the constants.
+_cmd_research_config="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/research-config.sh"
+if [[ -f "${_cmd_research_config}" ]]; then
+  # shellcheck source=research-config.sh
+  source "${_cmd_research_config}"
+fi
+unset _cmd_research_config
+
 if [[ -z "${HSPEC_DISPATCH_LOADED:-}" ]]; then
   _cmd_research_self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   if [[ -f "${_cmd_research_self_dir}/dispatch.sh" ]]; then

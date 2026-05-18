@@ -87,6 +87,27 @@ LEGACY_VERDICT="${BATS_TEST_DIRNAME}/../scripts/validate-verdict-impl.sh"
   [ "${sdk_out}" = "${output}" ]
 }
 
+# --- externalized config (T-11) --------------------------------------------
+
+@test "research-config.sh defines all four model-ID / tuning vars non-empty" {
+  run bash -c "set -u; source '${BATS_TEST_DIRNAME}/../lib/research-config.sh' && printf '%s|%s|%s|%s' \"\$GEMINI_MODEL_ID\" \"\$CODEX_MODEL_ID\" \"\$CODEX_REASONING_EFFORT\" \"\$CODEX_SERVICE_TIER\""
+  assert_success
+  # No empty fields (no leading/trailing/double `|`).
+  [[ "$output" != *"||"* ]]
+  [[ "$output" != "|"* ]]
+  [[ "$output" != *"|" ]]
+}
+
+@test "research dispatch (no args) parity with legacy research-dispatch.sh — config sourced" {
+  # Re-assert parity after externalizing model IDs to ensure no behavior drift.
+  run hspec research dispatch
+  local sdk_status="$status"
+  local sdk_out="${output}"
+  run "${LEGACY_DISPATCH}"
+  [ "$status" -eq "$sdk_status" ]
+  [ "${sdk_out}" = "${output}" ]
+}
+
 @test "research gates parity with legacy check-gates.sh on bogus flag" {
   # check-gates.sh exits 2 on unknown flag; both SDK and legacy must agree.
   run hspec research gates --definitely-bogus-flag

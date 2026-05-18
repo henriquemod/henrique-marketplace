@@ -10,24 +10,22 @@
 set -euo pipefail
 IFS=$'\n\t'
 
-# GEMINI_MODEL_ID / CODEX_MODEL_ID — pinned 1M-context model identifiers.
-# Refresh procedure: run `gemini --help` (or visit Google AI docs) to find the
-# current 1M-context model id; similarly `codex --help` (or `codex exec --help`)
-# or OpenAI docs for codex. Update these constants when providers rotate model
-# ids. Do NOT auto-fallback between providers on failure (decision 7).
-GEMINI_MODEL_ID="gemini-3.1-flash-lite-preview"   # placeholder — confirm against `gemini --help` at apply-time
-CODEX_MODEL_ID="gpt-5.4"        # placeholder — confirm against `codex exec --help` at apply-time
-
-# Codex tuning — explicitos para NAO depender de ~/.codex/config.toml.
-# codex exec nao tem flags dedicadas; tudo passa via `-c key=value` (TOML override).
-#   CODEX_REASONING_EFFORT: minimal|low|medium|high
-#   CODEX_SERVICE_TIER: "fast" liga o fast mode (equivalente ao toggle /fast no TUI)
-CODEX_REASONING_EFFORT="low"
-CODEX_SERVICE_TIER="fast"
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/hspec_common.sh
 source "$SCRIPT_DIR/lib/hspec_common.sh"
+
+# Model IDs (GEMINI_MODEL_ID, CODEX_MODEL_ID) and codex tuning knobs
+# (CODEX_REASONING_EFFORT, CODEX_SERVICE_TIER) live in lib/research-config.sh
+# alongside their refresh-procedure docs. Single source of truth — also sourced
+# by plugins/engineering/lib/cmd-research.sh (SDK-side entrypoint).
+RESEARCH_CONFIG_PATH="$SCRIPT_DIR/../lib/research-config.sh"
+# shellcheck source=../lib/research-config.sh
+source "$RESEARCH_CONFIG_PATH"
+
+# Path to the externalized prompt template (heredoc body moved out of this
+# script). Substitution is done via `eval cat <<EOF` so `$question`,
+# `$sub_questions`, etc. expand exactly as they did inline — verbatim move.
+RESEARCH_PROMPT_TMPL="$SCRIPT_DIR/../lib/research-prompt.tmpl"
 
 # die "mensagem" <codigo>
 # Emite mensagem em pt-BR no stderr e encerra com o codigo informado.
@@ -256,24 +254,14 @@ compose_prompt() {
   context="$(jq -r '.context' "$briefing")"
   success_criteria="$(jq -r '.success_criteria | map("- " + .) | join("\n")' "$briefing")"
   output_schema="$(jq -r '.output_schema' "$briefing")"
-  cat <<EOF
-# Pergunta
-$question
-
-# Sub-perguntas
-$sub_questions
-
-# Contexto
-$context
-
-# Criterios de sucesso
-$success_criteria
-
-# Schema de saida (siga EXATAMENTE)
-$output_schema
-
-Responda EXCLUSIVAMENTE com JSON conforme o schema acima.
-EOF
+  # Read the template and let bash expand $question, $sub_questions, $context,
+  # $success_criteria, $output_schema in the local scope. `eval cat <<EOF`
+  # preserves verbatim semantics of the original inline heredoc.
+  local tmpl_body
+  tmpl_body="$(cat "$RESEARCH_PROMPT_TMPL")"
+  eval "cat <<EOF
+${tmpl_body}
+EOF"
 }
 
 # invoke_gemini <briefing> <output-tempfile>
