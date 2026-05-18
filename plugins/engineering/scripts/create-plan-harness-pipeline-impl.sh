@@ -83,6 +83,16 @@ if [[ -z "$TASK_SLUG" || "$TASK_SLUG" == "null" ]]; then
   die "nenhuma task ativa em $ROOT_STATE" 2
 fi
 
+case "$OUTPUT_PLAN_PATH" in
+  /*) ;;
+  *) OUTPUT_PLAN_PATH="$HSPEC_ROOT/$OUTPUT_PLAN_PATH" ;;
+esac
+
+case "$REVIEWS_DIR" in
+  /*) ;;
+  *) REVIEWS_DIR="$HSPEC_ROOT/$REVIEWS_DIR" ;;
+esac
+
 mkdir -p "$REVIEWS_DIR"
 
 PREV_PLAN=""

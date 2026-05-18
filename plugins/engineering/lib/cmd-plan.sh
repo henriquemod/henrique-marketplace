@@ -3,6 +3,7 @@
 # SDK front for the legacy planning scripts under plugins/engineering/scripts/:
 #   - extract-plan-impl.sh   → `hspec plan extract`
 #   - compute-waves-impl.sh  → `hspec plan waves`
+#   - create-plan-harness-pipeline-impl.sh → `hspec plan harness-pipeline`
 #
 # Business logic ports verbatim by shelling out — same args, same exit codes,
 # same stdout/stderr. Namespace owns only:
@@ -35,6 +36,8 @@ Subcommands:
   waves <PLAN.json>              Compute Kahn waves from canonical JSON
                                  (reads file or '-' for stdin).
   waves --from-plan <PLAN.md>    Shortcut: extract then compute waves.
+  harness-pipeline OUTPUT_PLAN_PATH REVIEWS_DIR [--phase PHASE_SLUG]
+                                 Run DeepSeek planning harness pipeline.
 
 Run `hspec plan <subcommand> --help` for subcommand-specific help.
 EOF
@@ -58,6 +61,17 @@ Usage:
   hspec plan waves <PLAN.json>       (use '-' to read JSON from stdin)
   hspec plan waves --from-plan <PLAN.md>
   hspec plan waves [--format json|text] ...
+EOF
+}
+
+cmd_plan_harness_pipeline_usage() {
+  cat <<'EOF'
+hspec plan harness-pipeline — run DeepSeek planning harness pipeline
+
+Usage:
+  hspec plan harness-pipeline OUTPUT_PLAN_PATH REVIEWS_DIR [--phase PHASE_SLUG]
+
+Sentinels on stdout: PASS | BLOCK | CAP_EXHAUSTED.
 EOF
 }
 
@@ -121,6 +135,20 @@ _cmd_plan_waves() {
   "${legacy}" "$@"
 }
 
+_cmd_plan_harness_pipeline() {
+  if [[ $# -eq 1 && ( "$1" == "--help" || "$1" == "-h" ) ]]; then
+    cmd_plan_harness_pipeline_usage
+    return 0
+  fi
+  local legacy
+  legacy="$(_cmd_plan_legacy_path create-plan-harness-pipeline-impl.sh)"
+  if [[ ! -f "${legacy}" ]]; then
+    printf 'hspec plan: legacy backend not found: %s\n' "${legacy}" >&2
+    return 1
+  fi
+  "${legacy}" "$@"
+}
+
 cmd_plan_main() {
   if [[ $# -eq 0 ]]; then
     cmd_plan_usage >&2
@@ -142,6 +170,9 @@ cmd_plan_main() {
       ;;
     waves)
       _cmd_plan_waves "$@"
+      ;;
+    harness-pipeline)
+      _cmd_plan_harness_pipeline "$@"
       ;;
     *)
       printf 'hspec plan: unknown subcommand %q\n' "${sub}" >&2

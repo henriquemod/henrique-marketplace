@@ -19,21 +19,9 @@ IFS=$'\n\t'
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SHIM="$SCRIPT_DIR/../create-plan-harness-pipeline-impl.sh"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
-
-PLAN_FORMAT_SRC="$REPO_ROOT/plugins/engineering/skills/hspec-create-plan/PLAN-FORMAT.md"
-VERDICT_FORMAT_SRC="$REPO_ROOT/plugins/engineering/skills/shared/VERDICT-FORMAT.md"
 
 if [[ ! -x "$SHIM" ]]; then
   echo "FATAL: shim nao encontrado/exec: $SHIM" >&2
-  exit 1
-fi
-if [[ ! -f "$PLAN_FORMAT_SRC" ]]; then
-  echo "FATAL: PLAN-FORMAT.md fonte nao encontrado: $PLAN_FORMAT_SRC" >&2
-  exit 1
-fi
-if [[ ! -f "$VERDICT_FORMAT_SRC" ]]; then
-  echo "FATAL: VERDICT-FORMAT.md fonte nao encontrado: $VERDICT_FORMAT_SRC" >&2
   exit 1
 fi
 
@@ -138,8 +126,8 @@ STUB_EOF
 }
 
 # setup_workspace TMPDIR
-# Cria um repo git temporario com .hspec/ + task fixtures + PLAN-FORMAT/VERDICT-FORMAT
-# nos caminhos absolutos esperados pelo briefing builder.
+# Cria um repo git temporario com .hspec/ + task fixtures, simulando um projeto
+# consumidor instalado: ele NAO contem plugins/engineering/.
 setup_workspace() {
   local tmp="$1"
   mkdir -p "$tmp"
@@ -148,11 +136,6 @@ setup_workspace() {
     git init -q
     git config user.email test@local
     git config user.name test
-    # PLAN-FORMAT e VERDICT-FORMAT precisam existir em paths relativos ao repo root
-    mkdir -p plugins/engineering/skills/hspec-create-plan
-    mkdir -p plugins/engineering/skills/shared
-    cp "$PLAN_FORMAT_SRC" plugins/engineering/skills/hspec-create-plan/PLAN-FORMAT.md
-    cp "$VERDICT_FORMAT_SRC" plugins/engineering/skills/shared/VERDICT-FORMAT.md
 
     # .hspec/state.json + task fixtures
     mkdir -p .hspec/tasks/stub-task
@@ -168,6 +151,10 @@ EOF
     cat >.hspec/tasks/stub-task/decisions.json <<'EOF'
 {"decisions":[]}
 EOF
+    if [[ -e plugins ]]; then
+      echo "setup_workspace: fixture consumidor nao deve conter plugins/" >&2
+      exit 90
+    fi
   )
 }
 
@@ -323,6 +310,48 @@ run_case_3
 
 # --- Caso 4: BLOCK ---
 run_case "case-4-BLOCK" "BLOCK" "BLOCK" 7
+
+# --- Caso 5: paths relativos sao resolvidos contra HSPEC_ROOT antes do briefing ---
+run_case_5() {
+  local name="case-5-relative-paths"
+  local seq="PASS"
+  local tmp; tmp="$(mktemp -d -t pipeline-branch.XXXXXX)"
+  setup_workspace "$tmp"
+  local stub_dir="$tmp/stub-bin"
+  local counter_file="$tmp/.codex-counter"
+  write_stub_hspec "$stub_dir" "$counter_file" "$seq"
+  local out_plan=".hspec/tasks/stub-task/PLAN.md"
+  local reviews_dir=".hspec/tasks/stub-task/reviews"
+  set +e
+  (
+    cd "$tmp"
+    PATH="$stub_dir:$PATH" DEEPSEEK_API_KEY=stub \
+      bash "$SHIM" "$out_plan" "$reviews_dir" \
+      >"$tmp/stdout.txt" 2>"$tmp/stderr.txt"
+  )
+  local rc=$?
+  set -e
+  local sentinel
+  sentinel="$(tail -n1 "$tmp/stdout.txt" 2>/dev/null || true)"
+  local ok=1
+  [[ "$sentinel" == "PASS" ]] || { ok=0; echo "[FAIL] $name: sentinela=$sentinel"; }
+  [[ "$rc" -eq 0 ]] || { ok=0; echo "[FAIL] $name: exit=$rc"; }
+  [[ -f "$tmp/.hspec/tasks/stub-task/PLAN.md" ]] || { ok=0; echo "[FAIL] $name: PLAN.md ausente"; }
+  [[ -f "$tmp/.hspec/tasks/stub-task/reviews/iter-1/review.json" ]] || { ok=0; echo "[FAIL] $name: review.json ausente"; }
+  if grep -q "OUTPUT_PLAN_PATH deve ser absoluto" "$tmp/stderr.txt"; then
+    ok=0
+    echo "[FAIL] $name: erro antigo de path absoluto reapareceu"
+  fi
+  if [[ "$ok" -eq 1 ]]; then
+    echo "[OK]   $name (exit=$rc sentinel=$sentinel relative paths ok)"
+    PASSES=$((PASSES + 1))
+  else
+    FAILS=$((FAILS + 1))
+    sed -n '1,60p' "$tmp/stderr.txt" >&2 || true
+  fi
+  rm -rf "$tmp"
+}
+run_case_5
 
 echo
 echo "Resultado: $PASSES passou(aram), $FAILS falhou(aram)."

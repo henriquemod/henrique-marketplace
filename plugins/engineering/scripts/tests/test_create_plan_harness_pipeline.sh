@@ -8,7 +8,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 LIB="$REPO_ROOT/plugins/engineering/scripts/lib/create-plan-harness-briefings.sh"
 SHIM="$REPO_ROOT/plugins/engineering/scripts/create-plan-harness-pipeline-impl.sh"
-PLAN_FORMAT="$REPO_ROOT/plugins/engineering/skills/hspec-create-plan/PLAN-FORMAT.md"
+HSPEC_BIN="$REPO_ROOT/plugins/engineering/bin/hspec"
+PLUGIN_ROOT="$REPO_ROOT/plugins/engineering"
 
 pass() { printf '  ok - %s\n' "$1"; }
 fail() { printf '  not ok - %s\n' "$1" >&2; exit 1; }
@@ -29,14 +30,18 @@ set -e
 [[ $rc -ne 0 ]] || fail "shim sem args deveria sair != 0 (rc=$rc)"
 pass "shim sem args saiu $rc (!=0)"
 
+# -------- 2b) public SDK subcommand exposes the shim --------
+echo "# 2b) hspec plan harness-pipeline --help"
+help_out="$(bash "$HSPEC_BIN" plan harness-pipeline --help)"
+echo "$help_out" | grep -q "hspec plan harness-pipeline" || fail "help nao mencionou harness-pipeline: $help_out"
+pass "hspec plan harness-pipeline --help OK"
+
 # -------- prepare tmp fixture --------
 TMPDIR_FIX="$(mktemp -d -t cpp-fix.XXXXXX)"
 cleanup() { rm -rf "$TMPDIR_FIX"; }
 trap cleanup EXIT
 
 mkdir -p "$TMPDIR_FIX/.hspec/tasks/test-slug"
-mkdir -p "$TMPDIR_FIX/plugins/engineering/skills/hspec-create-plan"
-cp "$PLAN_FORMAT" "$TMPDIR_FIX/plugins/engineering/skills/hspec-create-plan/PLAN-FORMAT.md"
 
 cat >"$TMPDIR_FIX/.hspec/state.json" <<'JSON'
 { "active_task": "test-slug" }
@@ -60,15 +65,17 @@ JSON
   git -c user.email=t@t -c user.name=t commit -q -m init
 )
 
+[[ ! -e "$TMPDIR_FIX/plugins" ]] || fail "fixture consumidor nao deve conter plugins/engineering"
+
 # -------- 3) missing DEEPSEEK_API_KEY -> exit 4 --------
 echo "# 3) DEEPSEEK_API_KEY ausente"
 set +e
-stderr_out="$(cd "$TMPDIR_FIX" && env -u DEEPSEEK_API_KEY bash "$SHIM" /tmp/p.md /tmp/r 2>&1 >/dev/null)"
+stderr_out="$(cd "$TMPDIR_FIX" && env -u DEEPSEEK_API_KEY bash "$HSPEC_BIN" plan harness-pipeline /tmp/p.md /tmp/r 2>&1 >/dev/null)"
 rc=$?
 set -e
 [[ $rc -eq 4 ]] || fail "esperado exit 4, obtido $rc; stderr: $stderr_out"
 echo "$stderr_out" | grep -q "DEEPSEEK_API_KEY" || fail "stderr nao mencionou DEEPSEEK_API_KEY: $stderr_out"
-pass "exit 4 + stderr menciona DEEPSEEK_API_KEY"
+pass "hspec plan harness-pipeline exit 4 + stderr menciona DEEPSEEK_API_KEY"
 
 # -------- 4) build_harness_plan_briefing happy path --------
 echo "# 4) build_harness_plan_briefing happy path"
@@ -83,16 +90,14 @@ echo "$brief_out" | jq -e '
   and .model == "deepseek-v4-pro"
   and .reasoning_effort == "max"
   and (.messages | length) >= 2
+  and (.messages[0].content | contains("<plan-format>"))
+  and (.messages[0].content | contains("# Plan Format"))
 ' >/dev/null || fail "briefing JSON nao casa: $brief_out"
 pass "briefing harness: provider/model/reasoning_effort/messages OK"
 
 # -------- 5) build_codex_review_briefing --------
 echo "# 5) build_codex_review_briefing"
 echo "# dummy plan" >/tmp/plan.md
-# VERDICT-FORMAT.md is also required by the codex builder — copy into fixture.
-mkdir -p "$TMPDIR_FIX/plugins/engineering/skills/shared"
-cp "$REPO_ROOT/plugins/engineering/skills/shared/VERDICT-FORMAT.md" \
-   "$TMPDIR_FIX/plugins/engineering/skills/shared/VERDICT-FORMAT.md"
 
 codex_out="$(
   cd "$TMPDIR_FIX"
@@ -104,8 +109,22 @@ echo "$codex_out" | jq -e '
   (.question | type) == "string"
   and (.success_criteria | type) == "array"
   and (.output_schema | type) == "string"
+  and (.output_schema | contains("\"verdict\""))
+  and (.context | contains("# Plan Format"))
 ' >/dev/null || fail "codex review briefing JSON nao casa: $codex_out"
 pass "codex review briefing: question/success_criteria/output_schema OK"
+
+# -------- 6) installed-layout Python import smoke --------
+echo "# 6) llm_harness import sem pacote plugins"
+TMP_IMPORT="$(mktemp -d -t cpp-import.XXXXXX)"
+import_out="$(
+  cd "$TMP_IMPORT"
+  PYTHONPATH="$PLUGIN_ROOT/shared/lib${PYTHONPATH:+:$PYTHONPATH}" \
+    python -c 'from llm_harness import run; print(run.__name__)'
+)"
+rm -rf "$TMP_IMPORT"
+[[ "$import_out" == "run" ]] || fail "import llm_harness falhou: $import_out"
+pass "llm_harness import OK sem plugins/engineering no cwd"
 
 echo "# all good"
 exit 0

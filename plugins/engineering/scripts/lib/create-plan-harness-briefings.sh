@@ -20,10 +20,20 @@ _cpb_err() {
   printf 'Erro: %s\n' "${1:-erro desconhecido}" >&2
 }
 
-# _cpb_repo_root — resolve a raiz do repo via git rev-parse. Retorna 1 se nao
-# estiver dentro de um repo git.
+# _cpb_repo_root — resolve a raiz do projeto consumidor via git rev-parse.
+# Retorna 1 se nao estiver dentro de um repo git.
 _cpb_repo_root() {
   git rev-parse --show-toplevel 2>/dev/null
+}
+
+# _cpb_plugin_root — resolve a raiz do plugin engineering instalado/fonte a
+# partir deste arquivo (scripts/lib/ -> plugin root). Nunca use repo_root para
+# artefatos do plugin: em instalacoes reais o projeto consumidor nao contem
+# plugins/engineering/.
+_cpb_plugin_root() {
+  local self_dir
+  self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || return 1
+  cd "$self_dir/../.." && pwd
 }
 
 # _cpb_is_abs <path> — retorna 0 se o caminho for absoluto (comeca com "/").
@@ -76,6 +86,9 @@ build_harness_plan_briefing() {
   local repo_root
   repo_root="$(_cpb_repo_root)" || { _cpb_err "nao foi possivel resolver a raiz do repo via git"; return 1; }
 
+  local plugin_root
+  plugin_root="$(_cpb_plugin_root)" || { _cpb_err "nao foi possivel resolver a raiz do plugin"; return 1; }
+
   local task_dir
   task_dir="$(_cpb_task_dir "$task_slug")" || { _cpb_err "diretorio da task nao encontrado: .hspec/tasks/$task_slug"; return 1; }
 
@@ -91,7 +104,7 @@ build_harness_plan_briefing() {
     fi
   done
 
-  local plan_format_md="$repo_root/plugins/engineering/skills/hspec-create-plan/PLAN-FORMAT.md"
+  local plan_format_md="$plugin_root/skills/hspec-create-plan/PLAN-FORMAT.md"
   if [[ ! -f "$plan_format_md" ]]; then
     _cpb_err "PLAN-FORMAT.md nao encontrado em $plan_format_md"
     return 1
@@ -294,6 +307,9 @@ build_codex_review_briefing() {
   local repo_root
   repo_root="$(_cpb_repo_root)" || { _cpb_err "nao foi possivel resolver a raiz do repo via git"; return 1; }
 
+  local plugin_root
+  plugin_root="$(_cpb_plugin_root)" || { _cpb_err "nao foi possivel resolver a raiz do plugin"; return 1; }
+
   local task_dir
   task_dir="$(_cpb_task_dir "$task_slug")" || { _cpb_err "diretorio da task nao encontrado: .hspec/tasks/$task_slug"; return 1; }
 
@@ -307,8 +323,8 @@ build_codex_review_briefing() {
     fi
   done
 
-  local plan_format_md="$repo_root/plugins/engineering/skills/hspec-create-plan/PLAN-FORMAT.md"
-  local verdict_format_md="$repo_root/plugins/engineering/skills/shared/VERDICT-FORMAT.md"
+  local plan_format_md="$plugin_root/skills/hspec-create-plan/PLAN-FORMAT.md"
+  local verdict_format_md="$plugin_root/skills/shared/VERDICT-FORMAT.md"
   if [[ ! -f "$plan_format_md" ]]; then
     _cpb_err "PLAN-FORMAT.md nao encontrado em $plan_format_md"
     return 1

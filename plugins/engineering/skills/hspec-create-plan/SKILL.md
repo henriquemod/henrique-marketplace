@@ -1,6 +1,6 @@
 ---
 name: hspec-create-plan
-description: Generates an executable PLAN.md (auto-detects single vs multi-phase) for a grilled hspec task via a 3-iteration revision loop with parallel feasibility + alignment judges. Per-execution engine selector (Step 1.6) lets the user choose between Claude + gsd-planner (legacy path) and DeepSeek-v4-pro + Codex review (harness path via plugins/engineering/scripts/create-plan-harness-pipeline-impl.sh). Use when active task is in `grilled` state and research/ui gates are satisfied (or skipped via --skip-research / --skip-ui-phase). Triggers (bilingual): "criar plano", "create the plan", "build a plan", "rodar create-plan", "transformar findings em plano", "usar deepseek pra planejar", "rodar plan com harness". Do NOT trigger when state != grilled, to execute the plan (use hspec-implement-plan), or to revise a completed plan unless explicitly asked.
+description: Generates an executable PLAN.md (auto-detects single vs multi-phase) for a grilled hspec task via a 3-iteration revision loop with parallel feasibility + alignment judges. Per-execution engine selector (Step 1.6) lets the user choose between Claude + gsd-planner (legacy path) and DeepSeek-v4-pro + Codex review (harness path via `hspec plan harness-pipeline`). Use when active task is in `grilled` state and research/ui gates are satisfied (or skipped via --skip-research / --skip-ui-phase). Triggers (bilingual): "criar plano", "create the plan", "build a plan", "rodar create-plan", "transformar findings em plano", "usar deepseek pra planejar", "rodar plan com harness". Do NOT trigger when state != grilled, to execute the plan (use hspec-implement-plan), or to revise a completed plan unless explicitly asked.
 ---
 
 <required_reading>
@@ -181,7 +181,7 @@ Resolve paths from the decomposition result:
 Invoke the harness shim (it drives the 3-iteration PASS/REVISE/BLOCK loop internally — decision #9):
 
 ```bash
-plugins/engineering/scripts/create-plan-harness-pipeline-impl.sh "$output_plan_path" "$reviews_dir" [--phase <phase-slug>]
+hspec plan harness-pipeline "$output_plan_path" "$reviews_dir" [--phase <phase-slug>]
 ```
 
 The shim writes `PLAN.md` to `$output_plan_path` and per-iteration verdicts under `$reviews_dir/iter-N/`. The orchestrator only reads the final sentinel emitted by the shim. Plan format MUST conform to [PLAN-FORMAT.md](./PLAN-FORMAT.md); verdict shape MUST conform to [plugins/engineering/skills/shared/VERDICT-FORMAT.md](../shared/VERDICT-FORMAT.md).

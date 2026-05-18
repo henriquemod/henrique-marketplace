@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # harness-dispatch-impl.sh — entrypoint para delegar execucao de um briefing a
-# plugins.engineering.shared.lib.llm_harness.run. Modelado em
+# llm_harness.run. Modelado em
 # research-dispatch-impl.sh: pt-BR, stderr para tudo informativo, stdout APENAS
 # com o caminho absoluto final retornado pelo harness Python.
 
@@ -8,6 +8,8 @@ set -euo pipefail
 IFS=$'\n\t'
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PLUGIN_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+export PYTHONPATH="$PLUGIN_ROOT/shared/lib${PYTHONPATH:+:$PYTHONPATH}"
 # shellcheck source=lib/hspec_common.sh
 source "$SCRIPT_DIR/lib/hspec_common.sh"
 
@@ -23,7 +25,7 @@ usage() {
 Uso:
   harness-dispatch-impl.sh <provider> <caminho-para-briefing.json>
 
-Executa o briefing via plugins.engineering.shared.lib.llm_harness.run e imprime
+Executa o briefing via llm_harness.run e imprime
 no stdout o caminho absoluto do artefato persistido.
 EOF
 }
@@ -86,7 +88,7 @@ export TASK_SLUG TASK_DIR
 # ---------- invoke harness ----------
 # Stdout do python e o caminho absoluto final; stderr passa direto.
 HARNESS_OUT_TMP="$(mktemp -t harness-dispatch-out.XXXXXX)"
-if ! python -c "from plugins.engineering.shared.lib.llm_harness import run; import sys; print(run(sys.argv[1]))" "$BRIEFING_PATH" >"$HARNESS_OUT_TMP"; then
+if ! python -c "from llm_harness import run; import sys; print(run(sys.argv[1]))" "$BRIEFING_PATH" >"$HARNESS_OUT_TMP"; then
   rm -f "$HARNESS_OUT_TMP"
   die "falha ao executar llm_harness.run para provider=$PROVIDER" 5
 fi
