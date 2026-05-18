@@ -219,6 +219,16 @@
         "decision:13",
         "research:20260518T171655Z-quais-so-os-modelos-deepseek-atualmente-publicados-em-especi"
       ]
+    },
+    {
+      "id": 15,
+      "question": "T-06: como tratar usage tokens, allowlist_root default, output_schema validation profundo e copy2 do artifact?",
+      "decision": "Implementacao com 4 minor deviations consolidadas: (a) tokens_in/tokens_out = 0 placeholder (streaming sem include_usage); (b) allowlist_root default os.getcwd() quando ausente no briefing; (c) output_schema = parse JSON + checagem de tipo (sem dep jsonschema); (d) shutil.copy2 para run_dir.path com falha silenciosa (output_path primario eh autoritativo).",
+      "rationale": "Todas as 4 sao escolhas defensivas que preservam o contrato do spec sem inflar deps nem introduzir falha em caminhos nao-criticos. Telemetry schema aceita zeros; allowlist_root opcional na briefing pede default sensato; jsonschema seria nova dep para validacao que o spec descreveu como text-as-JSON; falha na copia para run_dir nao deve quebrar o run.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-18T18:48:18Z",
+      "links_to": []
     }
   ]
 }
