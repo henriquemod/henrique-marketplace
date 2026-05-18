@@ -1,0 +1,3 @@
+- Engine choice lives on the existing AskUserQuestion surface inside `hspec-create-plan` instead of a persisted config flag, so the legacy Claude+gsd-planner path stays available as a no-friction fallback per execution.
+- Codex review reuses `hspec research dispatch codex` rather than becoming a harness provider — keeps the boundary D8 drew (harness ↔ OpenAI-compatible endpoints; dispatcher ↔ CLI subprocesses) and avoids touching the web-research dispatcher per D11.
+- The PASS/REVISE/BLOCK loop reuses `VERDICT-FORMAT.md` verbatim and escalates to the user via the `approve-revise-abort` pattern in `shared/GATES.md` on cap-hit, mirroring the existing plan-judge revision loop instead of inventing a parallel control surface.
