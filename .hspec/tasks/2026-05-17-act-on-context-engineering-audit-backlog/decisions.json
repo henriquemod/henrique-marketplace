@@ -140,6 +140,18 @@
       "phase": "implementation",
       "decided_at": "2026-05-18T00:46:51Z",
       "links_to": []
+    },
+    {
+      "id": 11,
+      "question": "T-04 SKILL.md ficou em 223 linhas vs alvo <220 do plano",
+      "decision": "Aceitar minor deviation; extração de Step 4 é verbatim",
+      "rationale": "Pre-size do parent era 287 (não 283 como o plano assumia). A redução de 64 linhas é exatamente o tamanho do Step 4 extraído. O intent do critério — comprovar que a extração landed — está cumprido; o miss de 3 linhas é threshold drift, não falha semântica.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-18T02:07:03Z",
+      "links_to": [
+        "phase-06/T-04"
+      ]
     }
   ]
 }

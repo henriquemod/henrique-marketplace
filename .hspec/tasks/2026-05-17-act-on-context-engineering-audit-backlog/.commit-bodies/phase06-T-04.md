@@ -1,0 +1,3 @@
+- Extrai Step 4 (transition resolution: cache + LLM inference + ambiguity AskUserQuestion) de `hspec-update-ticket/SKILL.md` para `TRANSITION-PROTOCOL.md`, cumprindo F-PD-05.
+- Mantém intactas as fixes upstream (Phase 02 path-drift `lib/` e Phase 04 referência a `shared/COMMIT-PROTOCOL.md`); extração é verbatim, sem mudança semântica.
+- Parent fica em 223 linhas (alvo do plano era <220); minor deviation registrada como decisão #11 — pre-size real (287) era maior que o que o plano assumia (283), de forma que a extração landed integralmente apesar do threshold drift.
