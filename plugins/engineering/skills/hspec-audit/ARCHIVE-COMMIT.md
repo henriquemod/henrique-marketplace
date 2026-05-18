@@ -8,17 +8,12 @@ This is commit point #2 of two. The sequence is intentionally ordered so the ren
 SLUG=$(jq -r .active_task .hspec/state.json)
 ```
 
-**B.2 — Author archive body at the pre-archive path.** Write `.hspec/tasks/${SLUG}/.commit-bodies/archive.md` using this template:
+**B.2 — Author archive body at the pre-archive path.** Write `.hspec/tasks/${SLUG}/.commit-bodies/archive.md` using 0-3 prose bullets:
 
 ```
-# archive: ${SLUG}
-
-## Final disposition
-- moved from .hspec/tasks/${SLUG}/ to .hspec/tasks/archived/${SLUG}/
-- cleared active_task in .hspec/state.json
-
-## Pointer
-- audit commit SHA: <AUDIT_SHA captured in Step 3.5>
+- Moved the completed task from `.hspec/tasks/${SLUG}/` to `.hspec/tasks/archived/${SLUG}/`.
+- Cleared `active_task` in `.hspec/state.json` so a fresh intake can start cleanly.
+- Preserved the audit handoff by chaining this archive to commit <AUDIT_SHA>.
 ```
 
 **B.3 — Perform the rename inline and clear active_task.** Equivalent to what `archive-task.sh` does (and per phase 01 decision #6, `archive-task.sh` does NOT commit), so the SKILL.md performs these mutations directly:
@@ -33,6 +28,7 @@ git add .hspec/state.json
 # chega ao archive com mutações unstaged. `git mv` preserva essas modificações como dirt no novo path; o `git add`
 # explícito abaixo é o que garante que o archive commit absorva tudo e o ``hspec tree assert-clean`` final passe.
 git add .hspec/tasks/archived/${SLUG}/state.json
+git add .hspec/tasks/archived/${SLUG}/.commit-bodies/archive.md
 ```
 
 Do NOT invoke `archive-task.sh` separately if it would duplicate this work. The point is that the `git mv` + root `state.json` edit + per-task `state.json` stage são todos STAGED no working tree antes do commit do archive. Não usar `git add -A` (arrasta lixo não relacionado).

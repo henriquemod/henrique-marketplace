@@ -27,3 +27,27 @@ _lint() {
   rm -f "${orphan}"
   [ "${rc}" -ne 0 ]
 }
+
+@test "lint-skills: slug placeholder in live --subject example produces non-zero exit" {
+  local target backup
+  target="${HSPEC_ROOT}/skills/hspec-new-task/SKILL.md"
+  backup="${HSPEC_TEST_TMPDIR}/SKILL.md.bak"
+  cp "${target}" "${backup}"
+  printf '\n```bash\nhspec commit run --stage=new-task --subject="chore(task): touch <slug>"\n```\n' >> "${target}"
+  run bash "$(_lint)"
+  local rc="$status"
+  mv "${backup}" "${target}"
+  [ "${rc}" -ne 0 ]
+}
+
+@test "lint-skills: H2 commit-body template produces non-zero exit" {
+  local target backup
+  target="${HSPEC_ROOT}/skills/hspec-update-ticket/SKILL.md"
+  backup="${HSPEC_TEST_TMPDIR}/SKILL.md.bak"
+  cp "${target}" "${backup}"
+  printf '\n## Ticket reference\n' >> "${target}"
+  run bash "$(_lint)"
+  local rc="$status"
+  mv "${backup}" "${target}"
+  [ "${rc}" -ne 0 ]
+}

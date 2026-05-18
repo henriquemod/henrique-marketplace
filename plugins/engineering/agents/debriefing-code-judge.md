@@ -14,7 +14,7 @@ The document is written in Brazilian Portuguese (pt-BR). You read pt-BR; you rea
 The invoking prompt will contain:
 
 1. **`<document>`** — the full `DEBRIEFING.md` markdown to audit.
-2. **`<diff>`** — the unified diff being defended (all commits prefixed with `[hspec/<slug>]`).
+2. **`<diff>`** — the unified diff being defended (the task-scoped commit range assembled by `hspec-audit`).
 3. **`<commit-log>`** — oneline commit list for the task.
 4. **`<verdict-schema>`** — inlined VERDICT-FORMAT.md.
 

@@ -42,6 +42,8 @@ Forbidden flags (anywhere):
   --amend, --no-verify, --no-gpg-sign, -c
 
 Notes:
+  - Stage the exact files first with `git add ...`. The namespace does NOT
+    auto-stage; it exits 24 when the index is empty.
   - --subject must already be a full Conventional Commits header. The
     namespace does NOT inject type/slug automatically.
   - No Spec-* trailers are emitted.
@@ -63,6 +65,7 @@ Exit codes (forwarded from commit-task-impl.sh):
   21  invalid --subject
   22  invalid body
   23  unknown --stage
+  24  no staged files
 EOF
 }
 

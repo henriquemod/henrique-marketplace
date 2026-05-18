@@ -46,7 +46,7 @@ At conclusion, asks via AskUserQuestion whether to archive the task immediately.
 
 1. `TASK.md`, `decisions.json`, `FINDINGS.md`, `PLAN.md` (or `ROADMAP.md` + `phases/*/PLAN.md`), `IMPLEMENTATION.md`.
 2. `CONTEXT.md` + `docs/adr/`.
-3. Git: `git log --oneline --grep="^\[hspec/<slug>\]"` + `git diff <first-sha>..<last-sha>` (or HEAD).
+3. Git: a task-scoped commit list (for example, `git log --oneline -- .hspec/tasks/<slug>`) plus `git diff <first-sha>..<last-sha>` (or HEAD).
 
 ## Step 1 — Write AUDIT.md
 
@@ -93,7 +93,7 @@ AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the
    Concrete example (for a task about commit enforcement):
 
    ```
-   docs(commits): registrar veredito do audit sobre enforcement de bodies
+   docs(commits): record verdict on body enforcement
    ```
 
 2. Author the commit body at `.hspec/tasks/<slug>/.commit-bodies/audit.md` using the new 0-3 bullet template. The previous structure (`## Verdict` + `## Findings` + `## Recommendations`) is collapsed into 1-3 prose bullets explaining the verdict, blockers, and follow-ups. Each bullet is prose — never a filename, never an H2 heading, never a PASS/FAIL list.
@@ -101,17 +101,17 @@ AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the
    Body shape (0 to 3 bullets max):
 
    ```
-   - veredito X porque Y
-   - blocker Z (se houver)
-   - follow-up W (se houver)
+   - verdict X because Y
+   - blocker Z (if any)
+   - follow-up W (if any)
    ```
 
    Concrete example body:
 
    ```
-   - veredito PASS: cadeia causal entre intent → decisões → código fechada sem chain breaks
-   - blocker: judge narrativa apontou que a seção 5 do AUDIT.md omite a decisão D-04 — reabrir antes de arquivar
-   - follow-up: revisitar o regex de validação de body num próximo ciclo se o cap de 3 bullets gerar fricção
+   - PASS verdict because the causal chain from intent to code closes without chain breaks.
+   - Blocker: the narrative judge flagged that section 5 omits decision D-04 and needs one more revision.
+   - Follow-up: revisit the body-validation regex in a future cycle if the three-bullet cap proves too tight.
    ```
 
    A body of zero bullets is legal when the audit verdict is trivially PASS with nothing to add.
@@ -123,6 +123,7 @@ AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the
    ```
    hspec state transition --to audited
    git add .hspec/tasks/<slug>/state.json
+   git add .hspec/tasks/<slug>/.commit-bodies/audit.md
    ```
 
    A inversão é deliberada: rodar `transition` DEPOIS do ``hspec commit run`` deixa o per-task `state.json` dirty no working tree, e o ``hspec tree assert-clean`` posterior falha. Transição antes + stage explícito faz o commit do audit absorver a mudança de status no mesmo objeto git.
@@ -132,7 +133,7 @@ AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the
    ```
    hspec commit run \
      --stage audit \
-     --subject "docs(commits): registrar veredito do audit sobre enforcement de bodies" \
+     --subject "docs(commits): record verdict on body enforcement" \
      --body-file .hspec/tasks/<slug>/.commit-bodies/audit.md
    ```
 
@@ -141,8 +142,8 @@ AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the
    ```
    hspec commit run \
      --stage audit \
-     --subject "docs(commits): registrar veredito do audit sobre enforcement de bodies" \
-     --body "- veredito PASS sem chain breaks"
+     --subject "docs(commits): record verdict on body enforcement" \
+     --body "- PASS verdict with no chain breaks."
    ```
 
    ``hspec commit run`` defaults `--type=docs` for the audit stage. `--stage audit` is consumed internally only — it selects the default type and drives the state transition; it is NEVER written into the commit message.

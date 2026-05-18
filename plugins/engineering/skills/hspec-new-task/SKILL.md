@@ -23,12 +23,14 @@ This skill is the entry point of the hspec flow — there is no prior task state
 
 ### Bootstrap
 
-1. Run `plugins/engineering/scripts/init-hspec.sh --idempotent`.
+1. Resolve the repository root first with `git rev-parse --show-toplevel`. If it fails, abort: this skill must run inside a git repository because the final step is an hspec commit.
+2. Run `plugins/engineering/scripts/init-hspec.sh --idempotent` with the repo root as the working directory.
+   - `init-hspec.sh` is intentionally **cwd-scoped**. It does NOT walk up to an existing `.hspec/`; the caller must point it at the repo root explicitly.
    - Garante que `.hspec/` existe com a estrutura mínima (`.hspec/state.json` com `{"active_task": null}` se ausente, `.hspec/tasks/` etc.).
    - É idempotente: rodar múltiplas vezes não destrói estado existente.
    - Se falhar, propague a stderr e aborte.
 
-2. Leia `.hspec/state.json`. Se `active_task` for não-nulo:
+3. Leia `.hspec/state.json` no repo root. Se `active_task` for não-nulo:
    - Leia `.hspec/tasks/<active_task>/state.json` para obter o `status` atual (via `hspec state get`).
    - Aborte com:
 
@@ -165,36 +167,48 @@ Once `TASK.md` and both `state.json` files have been written **and the user did 
 
 ### 1. (Optional) Author a commit body
 
-If the user provided non-trivial intent worth capturing in the commit message, author a body file at `.hspec/tasks/<dirname>/.commit-bodies/new-task.md` using this template:
+If the user provided non-trivial intent worth capturing in the commit message, author a body file at `.hspec/tasks/<dirname>/.commit-bodies/new-task.md` using 0-3 prose bullets:
 
 ```markdown
-# new-task: <slug>
-
-## Raw intent
-<one-line paraphrase of the user's raw intent>
-
-## Files created
-- .hspec/tasks/<dirname>/TASK.md
-- (any other files this skill created)
+- Captures the user's raw intent verbatim so the grill starts from the original request.
+- Seeds the task as initialized and records it as the active task for the workflow.
+- Preserves any ticket choice that should influence the next hspec stages.
 ```
 
 The body is **optional** for `new-task` — skip it for trivial scaffolds. When present, it MUST live at the exact path `.hspec/tasks/<dirname>/.commit-bodies/new-task.md`.
 
-### 2. Invoke ``hspec commit run``
+### 2. Stage the exact files created in this run
+
+From the repo root, stage the precise artifacts this skill created before invoking `hspec commit run`:
+
+```bash
+git add .hspec/state.json .hspec/config.json
+git add .hspec/tasks/<dirname>/TASK.md .hspec/tasks/<dirname>/state.json
+```
+
+If Step 1 wrote `.hspec/tasks/<dirname>/.commit-bodies/new-task.md`, stage it too:
+
+```bash
+git add .hspec/tasks/<dirname>/.commit-bodies/new-task.md
+```
+
+`hspec commit run` does **not** auto-stage and now exits `24` when the index is empty.
+
+### 3. Invoke ``hspec commit run``
 
 Run:
 
 ```bash
 hspec commit run \
   --stage=new-task \
-  --subject="scaffold task <slug>"
+  --subject="chore(task): scaffold intake artifacts"
 ```
 
 When the body file from step 1 exists, append `--body-file=.hspec/tasks/<dirname>/.commit-bodies/new-task.md`. Do **NOT** pass `--type` — it defaults to `chore`, which is correct for new-task.
 
 If ``hspec commit run`` exits non-zero, relay its diagnostic output and stop. Do not retry with raw `git commit`. Commit protocol: see `plugins/engineering/shared/COMMIT-PROTOCOL.md`.
 
-### 3. Assert clean tree (truly-final)
+### 4. Assert clean tree (truly-final)
 
 As the last action of this skill, invoke:
 

@@ -40,25 +40,18 @@ Use this only **before** implementation has started. Anything past `planned` mus
 3. **Remove task tree.** Execute `git rm -rf .hspec/tasks/<slug>/`. Relay the diagnostic output to the user (scripts emit en-US; translate when surfacing) em caso de falha e aborte sem commitar.
 4. **Reset active_task atomically.** Atualize `.hspec/state.json` setando `active_task = null` via `jq`, escrevendo num arquivo temporário e renomeando (`mv` / `os.rename`) por cima do destino. Nunca edite o arquivo in-place.
 5. **Stage state.** `git add .hspec/state.json`.
-6. **Commit dedicado.** Roteie pelo entry point estruturado `hspec commit run` com `--stage=nuke`. Subject Conventional Commits (sem prefixo `[hspec/<slug>]`, sem trailers). Body explicativo via `--body-file` apontando para `.hspec/tasks/<slug>/.commit-bodies/nuke.md` (preferido) OU inline via `--body`:
+6. **Commit dedicado.** Roteie pelo entry point estruturado `hspec commit run` com `--stage=nuke`. Subject Conventional Commits slug-free, sem trailers. Como a task tree já foi removida no Step 3, prefira body inline em 0-3 prose bullets:
 
    ```bash
    hspec commit run \
      --stage=nuke \
-     --subject "chore(hspec): nuke <slug>" \
-     --body-file=.hspec/tasks/<slug>/.commit-bodies/nuke.md
-   ```
-
-   Alternativa inline (quando não há body file pré-existente):
-
-   ```bash
-   hspec commit run \
-     --stage=nuke \
-     --subject "chore(hspec): nuke <slug>" \
-     --body "Destructive removal of pre-implementation hspec task. Recovery via git reflog / revert / checkout <sha>~1 -- .hspec/tasks/<slug>."
+     --subject "chore(task): remove abandoned task scaffold" \
+     --body $'- Removes the abandoned pre-implementation task and clears active_task.\n- Recovery remains git-native via reflog, revert, or checkout of the pre-nuke tree.'
    ```
 
    Nunca misture este commit com outras mudanças. NÃO use `git commit` direto.
+
+7. **Assert clean tree.** Como truly-final step, invoque `hspec tree assert-clean`. Se falhar, surface o diagnóstico e não faça commits adicionais por cima da sujeira.
 
 Após a destruição, o stderr aponta o operador para [`RECOVERY.md`](./RECOVERY.md) — procedimento detalhado de reflog/revert/checkout é lazy-loaded só quando reverter é necessário.
 

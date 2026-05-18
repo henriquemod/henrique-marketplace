@@ -111,13 +111,20 @@ git mv .hspec/tasks/<OLD>/ .hspec/tasks/<NEW>/
 
 Atualizar `.hspec/state.json` setando `active_task = "<NEW>"` via `jq` atomic write.
 
-`git add .hspec/state.json` e commitar via ``hspec commit run``:
+Stage the exact mutated files before the commit:
+
+```bash
+git add .hspec/state.json
+git add .hspec/tasks/<NEW>/state.json
+```
+
+Then commit via ``hspec commit run``:
 
 ```bash
 hspec commit run \
   --stage=open-ticket \
-  --subject "chore(hspec): link ticket <TICKET> for <NEW>" \
-  --body "Linked Jira <TICKET>. Folder renamed from <OLD> to <NEW>."
+  --subject "chore(jira): link active task to ticket" \
+  --body $'- Persisted Jira metadata for <TICKET> in the active task state.\n- Renamed the task directory from <OLD> to <NEW> so the ticket key becomes the durable prefix.'
 ```
 
 ### 7. Reportar sucesso

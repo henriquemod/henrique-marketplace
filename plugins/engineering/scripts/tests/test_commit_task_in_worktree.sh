@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Non-regression: commit-task.sh + find_hspec_root work when cwd is inside
+# Non-regression: commit-task-impl.sh + find_hspec_root work when cwd is inside
 # a git worktree of the main repo, and the new structured-only CLI contract
 # is enforced (no Spec-* trailers, no slug-in-subject, no stage-name-in-subject,
 # no H2 lines or filename-bullets in body).
@@ -8,7 +8,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Test file lives in scripts/tests/, scripts themselves live one level up.
 SCRIPTS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-COMMIT_TASK="$SCRIPTS_DIR/commit-task.sh"
+COMMIT_TASK="$SCRIPTS_DIR/commit-task-impl.sh"
 COMMON_SH="$SCRIPTS_DIR/lib/hspec_common.sh"
 
 [[ -x "$COMMIT_TASK" ]] || { echo "FAIL: $COMMIT_TASK não executável" >&2; exit 1; }
@@ -77,8 +77,8 @@ echo "Case 1: find_hspec_root dentro da worktree"
   git config commit.gpgsign false
 )
 
-# --- Caso 2: commit-task.sh dentro da worktree usa o novo CLI estruturado
-echo "Case 2: commit-task.sh --stage --subject dentro da worktree"
+# --- Caso 2: commit-task-impl.sh dentro da worktree usa o novo CLI estruturado
+echo "Case 2: commit-task-impl.sh --stage --subject dentro da worktree"
 (
   cd "$WT"
   echo "from worktree" > wt-file.txt
@@ -130,7 +130,24 @@ echo "Case 2: commit-task.sh --stage --subject dentro da worktree"
   fi
 )
 
-# Helper to assert a commit-task.sh invocation rejects (non-zero) AND produces no new commit.
+# --- Caso 2b: índice vazio → exit 24 com orientação de stage
+echo "Case 2b: commit-task-impl.sh rejeita índice vazio com exit 24"
+(
+  cd "$WT"
+  before="$(git rev-parse HEAD)"
+  set +e
+  err_out="$("$COMMIT_TASK" --stage grill --subject "feat(commits): explain staged preflight" 2>&1)"
+  rc=$?
+  set -e
+  after="$(git rev-parse HEAD)"
+  if [[ $rc -eq 24 && "$before" == "$after" && "$err_out" == *"nenhum arquivo staged"* && "$err_out" == *"git add <paths>"* ]]; then
+    pass "índice vazio retorna 24 sem criar commit"
+  else
+    fail "esperado rc=24, HEAD estável e dica de stage; obtido rc=$rc before=$before after=$after err=$err_out"
+  fi
+)
+
+# Helper to assert a commit-task-impl.sh invocation rejects (non-zero) AND produces no new commit.
 assert_reject() {
   local label="$1"; shift
   local stage_file_marker="$WT/.reject-marker-$RANDOM"
@@ -202,7 +219,7 @@ echo "Case 7: --slug bypassa active_task quando limpo (stage archive)"
   jq '.active_task = null' .hspec/state.json > .hspec/state.json.tmp && mv .hspec/state.json.tmp .hspec/state.json
   git add .hspec/state.json
 
-  # Without --slug, commit-task.sh must reject (no active task).
+  # Without --slug, commit-task-impl.sh must reject (no active task).
   set +e
   err_out="$("$COMMIT_TASK" --stage archive --subject "chore(task): archive task" 2>&1)"
   rc_no_slug=$?
@@ -250,7 +267,7 @@ echo "Case 7: --slug bypassa active_task quando limpo (stage archive)"
 # schema/orquestração do binário do subagente, que vive fora deste teste.
 # =============================================================================
 
-HSPEC_STATE_SH="$SCRIPTS_DIR/hspec-state.sh"
+HSPEC_STATE_SH="$SCRIPTS_DIR/hspec-state-impl.sh"
 WORKTREE_HELPERS_SH="$SCRIPTS_DIR/worktree-helpers.sh"
 [[ -x "$HSPEC_STATE_SH" ]]      || { echo "FAIL: $HSPEC_STATE_SH não executável" >&2; exit 1; }
 [[ -f "$WORKTREE_HELPERS_SH" ]] || { echo "FAIL: $WORKTREE_HELPERS_SH ausente" >&2; exit 1; }
@@ -341,7 +358,7 @@ setup_rebase_fixture
     fail ".hspec-rebase-conflict.json não deveria existir no happy-path"
   fi
 
-  # Transição de stage committed -> rebased via hspec-state.sh, executado a
+  # Transição de stage committed -> rebased via hspec-state-impl.sh, executado a
   # partir do repo principal (o orquestrador opera de TD, não da worktree).
   if (cd "$REBASE_TD" && "$HSPEC_STATE_SH" set-worktree-stage --task-id T-01 --stage rebased) >/dev/null 2>&1; then
     pass "set-worktree-stage committed -> rebased aceito"

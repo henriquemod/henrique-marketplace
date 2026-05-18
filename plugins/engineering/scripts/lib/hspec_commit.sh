@@ -236,21 +236,36 @@ hspec_pedagogical_error() {
       12)
         echo "Problema: subject termina com ponto final."
         ;;
+      24)
+        echo "Problema: nenhum arquivo staged no índice."
+        echo "Stage os arquivos exatos com \`git add <paths>\` antes de re-invocar o commit."
+        ;;
       *)
         echo "Problema: ${context:-erro de validação no commit hspec}."
         ;;
     esac
-    if [[ -n "$context" && "$code" =~ ^(10|11|12)$ ]]; then
+    if [[ -n "$context" && "$code" =~ ^(10|11|12|24)$ ]]; then
       echo "Contexto: ${context}"
     fi
     echo ""
-    echo "Invocação corrigida (exemplo):"
-    echo "  hspec commit run \\"
-    echo "    --stage <stage> \\"
-    echo "    --type <feat|fix|chore|docs|refactor|test|perf|build|ci|style|revert> \\"
-    echo "    --subject \"<conventional commits header completo>\" \\"
-    echo "    [--body \"<corpo opcional>\" | --body-file <path>] \\"
-    echo "    [--plan-task <id>]"
+    if [[ "$code" == "24" ]]; then
+      echo "Sequência corrigida (exemplo):"
+      echo "  git add <paths>"
+      echo "  hspec commit run \\"
+      echo "    --stage <stage> \\"
+      echo "    --type <feat|fix|chore|docs|refactor|test|perf|build|ci|style|revert> \\"
+      echo "    --subject \"<conventional commits header completo>\" \\"
+      echo "    [--body \"<corpo opcional>\" | --body-file <path>] \\"
+      echo "    [--plan-task <id>]"
+    else
+      echo "Invocação corrigida (exemplo):"
+      echo "  hspec commit run \\"
+      echo "    --stage <stage> \\"
+      echo "    --type <feat|fix|chore|docs|refactor|test|perf|build|ci|style|revert> \\"
+      echo "    --subject \"<conventional commits header completo>\" \\"
+      echo "    [--body \"<corpo opcional>\" | --body-file <path>] \\"
+      echo "    [--plan-task <id>]"
+    fi
     echo ""
     echo "Lembrete: NÃO use git commit direto, re-invoque \`hspec commit run\` com a correção."
     echo "===================================================================="

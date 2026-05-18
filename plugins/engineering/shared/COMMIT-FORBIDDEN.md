@@ -13,12 +13,10 @@ mechanically rejected by the SDK (`hspec commit run` →
 - **Slug-in-scope.** Subjects like
   `docs(2026-05-17-revisar-enforcement-de-commits-hspec): ...` are
   forbidden. The scope is thematic
-  (e.g. `docs(commits): ...`), never the task slug. The SDK already
-  carries the slug in the `[hspec/<slug>]` prefix.
+  (e.g. `docs(commits): ...`), never the task slug.
 - **Stage-name-in-subject.** The standalone tokens `grill`, `audit`,
-  `implement`, `implement-plan`, `plan`, `new-task`, `archive`,
-  `update-ticket`, `pr-review`, `nuke`, and `open-ticket` MUST NOT
-  appear as bare words in the subject. The stage flag
+  `implement`, `implement-plan`, `plan`, `debrief`, and `pr-review`
+  MUST NOT appear as bare words in the subject. The stage flag
   (`--stage <X>`) is an internal trigger; it never bleeds into message
   text.
 - **Subjects of the form `<stage> T-XX: ...` or `<stage>: ...`.** Use
@@ -46,7 +44,8 @@ mechanically rejected by the SDK (`hspec commit run` →
   never in the commit body.
 - **Bodies exceeding three bullets.** The contract is 0–3 prose
   bullets; a 0-bullet body is legal when the subject alone carries the
-  rationale.
+  rationale. The current runtime warns on 4–5 bullets and hard-rejects
+  6+, so live docs and skills MUST stay within the 0–3 contract.
 
 ## Canonical trailer format
 
@@ -62,7 +61,8 @@ This finalises the drift the audit flagged in F-DUP-02 between
 `Spec-Plan-Task:` (hspec-create-plan). Tie-breaker chosen: the form
 actually emitted by the SDK's `hspec commit run` template, which is
 **no trailer at all**. The four source skills are converging on
-abolition rather than picking one of the three variants.
+abolition rather than picking one of the three variants; the SDK no
+longer emits trailer metadata as part of the commit contract.
 
 ## Examples
 

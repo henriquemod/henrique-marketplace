@@ -13,10 +13,10 @@
 
 cases:
   - skill: hspec-new-task
-    invocation: bin/hspec state --help
+    invocation: bin/hspec commit --help
     expected_exit: 0
-    stdout_regex: 'hspec state'
-    notes: 'SKILL.md-only; new-task bootstraps state.json via hspec state — smoke validates the state namespace responds.'
+    stdout_regex: 'hspec commit'
+    notes: 'SKILL.md-only; new-task bootstraps via init-hspec.sh at the repo root, stages the created artifacts explicitly, and finishes through hspec commit — smoke validates the commit namespace responds.'
 
   - skill: hspec-grill
     invocation: bin/hspec decision --help

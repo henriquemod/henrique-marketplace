@@ -49,7 +49,7 @@ After the last wave and state transition:
 
 1. Verify `IMPLEMENTATION.md` exists with wave summary.
 2. Verify `.hspec/tasks/<active>/state.json` is `{"status": "implemented", ...}`.
-3. Verify at least one commit with `[hspec/<slug>]` prefix exists in `git log`.
+3. Verify at least one task-scoped commit exists in git history (for example, `git log --oneline -- .hspec/tasks/<slug>`).
 
 Final output to user:
 

@@ -63,7 +63,7 @@ Pull from plan-reviews/iter-N/{feasibility,alignment}.json.>
 <Per task: minor deviations auto-recorded as decisions; major deviations that paused for user input.>
 
 **Commits:**
-<git log --oneline output filtered to [hspec/<slug>], or quoted summary>
+<task-scoped git log output (for example `git log --oneline -- .hspec/tasks/<slug>`), or quoted summary>
 
 ## 5. Causal trace
 
@@ -97,7 +97,7 @@ What lessons apply to future tasks. This is the bridge to DEBRIEFING.md
 
 3. **Section 2-4 link to `decisions.json` ids**, not paraphrase them. The audit is an index over decisions.json, not a duplicate.
 
-4. **Commit list reflects reality** — pulled from `git log --oneline --grep="^\[hspec/<slug>\]"`. Never fabricated.
+4. **Commit list reflects reality** — pulled from the task-scoped git history assembled by `hspec-audit` (for example `git log --oneline -- .hspec/tasks/<slug>`). Never fabricated.
 
 5. **No new decisions in AUDIT.md.** Audit reports; it does not decide.
 

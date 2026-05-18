@@ -31,6 +31,7 @@
 #   21 = invalid --subject (length / period / leak / forbidden token)
 #   22 = invalid body (H2 / too many bullets / filename-like bullet / missing required)
 #   23 = unknown --stage
+#   24 = no staged files
 
 set -euo pipefail
 
@@ -52,6 +53,8 @@ Stages válidos: new-task, grill, create-plan, plan, implement-plan, implement,
 Flags proibidas: --amend, --no-verify, --no-gpg-sign, -c.
 
 Notas:
+  - Stage os arquivos exatos com `git add ...` antes do commit. O script NÃO
+    faz auto-stage; se o índice estiver vazio, sai 24 com orientação explícita.
   - O --subject deve ser o header Conventional Commits completo
     (ex.: "feat(commits): refactor body validator"). O script NÃO injeta
     type/slug automaticamente.
@@ -120,6 +123,13 @@ done
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   echo "Erro: não está dentro de um repositório git" >&2
   exit 7
+fi
+
+# ---------- staged-index preflight ----------
+if git diff --cached --quiet --exit-code; then
+  echo "Erro: nenhum arquivo staged no índice" >&2
+  hspec_pedagogical_error 24 "nenhum arquivo staged; rode git add nos arquivos exatos antes de re-invocar o commit"
+  exit 24
 fi
 
 # ---------- helper: resolve active slug from .hspec/state.json ----------

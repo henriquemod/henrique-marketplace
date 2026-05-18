@@ -15,6 +15,7 @@ warning when applicable.
 The canonical SDK invocation for every hspec stage commit is:
 
 ```bash
+git add <paths>
 hspec commit run \
   --stage <stage> \
   --subject "<type>(<thematic-scope>): <thematic-description>" \
@@ -30,7 +31,13 @@ hspec tree assert-clean
 The body is sourced from `.hspec/tasks/<slug>/.commit-bodies/<stage>.md`
 when present (preferred). An inline `--body "..."` override is permitted
 when no on-disk body is needed; do NOT pass both `--body` and
-`--body-file`.
+`--body-file`. The contract is 0-3 prose bullets: no H2 headings, no
+filename bullets, no PASS/FAIL checklists.
+
+The files to commit MUST already be staged before `hspec commit run`.
+The SDK does not auto-stage and does not inject type/slug/prefixes into
+the header. If the index is empty, `hspec commit run` exits `24` with a
+pedagogical "stage files first" diagnostic.
 
 As of phase 06 (B-05 / T-17), the legacy deprecation shims
 (`commit-task.sh`, `assert-clean-tree.sh`, and seven peers) have been
@@ -47,14 +54,14 @@ re-run. Do NOT fall back to `git add` + `git commit`.
 ## Hard rules
 
 - **Never run `git commit` directly during an hspec stage.** Every stage
-  commit goes through `hspec commit run`. The SDK owns prefix derivation,
-  body validation, and subject normalization.
+  commit goes through `hspec commit run`. The SDK owns stage-aware body
+  validation, slug leak checks, and subject normalization.
 - **Never bypass `--stage` gating.** The stage flag drives default type,
-  prefix, allowed subjects, and body validation. Omitting it is a usage
+  default body-file lookup, and body validation. Omitting it is a usage
   error (exit 2).
-- **Never hand-craft the commit-message prefix.** The prefix
-  `[hspec/<slug>]` is derived by the SDK from `active_task`; skills that
-  emit it manually break the audit's `git log` filter.
+- **Always stage the exact files before invoking the SDK.** `hspec commit run`
+  commits only what is already in the index; it does not auto-stage and
+  it exits `24` when nothing is staged.
 - **Never run `git commit --amend` to fix a per-stage commit.** Re-run
   `hspec commit run` after fixing the underlying problem, or open a
   follow-up task.

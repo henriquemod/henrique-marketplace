@@ -64,6 +64,16 @@ EOF
   [ "$status" -eq 2 ]
 }
 
+@test "commit run with empty index exits 24 with staging guidance" {
+  _seed_git_and_hspec "test-slug" "implementing"
+  run hspec commit run \
+    --stage implement \
+    --subject "feat(core): add hello file"
+  [ "$status" -eq 24 ]
+  assert_output --partial "nenhum arquivo staged"
+  assert_output --partial "git add <paths>"
+}
+
 # --- end-to-end commit through dispatch ------------------------------------
 
 @test "commit run --stage + --subject produces a real git commit" {

@@ -123,32 +123,26 @@ Sem markdown, sem múltiplas linhas, sem mencionar paths internos, scripts, ou I
 
 Após o Step 5 emitir a linha de sucesso, este skill **DEVE** materializar o sync como um commit atômico via `hspec commit run --stage=update-ticket`. Commit protocol: see `plugins/engineering/shared/COMMIT-PROTOCOL.md`.
 
-### 6.1 — Autor do body source (REQUIRED)
+### 6.1 — Author the body source (REQUIRED)
 
-Escreve `.hspec/tasks/<slug>/.commit-bodies/ticket.md` (overwrite a cada rerun) usando exatamente este template — body é **obrigatório** (decisão 3, sem fallback opcional):
+Escreve `.hspec/tasks/<slug>/.commit-bodies/update-ticket.md` (overwrite a cada rerun) usando 0-3 prose bullets — body é **obrigatório** (decisão 3, sem fallback opcional):
 
 ```
-# update-ticket: <slug>
-
-## Ticket reference
-- system: linear or jira or github
-- id: TICKET-ID
-- url: <url if available>
-
-## Sync summary
-<one paragraph: what changed in the ticket as a result of this sync; or "no remote change, local mirror refreshed">
-
-## Local artifacts touched
-- <path>
+- Posted Jira comment <comment_id> summarizing the shipped behavior for stakeholders.
+- Transitioned the linked ticket to <to_status> after the sync.   # omit when --no-transition or no-op
+- Refreshed the local Jira mirror after the remote update.        # omit when nothing new was persisted
 ```
 
-Preencher determinísticamente a partir do state:
+Preencher determinísticamente a partir do state e do resultado do Step 4/5. Cada bullet deve ser prose, nunca heading, nunca lista de filenames, nunca checklist PASS/FAIL.
 
-- `system` — `jira` neste skill (futuras variantes podem emitir `linear`/`github`).
-- `id` — `state.jira.ticket`.
-- `url` — `<JIRA_URL>/browse/<TICKET>` se disponível, caso contrário omitir a linha.
-- `Sync summary` — uma frase: comment_id postado + transição aplicada (ou "transição pulada" / "no-op").
-- `Local artifacts touched` — lista de paths efetivamente mutados (`.hspec/tasks/<slug>/state.json` sempre; outros conforme o run).
+Before the commit, stage the exact local artifacts produced by this sync:
+
+```bash
+git add .hspec/tasks/<slug>/state.json
+git add .hspec/tasks/<slug>/.commit-bodies/update-ticket.md
+```
+
+Do **not** stage `.hspec/tasks/<slug>/.update-ticket-comment.txt`; it is a throwaway runtime file, not a durable artifact.
 
 ### 6.2 — Invocar `hspec commit run`
 
@@ -157,11 +151,11 @@ Executa:
 ```
 hspec commit run \
   --stage=update-ticket \
-  --subject="sync ticket TICKET-ID for <slug>" \
-  --body-file=.hspec/tasks/<slug>/.commit-bodies/ticket.md
+  --subject="chore(jira): sync shipped status to linked ticket" \
+  --body-file=.hspec/tasks/<slug>/.commit-bodies/update-ticket.md
 ```
 
-Defaults para `--type=chore`. Substituir `TICKET-ID` e `<slug>` pelos valores reais do state. o diagnóstico do script é emitido em en-US; o agente traduz ao relatar ao usuário; falha aborta o skill.
+Defaults para `--type=chore`. O subject deve permanecer slug-free e já ser um header Conventional Commits completo; o diagnóstico do script é emitido em en-US; o agente traduz ao relatar ao usuário; falha aborta o skill.
 
 ### 6.3 — `hspec tree assert-clean` (truly-final)
 
@@ -182,7 +176,7 @@ Se a árvore não estiver limpa após o commit, surface a saída verbatim e abor
 5. **Inferência semântica de transição é o ÚNICO passo gerativo** desta skill. Geração do corpo do comentário segue template fixo de 4 seções; tudo mais é determinístico.
 6. **`--no-transition` desliga APENAS o Step 4** — Steps 1, 2 e 3 (resolve, draft, post) executam normalmente.
 7. **Diagnóstico dos scripts Python é emitido em en-US** — o agente traduz para pt-BR ao relatar ao usuário, sem reformatar, resumir ou engolir o conteúdo. Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
-8. **Never run `git commit` directly** — proibido invocar `git commit`/`git commit -m`/`git commit --amend` ou qualquer variação manual. O commit do sync **DEVE** passar por ``hspec commit run` --stage=update-ticket` com `--body-file` apontando para `.hspec/tasks/<slug>/.commit-bodies/ticket.md`. Após o commit, ``hspec tree assert-clean`` é o truly-final step e do NOT pular sob nenhuma circunstância.
+8. **Never run `git commit` directly** — proibido invocar `git commit`/`git commit -m`/`git commit --amend` ou qualquer variação manual. O commit do sync **DEVE** passar por ``hspec commit run` --stage=update-ticket` com `--body-file` apontando para `.hspec/tasks/<slug>/.commit-bodies/update-ticket.md`. Após o commit, ``hspec tree assert-clean`` é o truly-final step e do NOT pular sob nenhuma circunstância.
 
 ## File outputs
 

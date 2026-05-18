@@ -6,6 +6,8 @@
 #   E2. Every relative .md reference inside SKILL.md / companions resolves.
 #   E3. Every companion .md (not SKILL.md / README.md) is inbound-referenced
 #       from at least one file inside the same skill folder OR from shared/.
+#   E4. Live skill docs do not reference deleted script shims by basename.
+#   E5. Commit-contract examples in live skills/shared docs match the current SDK.
 #   W1. Companion filenames not matching a known convention -> warning only.
 #
 # Output: one diagnostic per line on stderr, prefixed with severity + check id.
@@ -34,6 +36,28 @@ emit_warn() {
   local code="$1"; shift
   echo "WARN[${code}] $*" >&2
   warnings=$((warnings + 1))
+}
+
+require_snippet() {
+  local file="$1" snippet="$2" message="$3"
+  if [[ ! -f "$file" ]]; then
+    emit_error "E5" "missing file for commit-contract check: $file"
+    return
+  fi
+  if ! grep -Fq -- "$snippet" "$file"; then
+    emit_error "E5" "$message (missing snippet in $file)"
+  fi
+}
+
+forbid_snippet() {
+  local file="$1" snippet="$2" message="$3"
+  if [[ ! -f "$file" ]]; then
+    emit_error "E5" "missing file for commit-contract check: $file"
+    return
+  fi
+  if grep -Fq -- "$snippet" "$file"; then
+    emit_error "E5" "$message (forbidden snippet in $file)"
+  fi
 }
 
 # -----------------------------------------------------------------------------
@@ -153,6 +177,116 @@ while IFS= read -r companion; do
     emit_error "E3" "orphan companion (no inbound ref): $companion"
   fi
 done < <(find "${SKILLS_DIR}" -type f -name '*.md' -not -name 'SKILL.md' -not -name 'README.md')
+
+# -----------------------------------------------------------------------------
+# E5 — commit-contract examples in live skills/docs
+#   Guard against the documented drift that broke `hspec commit` consumers:
+#     - slug placeholders inside live `--subject` examples
+#     - H2/file-list commit-body templates in the affected skills
+#     - missing explicit staging guidance in the canonical docs
+# -----------------------------------------------------------------------------
+_commit_contract_docs=(
+  "${SKILLS_DIR}/hspec-new-task/SKILL.md"
+  "${SKILLS_DIR}/hspec-update-ticket/SKILL.md"
+  "${SKILLS_DIR}/hspec-open-ticket/SKILL.md"
+  "${SKILLS_DIR}/hspec-nuke/SKILL.md"
+  "${SKILLS_DIR}/hspec-audit/ARCHIVE-COMMIT.md"
+  "${PLUGIN_ROOT}/shared/COMMIT-PROTOCOL.md"
+  "${PLUGIN_ROOT}/shared/COMMIT-FORBIDDEN.md"
+  "${PLUGIN_ROOT}/scripts/README.md"
+)
+
+while IFS= read -r hit; do
+  [[ -z "$hit" ]] && continue
+  emit_error "E5" "slug placeholder leaked into live --subject example: ${hit}"
+done < <(grep -nHE -- '--subject(=|[[:space:]]+)\"[^\"]*(<slug>|<NEW>|\$\{SLUG\})[^\"]*\"' "${_commit_contract_docs[@]}" 2>/dev/null || true)
+
+require_snippet "${SKILLS_DIR}/hspec-new-task/SKILL.md" \
+  'git add .hspec/state.json .hspec/config.json' \
+  'new-task must stage repo-root artifacts before hspec commit'
+require_snippet "${SKILLS_DIR}/hspec-new-task/SKILL.md" \
+  '--subject="chore(task): scaffold intake artifacts"' \
+  'new-task must use a slug-free conventional subject example'
+forbid_snippet "${SKILLS_DIR}/hspec-new-task/SKILL.md" \
+  '# new-task: <slug>' \
+  'new-task commit-body template must not use markdown headings'
+forbid_snippet "${SKILLS_DIR}/hspec-new-task/SKILL.md" \
+  '## Files created' \
+  'new-task commit-body template must not use file-list headings'
+forbid_snippet "${SKILLS_DIR}/hspec-new-task/SKILL.md" \
+  '- .hspec/tasks/<dirname>/TASK.md' \
+  'new-task commit-body template must not use filename bullets'
+
+require_snippet "${SKILLS_DIR}/hspec-open-ticket/SKILL.md" \
+  'git add .hspec/tasks/<NEW>/state.json' \
+  'open-ticket must stage the renamed task state before commit'
+require_snippet "${SKILLS_DIR}/hspec-open-ticket/SKILL.md" \
+  '--subject "chore(jira): link active task to ticket"' \
+  'open-ticket must use a slug-free conventional subject example'
+forbid_snippet "${SKILLS_DIR}/hspec-open-ticket/SKILL.md" \
+  'link ticket <TICKET> for <NEW>' \
+  'open-ticket must not document slug-bearing commit subjects'
+
+require_snippet "${SKILLS_DIR}/hspec-update-ticket/SKILL.md" \
+  '.commit-bodies/update-ticket.md' \
+  'update-ticket must use the stage-named commit-body path'
+require_snippet "${SKILLS_DIR}/hspec-update-ticket/SKILL.md" \
+  '--subject="chore(jira): sync shipped status to linked ticket"' \
+  'update-ticket must use a slug-free conventional subject example'
+forbid_snippet "${SKILLS_DIR}/hspec-update-ticket/SKILL.md" \
+  '## Ticket reference' \
+  'update-ticket commit-body template must not use markdown headings'
+forbid_snippet "${SKILLS_DIR}/hspec-update-ticket/SKILL.md" \
+  '## Sync summary' \
+  'update-ticket commit-body template must not use markdown headings'
+forbid_snippet "${SKILLS_DIR}/hspec-update-ticket/SKILL.md" \
+  '## Local artifacts touched' \
+  'update-ticket commit-body template must not use markdown headings'
+forbid_snippet "${SKILLS_DIR}/hspec-update-ticket/SKILL.md" \
+  '.commit-bodies/ticket.md' \
+  'update-ticket must not document the legacy ticket.md body path'
+forbid_snippet "${SKILLS_DIR}/hspec-update-ticket/SKILL.md" \
+  '--subject="sync ticket TICKET-ID for <slug>"' \
+  'update-ticket must not document slug-bearing commit subjects'
+
+require_snippet "${SKILLS_DIR}/hspec-nuke/SKILL.md" \
+  '--subject "chore(task): remove abandoned task scaffold"' \
+  'nuke must use a slug-free conventional subject example'
+require_snippet "${SKILLS_DIR}/hspec-nuke/SKILL.md" \
+  'hspec tree assert-clean' \
+  'nuke must end with a clean-tree assertion'
+forbid_snippet "${SKILLS_DIR}/hspec-nuke/SKILL.md" \
+  '.commit-bodies/nuke.md' \
+  'nuke must not point body-file examples into the deleted task tree'
+forbid_snippet "${SKILLS_DIR}/hspec-nuke/SKILL.md" \
+  'chore(hspec): nuke <slug>' \
+  'nuke must not document slug-bearing commit subjects'
+
+require_snippet "${SKILLS_DIR}/hspec-audit/ARCHIVE-COMMIT.md" \
+  'git add .hspec/tasks/archived/${SLUG}/.commit-bodies/archive.md' \
+  'archive companion must stage the moved body file before commit'
+forbid_snippet "${SKILLS_DIR}/hspec-audit/ARCHIVE-COMMIT.md" \
+  '## Final disposition' \
+  'archive commit-body template must not use markdown headings'
+forbid_snippet "${SKILLS_DIR}/hspec-audit/ARCHIVE-COMMIT.md" \
+  '## Pointer' \
+  'archive commit-body template must not use markdown headings'
+
+require_snippet "${PLUGIN_ROOT}/shared/COMMIT-PROTOCOL.md" \
+  'git add <paths>' \
+  'COMMIT-PROTOCOL must document explicit staging before hspec commit'
+require_snippet "${PLUGIN_ROOT}/shared/COMMIT-PROTOCOL.md" \
+  'exits `24`' \
+  'COMMIT-PROTOCOL must document the empty-index exit code'
+require_snippet "${PLUGIN_ROOT}/shared/COMMIT-FORBIDDEN.md" \
+  'warns on 4–5 bullets and hard-rejects' \
+  'COMMIT-FORBIDDEN must document the runtime soft/hard bullet limits'
+require_snippet "${PLUGIN_ROOT}/scripts/README.md" \
+  'Exceção deliberada: `init-hspec.sh` opera literalmente no `cwd`' \
+  'scripts README must document the init-hspec cwd exception'
+require_snippet "${PLUGIN_ROOT}/scripts/README.md" \
+  'Nenhum arquivo staged' \
+  'scripts README must document the empty-index commit exit'
 
 # -----------------------------------------------------------------------------
 # E4 — deleted-shim references (T-17 / D7)
