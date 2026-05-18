@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "Extracted JSON contains 8 well-formed tasks (T-01..T-08). Every task has a unique T-NN id, non-empty name, description, files_to_touch array, and verification_criteria array. All depends_on entries reference existing task ids (T-06->[T-02..T-05], T-07->[T-02,T-06], T-08->[T-04,T-05,T-06]); dependency graph is acyclic. No structural defects under the executability hard rules.",
+  "issues": []
+}
