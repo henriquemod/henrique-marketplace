@@ -6,7 +6,7 @@ You are orchestrating the archive step of the hspec framework. This command is t
 
 User invoked with: `$ARGUMENTS` — usually empty, may contain an explicit `<slug>`.
 
-Archive é ortogonal à state machine — este command NÃO consulta nem transiciona via state machine. Toda a lógica determinística (mover diretório, zerar `active_task`, lidar com colisão de slug já existente em `archived/`) vive em `plugins/engineering/scripts/archive-task.sh`.
+Archive é ortogonal à state machine — este command NÃO consulta nem transiciona via state machine. Toda a lógica determinística (cópia filtrada para o vault Obsidian, cópia para `archived/`, remoção do SRC, zeragem do `active_task`, colisão, deny-list, rollback e commit terminal) vive em `plugins/engineering/scripts/archive_impl.py`, exposto via `hspec archive task`.
 
 ## Step 1 — Resolver slug e confirmar com o usuário
 
@@ -27,29 +27,28 @@ Archive é ortogonal à state machine — este command NÃO consulta nem transic
 
 Se "Cancelar": emita "Arquivamento cancelado. Task `<slug>` permanece ativa." e encerre.
 
-## Step 2 — Invocar archive-task.sh
+## Step 2 — Invocar `hspec archive task`
 
 Em "Confirmar", execute:
 
 ```
-plugins/engineering/scripts/archive-task.sh [<slug>]
+hspec archive task [<slug>] [--local] [--force | --suffix=ts]
 ```
 
-- Sem argumento: o script resolve o slug a partir de `.hspec/state.json` (`active_task`).
-- Com argumento: arquiva o slug informado (não precisa coincidir com `active_task`).
+- Sem `<slug>`: o SDK resolve a partir de `.hspec/state.json` (`active_task`).
+- Com `<slug>`: arquiva o slug informado (não precisa coincidir com `active_task`).
+- Sem `--local` e sem `SPEC_OBSIDIAN_VAULT` exportada: o SDK aborta com erro hard (vault é o destino canônico). Se o usuário não tem vault configurado e quer arquivar mesmo assim, passe `--local` para pular o vault.
 
-### Flags de colisão (passe diretamente ao script quando aplicável)
+### Flags de colisão
 
-Se já existir `.hspec/tasks/archived/<slug>/` (colisão de slug arquivado), o script aborta por padrão. Use uma das flags:
+Se já existir `.hspec/tasks/archived/<slug>/` OU `<vault>/<owner>/<repo>/tasks/<slug>/` (colisão em qualquer um dos dois lados), o SDK aborta por padrão. Use uma das flags:
 
-- `--suffix=ts` — anexa um timestamp ao destino (ex: `archived/<slug>-2026-05-16T12-30-00/`), preservando o arquivo anterior.
-- `--force` — sobrescreve o destino existente em `archived/`. Destrutivo; use só quando o conteúdo prévio for descartável.
-
-Sem flag, em colisão o script falha e o command propaga a stderr ao usuário sem mascarar.
+- `--suffix=ts` — anexa um timestamp UTC ao destino colidente (ex: `archived/<slug>-20260516T123000Z/`), preservando o arquivo anterior. Aplica-se simétrica nos dois lados.
+- `--force` — sobrescreve o(s) destino(s) colidente(s). Destrutivo; use só quando o conteúdo prévio for descartável.
 
 ### Propagação de erros
 
-stderr de `archive-task.sh` é propagada as-is ao usuário (mesmas mensagens canônicas pt-BR do próprio script). Não reescreva nem traduza.
+O SDK emite mensagens em **en-US** (decisão #15). Esta skill traduz a mensagem para pt-BR ao surfacear ao usuário — preserve o sentido literal mas mantenha o tom canônico em português, sem inventar fatos.
 
 ## Step 3 — Confirmar ao usuário
 
@@ -77,5 +76,5 @@ Quando `pr_url` e `ticket` estão presentes no state.json da task (qualquer entr
 - Este command roda em qualquer estado da task (`initialized` … `audited` … `shipped`). Não há gate de state machine — archive é a saída de emergência, e `shipped`/`audited` são os entry states canônicos do happy path.
 - Este command NÃO gera AUDIT.md nem DEBRIEFING.md. Pra esses artefatos, rode `/engineering:hspec-audit` antes (requer estado `implemented`).
 - Tasks arquivadas ficam para referência histórica. Não há garbage collection automática — limpeza manual é escolha do usuário.
-- Este command **não** dispatcha agents nem skills LLM — toda a lógica é determinística em `archive-task.sh`.
-- **Sem commit terminal no caminho standalone (D3 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`).** `archive-task.sh` faz `mv` de filesystem comum (não `git mv`), edita `.hspec/state.json` via `jq` direto no working tree e termina sem invocar script de commit nem assert de árvore limpa. Consequência: se a task arquivada tinha mutações unstaged no per-task `state.json` (típico após `hspec-ship`, que por D2 também não comita), elas ficam no working tree como dirt para o usuário commitar manualmente depois. O contrato D3 (`git add` explícito do per-task `state.json` para que seja absorvido pelo commit terminal do archive) NÃO se aplica mecanicamente aqui porque NÃO existe commit terminal no standalone — `git add` sem `commit` seria no-op. Quem aplica D3 é o caminho integrado `hspec-audit` Step 5/B.3, que SIM comita. Se um dia este standalone ganhar um commit terminal, o staging explícito do per-task `state.json` precisa entrar junto (mesma simetria de D3).
+- Este command **não** dispatcha agents nem skills LLM — toda a lógica determinística vive em `hspec archive task` (`scripts/archive_impl.py`).
+- **Commit terminal owned by the SDK (decisão #10).** `hspec archive task` fecha o caminho standalone com `hspec commit run --stage archive` por padrão, deixando o working tree limpo. O commit absorve a remoção do SRC, a chegada da task em `archived/<slug>/` e o `.hspec/state.json` mutado, sem exigir staging manual do usuário. O caminho integrado `hspec-audit` Step 5 invoca o mesmo SDK com `--no-commit`, porque o pipeline de audit já tem seu próprio commit terminal (D2/D3 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`).
