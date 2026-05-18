@@ -1,0 +1,3 @@
+- Moved the completed task from `.hspec/tasks/2026-05-18-offload-execucao-codex-gemini/` to `.hspec/tasks/archived/2026-05-18-offload-execucao-codex-gemini/`.
+- Cleared `active_task` in `.hspec/state.json` so a fresh intake can start cleanly.
+- Preserved the audit handoff by chaining this archive to commit 989f748.
