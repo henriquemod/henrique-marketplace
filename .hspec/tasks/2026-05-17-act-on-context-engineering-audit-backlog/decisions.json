@@ -176,6 +176,18 @@
       "links_to": [
         "phase-06/T-08"
       ]
+    },
+    {
+      "id": 14,
+      "question": "T-09 removeu Hard Rule 1 do parent SKILL.md além da relocação prevista",
+      "decision": "Aceitar minor deviation; conteúdo migrou para SENTINELS.md sem perda semântica",
+      "rationale": "A executor consolidou duplicações em Pre-conditions, migrou Hard Rule 1 (LLM only edits HSPEC:FILL regions) e dois anti-patterns sentinel-específicos para SENTINELS.md. Todo o conteúdo foi preservado verbatim na companion; a regra continua tratável via inbound reference ao SENTINELS.md (já presente no parent). Borderline com no-semantic-rewrites do plano mas substância intacta — registro como decisão para audit trail. Parent agora tem 6 hard rules (era 7); ship contract permanece coerente.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-18T02:24:41Z",
+      "links_to": [
+        "phase-06/T-09"
+      ]
     }
   ]
 }

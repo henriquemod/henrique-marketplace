@@ -15,28 +15,18 @@ description: Open the PR for an audited hspec task — pre-flight, build title/b
 
 > **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
 
-## Pre-conditions and state transitions
-
-Before doing any ship work, validate state. This skill is the orchestrator previously gated by `/engineering:hspec-ship`.
-
-1. **Validate state.** Run `hspec state assert --expect audited,shipped`. If the script exits non-zero, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and abort. The script handles the active-task check and produces canonical en-US error messages — the agent translates them when relaying; no prose validation is duplicated here.
-2. **Re-entry handling.** If status is already `shipped`, fall through to the PR-detection step (Step 2) — see the four reentrancy branches in `## Reentrancy`. Anything other than `audited` or `shipped` → abort with next valid command.
-3. **No transition yet.** Unlike audit, `hspec-ship` does **not** flip state to an intermediate "shipping" status. State only advances `audited → shipped` after `gh pr create` succeeds (Step 10). A failed ship leaves state on `audited` so the user can retry without manual surgery.
-
 # hspec-ship
 
 ## Overview
 
-`hspec-ship` is the final mechanical phase of an hspec task: it turns the audited artifacts into an open pull request on GitHub. It is deterministic where possible (title, body skeleton, decisions, trace links) and only delegates a single, narrow prose slot to the LLM via sentinel-bounded fills.
+`hspec-ship` is the final mechanical phase of an hspec task: it turns the audited artifacts into an open pull request on GitHub. It is deterministic where possible (title, body skeleton, decisions, trace links) and only delegates a single, narrow prose slot to the LLM via sentinel-bounded fills. Idempotent: re-running after a PR already exists adopts that PR rather than creating a duplicate.
 
-The skill is idempotent: re-running after a PR already exists adopts that PR rather than creating a duplicate.
+## Pre-conditions and state transitions
 
-## Pre-conditions
-
-1. Read `.hspec/state.json` → `active_task` must be non-null.
-2. Read `.hspec/tasks/<slug>/state.json`. Status must be `audited` OR `shipped` (re-entry).
-   - Anything else → abort with next valid command.
-3. The user must have `gh` available and authenticated. Pre-flight (Step 1) verifies this.
+1. **Validate state.** Run `hspec state assert --expect audited,shipped`. Relay diagnostic output (scripts emit en-US; translate when surfacing, see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and abort on non-zero. The script handles the active-task check and produces canonical error messages; no prose validation is duplicated here.
+2. **Re-entry handling.** If status is already `shipped`, fall through to the PR-detection step (Step 2) — see the four reentrancy branches in `## Reentrancy`. Anything other than `audited` or `shipped` → abort with next valid command.
+3. **No early transition.** State only advances `audited → shipped` after `gh pr create` succeeds (Step 10). A failed ship leaves state on `audited` so the user can retry without manual surgery.
+4. The user must have `gh` available and authenticated. Pre-flight (Step 1) verifies this.
 
 ## Inputs to load
 
@@ -65,21 +55,13 @@ Run `plugins/engineering/scripts/build-pr-title.sh <slug>`. Capture stdout as th
 
 Run `plugins/engineering/scripts/build-pr-body.sh <slug>`. Capture stdout as the PR body skeleton.
 
-**Multi-template handling.** If stderr contains a line of the form `HSPEC_MULTI_TEMPLATE:<comma-separated paths>`, the repo has multiple PR templates and the script could not pick one unambiguously. Parse the paths and AskUserQuestion, presenting each path as a discrete option. Re-invoke `build-pr-body.sh --template <chosen-path> <slug>` with the user's choice.
-
-The body skeleton conforms to [`PR-BODY-FORMAT.md`](./PR-BODY-FORMAT.md) when no repo template is present, or to the repo template otherwise. Both cases may contain `<!-- HSPEC:FILL <slot> -->` sentinels.
-
 ## Step 5 — Detect language
 
 Run `plugins/engineering/scripts/detect-pr-language.sh <base>`. It inspects recent PRs / repo signals and returns `en` or `pt-BR` on stdout. Use this language for every sentinel fill in Step 6.
 
 ## Step 6 — Fill sentinels (LLM step)
 
-This is the **only** generative step. Read [`SENTINELS.md`](./SENTINELS.md) for the authoritative slot registry.
-
-**Hard rule.** The LLM may **only** replace text inside `<!-- HSPEC:FILL <slot> -->` regions. Every other byte of the body — headers, code fences, mechanical sections (Changes, Key Decisions, Verification, Trace), repo-template prose, ticket header — is **frozen** and must pass through unchanged. The sentinel comment itself is consumed (replaced in-place).
-
-Unknown sentinel slots (not in `SENTINELS.md`) → surface as an error, do not invent content.
+See [`SENTINELS.md`](./SENTINELS.md) for the authoritative slot registry, fill semantics, multi-template disambiguation, and sentinel-related anti-patterns. It is the single source of truth for this step.
 
 ## Step 7 — Preview and confirm
 
@@ -128,24 +110,17 @@ Four branches the orchestrator must handle:
 
 1. **No open PR + state `audited`** → normal path: Steps 3–10.
 2. **Open PR exists + state `audited`** → adopt the PR (Step 2): persist `pr_url` + commit sha, transition to `shipped`, report "PR adotado". Do not regenerate body.
-3. **Open PR exists + state `shipped`** → AskUserQuestion: "atualizar body via `gh pr edit` / não fazer nada / cancelar". If "atualizar", run Steps 3–7, then `gh pr edit <number> --body <body>` (not `pr create`). If "não fazer nada", exit reporting current PR URL. Do not re-persist or re-transition.
-4. **`gh pr create` fails** (Step 9) → no transition, no `set-ship-fields`, relay `gh`'s diagnostic output to the user (translate to pt-BR when surfacing), exit non-zero.
+3. **Open PR exists + state `shipped`** → AskUserQuestion: "atualizar body via `gh pr edit` / não fazer nada / cancelar". If "atualizar", run Steps 3–7 then `gh pr edit <number> --body <body>` (not `pr create`). If "não fazer nada", exit reporting current PR URL. Do not re-persist or re-transition.
+4. **`gh pr create` fails** (Step 9) → no transition, no `set-ship-fields`, relay `gh`'s diagnostic output (translate to pt-BR when surfacing), exit non-zero.
 
 ## Hard rules
 
-1. **The LLM only edits text inside `<!-- HSPEC:FILL <slot> -->` regions.** Every other byte is frozen. See `SENTINELS.md` for the authoritative slot list.
-
-2. **No state transition before `gh pr create` succeeds.** `audited → shipped` is the success signal; failures leave state untouched so retries are safe.
-
-3. **Draft mode is opt-in only.** Default is ready-for-review. Never infer draft from heuristics.
-
-4. **Pre-flight is non-negotiable.** Any non-zero exit from `hspec-ship-preflight.sh` aborts the skill — relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)).
-
-5. **Long-body preview falls back to `.hspec/tasks/<slug>/.ship-preview.md`.** Never spam the chat with a > 4000-char body inline.
-
-6. **Idempotent.** Re-running with an existing open PR adopts it (branch 2) or offers a body update (branch 3) — never creates a duplicate.
-
-7. **Diagnostic-output relay.** Every helper script emits its diagnostics in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). The agent translates them into the user's chat language when surfacing — never silently swallowing the message.
+1. **No state transition before `gh pr create` succeeds.** `audited → shipped` is the success signal; failures leave state untouched so retries are safe.
+2. **Draft mode is opt-in only.** Default is ready-for-review. Never infer draft from heuristics.
+3. **Pre-flight is non-negotiable.** Any non-zero exit from `hspec-ship-preflight.sh` aborts the skill — relay its diagnostic output to the user (scripts emit en-US; translate when surfacing, see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)).
+4. **Long-body preview falls back to `.hspec/tasks/<slug>/.ship-preview.md`.** Never spam the chat with a > 4000-char body inline.
+5. **Idempotent.** Re-running with an existing open PR adopts it (branch 2) or offers a body update (branch 3) — never creates a duplicate.
+6. **Diagnostic-output relay.** Every helper script emits its diagnostics in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). The agent translates them into the user's chat language when surfacing — never silently swallowing the message.
 
 ## File outputs
 
@@ -167,8 +142,6 @@ State.json after success:
 
 ## Anti-patterns
 
-- ❌ Editing mechanical sections (Changes, Key Decisions, Verification, Trace) — they are deterministically generated. If wrong, fix the generator, not the output.
-- ❌ Inventing sentinel slots not in `SENTINELS.md` — surface as an error instead.
 - ❌ Transitioning to `shipped` before `gh pr create` returns 0 — strands state on failure.
 - ❌ Opening as draft by default — draft is explicit user intent, not a fallback.
 - ❌ Inlining a > 4000-char body in chat — write to `.ship-preview.md` and reference it.

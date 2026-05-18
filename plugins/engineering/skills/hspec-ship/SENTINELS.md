@@ -37,3 +37,25 @@ The exact, canonical form is:
 - **`risk-notes`**: Optional. The LLM only fills this slot when the template
   actually contains the sentinel; absence means the template author opted out.
   Keep to a single tight paragraph (bulleted list allowed within that budget).
+
+## Multi-template handling
+
+If `build-pr-body.sh` stderr contains a line of the form `HSPEC_MULTI_TEMPLATE:<comma-separated paths>`, the repo has multiple PR templates and the script could not pick one unambiguously. Parse the paths and AskUserQuestion, presenting each path as a discrete option. Re-invoke `build-pr-body.sh --template <chosen-path> <slug>` with the user's choice.
+
+The body skeleton conforms to [`PR-BODY-FORMAT.md`](./PR-BODY-FORMAT.md) when no repo template is present, or to the repo template otherwise. Both cases may contain `<!-- HSPEC:FILL <slot> -->` sentinels.
+
+## Fill semantics (LLM step)
+
+Filling sentinels is the **only** generative step in hspec-ship. The registry above is authoritative.
+
+**Hard rule.** The LLM may **only** replace text inside `<!-- HSPEC:FILL <slot> -->` regions. Every other byte of the body — headers, code fences, mechanical sections (Changes, Key Decisions, Verification, Trace), repo-template prose, ticket header — is **frozen** and must pass through unchanged. The sentinel comment itself is consumed (replaced in-place).
+
+Unknown sentinel slots (not in the registry above) → surface as an error, do not invent content.
+
+## Anti-patterns
+
+- ❌ Editing mechanical sections (Changes, Key Decisions, Verification, Trace) — they are deterministically generated. If wrong, fix the generator, not the output.
+- ❌ Inventing sentinel slots not in the registry above — surface as an error instead.
+- ❌ Filling `summary-translated` — reserved for future bilingual flows; templates must not emit it today.
+- ❌ Filling `risk-notes` when the template does not contain the sentinel — absence is an opt-out signal.
+- ❌ Preserving the `<!-- HSPEC:FILL <slot> -->` comment after fill — the sentinel is consumed in-place, not retained.
