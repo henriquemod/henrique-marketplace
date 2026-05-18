@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "hspec plan extract emits valid JSON with 4 well-formed tasks (T-01..T-04). All tasks have non-empty id matching T-NN, name, description, files_to_touch (non-empty string arrays), depends_on (arrays referencing only existing ids: T-03/T-04 depend on T-01,T-02), and non-empty verification_criteria arrays. No duplicate ids, no circular dependencies. Structure is mechanically executable by a wave-based dispatcher.",
+  "issues": []
+}
