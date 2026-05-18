@@ -1,0 +1,2 @@
+- Adiciona smoke offline do briefing builder + shim (validacao de jq predicates contra schema esperado) e lint estrutural do SKILL.md para travar a presenca de Step 1.6 / Step 2-B / loop legado / engine-selector na description.
+- Roda offline com `env -u DEEPSEEK_API_KEY` cobrindo o exit-code 4 e a stderr pt-BR — separa cleanly o smoke (sem rede) do gated live test de phase 01 T-10.
