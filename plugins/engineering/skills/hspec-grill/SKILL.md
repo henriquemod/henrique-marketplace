@@ -16,7 +16,7 @@ User invocation arguments (if any) are treated as additional context for the gri
 Run the state-machine gate via the deterministic script:
 
 ```bash
-plugins/engineering/scripts/hspec-state.sh assert --expect initialized,grilling
+hspec state assert --expect initialized,grilling
 ```
 
 The script encapsulates the canonical en-US error messages — the agent translates them when relaying and the legal-status enumeration. If the assert fails, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and abort — do not rephrase, summarize, or supplement the message. The multi-value `--expect` allows re-entry from a previously interrupted grilling session.
@@ -30,14 +30,14 @@ If status is `initialized` and `decisions.json` already exists with entries, ask
 Before running the interview, transition the task into the active grilling state:
 
 ```bash
-plugins/engineering/scripts/hspec-state.sh transition --to grilling
+hspec state transition --to grilling
 ```
 
 Then run the grill as described below. You are responsible for:
 
 - Loading TASK.md, decisions.json (if present), CONTEXT.md, ADRs.
 - Running the interview, one question at a time.
-- Calling `plugins/engineering/scripts/add-decision.sh` for each crystallized decision.
+- Calling `hspec decision add` for each crystallized decision.
 - Updating CONTEXT.md inline and creating ADRs sparingly.
 - Triggering the closing AskUserQuestion when mutual understanding is reached.
 - Writing FINDINGS.md.
@@ -45,7 +45,7 @@ Then run the grill as described below. You are responsible for:
 When the user picks "Concluir sessão", close the grilling phase by transitioning the task forward:
 
 ```bash
-plugins/engineering/scripts/hspec-state.sh transition --to grilled
+hspec state transition --to grilled
 ```
 
 stderr from any `hspec-state.sh` invocation is propagated as-is.
@@ -85,7 +85,7 @@ After `FINDINGS.md` and `decisions.json` are written and the state has transitio
 4. **Invoke `commit-task.sh`** with the structured flag set. The body comes either from the `.commit-bodies/grill.md` file (preferred) or from an inline `--body` override:
 
    ```bash
-   plugins/engineering/scripts/commit-task.sh \
+   hspec commit run \
      --stage grill \
      --subject "docs(commits): registrar decisões sobre filosofia de commit bodies" \
      --body-file .hspec/tasks/<slug>/.commit-bodies/grill.md
@@ -94,7 +94,7 @@ After `FINDINGS.md` and `decisions.json` are written and the state has transitio
    Inline-body variant (when no on-disk body is needed):
 
    ```bash
-   plugins/engineering/scripts/commit-task.sh \
+   hspec commit run \
      --stage grill \
      --subject "docs(commits): registrar decisões sobre filosofia de commit bodies" \
      --body "Travamos a filosofia em torno do porquê das decisões para preservar trilha auditável."
@@ -102,7 +102,7 @@ After `FINDINGS.md` and `decisions.json` are written and the state has transitio
 
    If `commit-task.sh` exits non-zero, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)), correct the invocation, and re-run. Do NOT fall back to `git add` + `git commit`.
 
-5. **Truly-final clean-tree assertion** — invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero exit, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop. Do NOT attempt any compensating commit.
+5. **Truly-final clean-tree assertion** — invoke `hspec tree assert-clean`. On non-zero exit, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop. Do NOT attempt any compensating commit.
 
 Then output:
 
@@ -178,7 +178,7 @@ A decision crystallizes when:
 When that happens, **immediately** invoke the helper script via Bash:
 
 ```bash
-plugins/engineering/scripts/add-decision.sh \
+hspec decision add \
   --question "..." \
   --decision "..." \
   --rationale "..." \
@@ -195,7 +195,7 @@ See [DECISIONS-FORMAT.md](./DECISIONS-FORMAT.md) for the schema and when-to-call
 When a domain term is resolved, invoke the canonical script immediately — never batched at the end:
 
 ```
-plugins/engineering/scripts/grill_vault.py context set --term <NAME> --body "<DEFINIÇÃO>"
+hspec vault context set --term <NAME> --body "<DEFINIÇÃO>"
 ```
 
 The write happens inline, right after the term crystallizes. Format in [CONTEXT-FORMAT.md](./CONTEXT-FORMAT.md). `CONTEXT.md` is a glossary — do NOT put implementation details there. Per D6 the script is env-aware (dual-write); per D8 reads should go through `grill_vault.py context get` so the vault is the source of truth when mirrored.
@@ -213,13 +213,13 @@ Only offer to create an ADR when ALL three are true:
 When creating a new ADR, invoke:
 
 ```
-plugins/engineering/scripts/grill_vault.py adr new --id <ID> --title "<TITLE>" --body "<BODY>"
+hspec vault adr new --id <ID> --title "<TITLE>" --body "<BODY>"
 ```
 
 To edit a section of an existing ADR:
 
 ```
-plugins/engineering/scripts/grill_vault.py adr set-section --id <ID> --section <SECTION> --body "..."
+hspec vault adr set-section --id <ID> --section <SECTION> --body "..."
 ```
 
 The accepted `<SECTION>` values are the enum `ADR_SECTIONS = ("Status", "Context", "Decision", "Consequences")` declared in `grill_vault.py:552` (source of truth for both `--section` choices and rendered ADR headers).
@@ -294,8 +294,8 @@ If the user picks "Continuar", keep grilling. If "Concluir":
 3. Verify `CONTEXT.md` reflects all resolved terms (catch-up pass if any were missed inline).
 4. Update `.hspec/tasks/<slug>/state.json` → `{"status": "grilled", "updated_at": "..."}`.
 5. Author `.hspec/tasks/<slug>/.commit-bodies/grill.md` per the 0-3 prose-bullet format described in Step 4 above (file may be empty if no prose bullet is warranted).
-6. Invoke `plugins/engineering/scripts/commit-task.sh --stage grill --subject "docs(<thematic-scope>): <thematic-description>" --body-file .hspec/tasks/<slug>/.commit-bodies/grill.md` (or `--body "..."` for an inline override). The subject is thematic and NEVER includes the slug or the word `grill`.
-7. As truly-final step, invoke `plugins/engineering/scripts/assert-clean-tree.sh`. On non-zero exit, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop.
+6. Invoke `hspec commit run --stage grill --subject "docs(<thematic-scope>): <thematic-description>" --body-file .hspec/tasks/<slug>/.commit-bodies/grill.md` (or `--body "..."` for an inline override). The subject is thematic and NEVER includes the slug or the word `grill`.
+7. As truly-final step, invoke `hspec tree assert-clean`. On non-zero exit, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and stop.
 8. Output: "Grill concluído. N decisões registradas. Próximo passo: `/engineering:hspec-create-plan`."
 
 ## Hard rules

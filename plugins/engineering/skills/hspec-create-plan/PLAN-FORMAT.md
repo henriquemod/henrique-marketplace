@@ -4,7 +4,7 @@
 
 Canonical structure for `.hspec/tasks/<slug>/PLAN.md` (single-plan mode) or `.hspec/tasks/<slug>/phases/NN-<slug>/PLAN.md` (multi-phase mode). Produced by the `plan-builder` agent and audited by `plan-feasibility-judge` + `plan-alignment-judge`.
 
-> **Source of truth:** `plugins/engineering/scripts/extract-plan.sh`. Any PLAN.md that doesn't parse cleanly via that script is invalid by definition. Every rule below is enforced (or enforceable) against the JSON that script emits.
+> **Source of truth:** `hspec plan extract`. Any PLAN.md that doesn't parse cleanly via that script is invalid by definition. Every rule below is enforced (or enforceable) against the JSON that script emits.
 
 ## File anatomy
 
@@ -94,7 +94,7 @@ These are **semantic gates**. Violation → verdict `REVISE` or `BLOCK` dependin
 
 ## Verdicts
 
-The revision loop and the judges speak a three-value vocabulary, consistent with `plugins/engineering/scripts/validate-verdict.sh`:
+The revision loop and the judges speak a three-value vocabulary, consistent with `hspec research verdict`:
 
 - `PASS` — plan is accepted as-is; proceed to execute.
 - `REVISE` — fixable defects; `plan-builder` re-runs with feedback (up to 3 iterations).
