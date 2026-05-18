@@ -1,0 +1,332 @@
+#!/usr/bin/env bash
+# test_pipeline_branches.sh — exercita os 4 ramos da pipeline
+# create-plan-harness-pipeline-impl.sh (PASS, REVISE->PASS, CAP_EXHAUSTED, BLOCK)
+# sem qualquer chamada de rede. Estrategia: PATH prepended com diretorio temporario
+# contendo um stub `hspec` que intercepta os subcomandos invocados pelo shim:
+#   - hspec harness run deepseek BRIEFING
+#   - hspec research dispatch codex BRIEFING
+#   - hspec research verdict PATH
+#
+# STUB_VERDICT_SEQ controla a sequencia de veredictos retornados pelo stub do
+# codex (CSV, ex: "REVISE,REVISE,PASS"). Um contador em arquivo avanca a cada
+# chamada `research dispatch codex`.
+#
+# Uso: bash test_pipeline_branches.sh
+# Saida: relatorio por caso + exit 0 se todos passarem; exit 1 caso contrario.
+
+set -u
+IFS=$'\n\t'
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SHIM="$SCRIPT_DIR/../create-plan-harness-pipeline-impl.sh"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+
+PLAN_FORMAT_SRC="$REPO_ROOT/plugins/engineering/skills/hspec-create-plan/PLAN-FORMAT.md"
+VERDICT_FORMAT_SRC="$REPO_ROOT/plugins/engineering/skills/shared/VERDICT-FORMAT.md"
+
+if [[ ! -x "$SHIM" ]]; then
+  echo "FATAL: shim nao encontrado/exec: $SHIM" >&2
+  exit 1
+fi
+if [[ ! -f "$PLAN_FORMAT_SRC" ]]; then
+  echo "FATAL: PLAN-FORMAT.md fonte nao encontrado: $PLAN_FORMAT_SRC" >&2
+  exit 1
+fi
+if [[ ! -f "$VERDICT_FORMAT_SRC" ]]; then
+  echo "FATAL: VERDICT-FORMAT.md fonte nao encontrado: $VERDICT_FORMAT_SRC" >&2
+  exit 1
+fi
+
+FAILS=0
+PASSES=0
+
+# write_stub_hspec STUB_DIR COUNTER_FILE VERDICT_SEQ
+write_stub_hspec() {
+  local stub_dir="$1"
+  local counter_file="$2"
+  local seq="$3"
+  mkdir -p "$stub_dir"
+  cat >"$stub_dir/hspec" <<STUB_EOF
+#!/usr/bin/env bash
+# Stub hspec para test_pipeline_branches.sh — intercepta apenas:
+#   harness run deepseek BRIEFING
+#   research dispatch codex BRIEFING
+#   research verdict PATH
+set -u
+COUNTER_FILE='$counter_file'
+VERDICT_SEQ='$seq'
+
+cmd="\${1:-}"; sub="\${2:-}"; what="\${3:-}"; arg="\${4:-}"
+
+case "\$cmd \$sub \$what" in
+  "harness run deepseek")
+    briefing="\$arg"
+    if [[ ! -f "\$briefing" ]]; then
+      echo "stub hspec: briefing nao existe: \$briefing" >&2
+      exit 99
+    fi
+    out_path="\$(jq -r '.output_path' "\$briefing")"
+    if [[ -z "\$out_path" || "\$out_path" == "null" ]]; then
+      echo "stub hspec: output_path ausente no briefing" >&2
+      exit 99
+    fi
+    mkdir -p "\$(dirname "\$out_path")"
+    cat >"\$out_path" <<'PLAN_EOF'
+---
+plan_id: stub-plan
+task_slug: stub-task
+mode: single-phase
+generated: 2026-01-01T00:00:00Z
+iteration: 1
+---
+
+<task id="T-01">
+  <name>stub task</name>
+  <description>stub</description>
+  <files_to_touch>stub.txt</files_to_touch>
+  <depends_on></depends_on>
+  <verification_criteria>true</verification_criteria>
+</task>
+PLAN_EOF
+    printf '%s\n' "\$out_path"
+    exit 0
+    ;;
+  "research dispatch codex")
+    briefing="\$arg"
+    if [[ ! -f "\$briefing" ]]; then
+      echo "stub hspec: briefing codex nao existe: \$briefing" >&2
+      exit 99
+    fi
+    # avanca contador
+    idx=0
+    if [[ -f "\$COUNTER_FILE" ]]; then
+      idx="\$(cat "\$COUNTER_FILE")"
+    fi
+    # pega o idx-esimo item do CSV (0-indexed); se passar do fim, repete o ultimo
+    IFS=',' read -r -a seq_arr <<< "\$VERDICT_SEQ"
+    last_idx=\$(( \${#seq_arr[@]} - 1 ))
+    pick_idx=\$idx
+    if [[ \$pick_idx -gt \$last_idx ]]; then pick_idx=\$last_idx; fi
+    verdict="\${seq_arr[\$pick_idx]}"
+    next_idx=\$(( idx + 1 ))
+    printf '%s' "\$next_idx" >"\$COUNTER_FILE"
+
+    artifact="\$(mktemp -t stub-codex-review.XXXXXX)"
+    mv "\$artifact" "\$artifact.json"
+    artifact="\$artifact.json"
+    cat >"\$artifact" <<JSON_EOF
+{"verdict":"\$verdict","issues":[],"summary":"stub"}
+JSON_EOF
+    printf '%s\n' "\$artifact"
+    exit 0
+    ;;
+  "research verdict ")
+    # 3 args: research verdict PATH (no \$4)
+    exit 0
+    ;;
+esac
+
+# fallback: research verdict PATH chega como cmd=research sub=verdict what=PATH
+if [[ "\$cmd" == "research" && "\$sub" == "verdict" ]]; then
+  exit 0
+fi
+
+echo "stub hspec: subcomando nao suportado: \$*" >&2
+exit 99
+STUB_EOF
+  chmod +x "$stub_dir/hspec"
+}
+
+# setup_workspace TMPDIR
+# Cria um repo git temporario com .hspec/ + task fixtures + PLAN-FORMAT/VERDICT-FORMAT
+# nos caminhos absolutos esperados pelo briefing builder.
+setup_workspace() {
+  local tmp="$1"
+  mkdir -p "$tmp"
+  (
+    cd "$tmp"
+    git init -q
+    git config user.email test@local
+    git config user.name test
+    # PLAN-FORMAT e VERDICT-FORMAT precisam existir em paths relativos ao repo root
+    mkdir -p plugins/engineering/skills/hspec-create-plan
+    mkdir -p plugins/engineering/skills/shared
+    cp "$PLAN_FORMAT_SRC" plugins/engineering/skills/hspec-create-plan/PLAN-FORMAT.md
+    cp "$VERDICT_FORMAT_SRC" plugins/engineering/skills/shared/VERDICT-FORMAT.md
+
+    # .hspec/state.json + task fixtures
+    mkdir -p .hspec/tasks/stub-task
+    cat >.hspec/state.json <<'EOF'
+{"active_task":"stub-task"}
+EOF
+    cat >.hspec/tasks/stub-task/TASK.md <<'EOF'
+# stub task
+EOF
+    cat >.hspec/tasks/stub-task/FINDINGS.md <<'EOF'
+# findings
+EOF
+    cat >.hspec/tasks/stub-task/decisions.json <<'EOF'
+{"decisions":[]}
+EOF
+  )
+}
+
+run_case() {
+  local name="$1"
+  local seq="$2"
+  local expect_sentinel="$3"
+  local expect_exit="$4"
+  shift 4
+  local extra_checks=()
+  if [[ $# -gt 0 ]]; then
+    extra_checks=("$@")
+  fi
+
+  local tmp
+  tmp="$(mktemp -d -t pipeline-branch.XXXXXX)"
+  setup_workspace "$tmp"
+
+  local stub_dir="$tmp/stub-bin"
+  local counter_file="$tmp/.codex-counter"
+  write_stub_hspec "$stub_dir" "$counter_file" "$seq"
+
+  local out_plan="$tmp/PLAN.md"
+  local reviews_dir="$tmp/.hspec/tasks/stub-task/reviews"
+
+  local stdout_file="$tmp/stdout.txt"
+  local stderr_file="$tmp/stderr.txt"
+
+  set +e
+  (
+    cd "$tmp"
+    PATH="$stub_dir:$PATH" DEEPSEEK_API_KEY=stub \
+      bash "$SHIM" "$out_plan" "$reviews_dir" \
+      >"$stdout_file" 2>"$stderr_file"
+  )
+  local rc=$?
+  set -e
+
+  local sentinel
+  sentinel="$(tail -n1 "$stdout_file" 2>/dev/null || true)"
+
+  local ok=1
+  if [[ "$sentinel" != "$expect_sentinel" ]]; then
+    ok=0
+    echo "[FAIL] $name: esperava sentinela '$expect_sentinel', got '$sentinel'"
+  fi
+  if [[ "$rc" -ne "$expect_exit" ]]; then
+    ok=0
+    echo "[FAIL] $name: esperava exit $expect_exit, got $rc"
+  fi
+  local chk
+  for chk in ${extra_checks[@]+"${extra_checks[@]}"}; do
+    if ! eval "$chk"; then
+      ok=0
+      echo "[FAIL] $name: check falhou: $chk"
+    fi
+  done
+
+  if [[ "$ok" -eq 1 ]]; then
+    echo "[OK]   $name (exit=$rc sentinel=$sentinel)"
+    PASSES=$((PASSES + 1))
+  else
+    FAILS=$((FAILS + 1))
+    echo "----- stderr ($name) -----"
+    sed -n '1,40p' "$stderr_file" >&2 || true
+    echo "----- /stderr -----"
+  fi
+
+  # cleanup tmpdir
+  rm -rf "$tmp"
+}
+
+# --- Caso 1: PASS na primeira iteracao ---
+run_case "case-1-PASS" "PASS" "PASS" 0
+
+# --- Caso 2: REVISE,PASS ---
+# Precisamos verificar dentro do tmpdir, mas ele e removido apos run_case.
+# Em vez de checar pos-mortem, expandimos run_case inline para este caso.
+run_case_2() {
+  local name="case-2-REVISE-PASS"
+  local seq="REVISE,PASS"
+  local tmp; tmp="$(mktemp -d -t pipeline-branch.XXXXXX)"
+  setup_workspace "$tmp"
+  local stub_dir="$tmp/stub-bin"
+  local counter_file="$tmp/.codex-counter"
+  write_stub_hspec "$stub_dir" "$counter_file" "$seq"
+  local out_plan="$tmp/PLAN.md"
+  local reviews_dir="$tmp/.hspec/tasks/stub-task/reviews"
+  set +e
+  (
+    cd "$tmp"
+    PATH="$stub_dir:$PATH" DEEPSEEK_API_KEY=stub \
+      bash "$SHIM" "$out_plan" "$reviews_dir" \
+      >"$tmp/stdout.txt" 2>"$tmp/stderr.txt"
+  )
+  local rc=$?
+  set -e
+  local sentinel
+  sentinel="$(tail -n1 "$tmp/stdout.txt" 2>/dev/null || true)"
+  local ok=1
+  [[ "$sentinel" == "PASS" ]] || { ok=0; echo "[FAIL] $name: sentinela=$sentinel"; }
+  [[ "$rc" -eq 0 ]] || { ok=0; echo "[FAIL] $name: exit=$rc"; }
+  [[ -f "$reviews_dir/iter-2/review.json" ]] || { ok=0; echo "[FAIL] $name: iter-2/review.json ausente"; }
+  if [[ "$ok" -eq 1 ]]; then
+    echo "[OK]   $name (exit=$rc sentinel=$sentinel iter-2 ok)"
+    PASSES=$((PASSES + 1))
+  else
+    FAILS=$((FAILS + 1))
+    sed -n '1,40p' "$tmp/stderr.txt" >&2 || true
+  fi
+  rm -rf "$tmp"
+}
+run_case_2
+
+# --- Caso 3: CAP_EXHAUSTED ---
+run_case_3() {
+  local name="case-3-CAP_EXHAUSTED"
+  local seq="REVISE,REVISE,REVISE"
+  local tmp; tmp="$(mktemp -d -t pipeline-branch.XXXXXX)"
+  setup_workspace "$tmp"
+  local stub_dir="$tmp/stub-bin"
+  local counter_file="$tmp/.codex-counter"
+  write_stub_hspec "$stub_dir" "$counter_file" "$seq"
+  local out_plan="$tmp/PLAN.md"
+  local reviews_dir="$tmp/.hspec/tasks/stub-task/reviews"
+  set +e
+  (
+    cd "$tmp"
+    PATH="$stub_dir:$PATH" DEEPSEEK_API_KEY=stub \
+      bash "$SHIM" "$out_plan" "$reviews_dir" \
+      >"$tmp/stdout.txt" 2>"$tmp/stderr.txt"
+  )
+  local rc=$?
+  set -e
+  local sentinel
+  sentinel="$(tail -n1 "$tmp/stdout.txt" 2>/dev/null || true)"
+  local ok=1
+  [[ "$sentinel" == "CAP_EXHAUSTED" ]] || { ok=0; echo "[FAIL] $name: sentinela=$sentinel"; }
+  [[ "$rc" -eq 8 ]] || { ok=0; echo "[FAIL] $name: exit=$rc"; }
+  for i in 1 2 3; do
+    [[ -d "$reviews_dir/iter-$i" ]] || { ok=0; echo "[FAIL] $name: iter-$i dir ausente"; }
+  done
+  if [[ "$ok" -eq 1 ]]; then
+    echo "[OK]   $name (exit=$rc sentinel=$sentinel 3 iters)"
+    PASSES=$((PASSES + 1))
+  else
+    FAILS=$((FAILS + 1))
+    sed -n '1,40p' "$tmp/stderr.txt" >&2 || true
+  fi
+  rm -rf "$tmp"
+}
+run_case_3
+
+# --- Caso 4: BLOCK ---
+run_case "case-4-BLOCK" "BLOCK" "BLOCK" 7
+
+echo
+echo "Resultado: $PASSES passou(aram), $FAILS falhou(aram)."
+if [[ "$FAILS" -gt 0 ]]; then
+  exit 1
+fi
+exit 0
