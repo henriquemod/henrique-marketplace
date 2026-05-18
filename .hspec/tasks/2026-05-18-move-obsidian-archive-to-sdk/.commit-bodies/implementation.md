@@ -1,2 +1,0 @@
-- Close the implementation stage of moving the Obsidian archive flow into the SDK; all nine plan tasks landed via `hspec commit run --stage implement-plan`, with `IMPLEMENTATION.md` capturing wave mapping, deviations, and the per-task commit range.
-- Transition the per-task state to `implemented` and stage `state.json` atomically with this terminal commit so the next phase (`hspec-audit`) starts from a clean tree.

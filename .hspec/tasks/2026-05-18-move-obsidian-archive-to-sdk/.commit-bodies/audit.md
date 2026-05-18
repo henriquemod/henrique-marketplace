@@ -1,1 +1,0 @@
-- PASS verdict because the causal chain from intent to code closes without chain breaks: every grill decision maps to at least one task and one diff hunk, and every changed file traces back to a decision.
