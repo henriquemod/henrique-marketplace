@@ -1,0 +1,3 @@
+- Extrai os três sub-procedimentos pesados de `hspec-implement-plan/SKILL.md` para companions co-localizados (`WORKTREE-LANE.md`, `LEGACY-LANE.md`, `EXECUTOR-PROMPT.md`), reduzindo o parent de 566 para 234 linhas e cumprindo F-PD-01 da auditoria de context-engineering.
+- Mantém o frontmatter byte-identico ao final de Phase 05 (B-04 já congelou a `description`) e usa apenas a invocação do SDK nas pointer paragraphs net-new, evitando reintroduzir paths de scripts legados no parent.
+- Move o conteúdo verbatim para os companions; esta task é split puro, não migração semântica.
