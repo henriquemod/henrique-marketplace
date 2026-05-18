@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "hspec plan extract succeeded and emitted 4 well-formed tasks (T-01..T-04). Every task has a valid T-NN id (unique), a non-empty name, description, files_to_touch array, and verification_criteria array. depends_on arrays are well-typed and reference only existing task ids (T-02->T-01, T-03->T-01,T-02, T-04->T-02,T-03), forming a DAG with no cycles. All hard rules of the wave-based dispatcher are satisfied.",
+  "issues": []
+}
