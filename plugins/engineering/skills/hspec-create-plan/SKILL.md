@@ -1,6 +1,6 @@
 ---
 name: hspec-create-plan
-description: Generates an executable PLAN.md (auto-detects single vs multi-phase) for a grilled hspec task via a 3-iteration revision loop with parallel feasibility + alignment judges. Use when active task is in `grilled` state and research/ui gates are satisfied (or skipped via --skip-research / --skip-ui-phase). Triggers (bilingual): "criar plano", "create the plan", "build a plan", "rodar create-plan", "transformar findings em plano". Do NOT trigger when state != grilled, to execute the plan (use hspec-implement-plan), or to revise a completed plan unless explicitly asked.
+description: Generates an executable PLAN.md (auto-detects single vs multi-phase) for a grilled hspec task via a 3-iteration revision loop with parallel feasibility + alignment judges. Per-execution engine selector (Step 1.6) lets the user choose between Claude + gsd-planner (legacy path) and DeepSeek-v4-pro + Codex review (harness path via plugins/engineering/scripts/create-plan-harness-pipeline-impl.sh). Use when active task is in `grilled` state and research/ui gates are satisfied (or skipped via --skip-research / --skip-ui-phase). Triggers (bilingual): "criar plano", "create the plan", "build a plan", "rodar create-plan", "transformar findings em plano", "usar deepseek pra planejar", "rodar plan com harness". Do NOT trigger when state != grilled, to execute the plan (use hspec-implement-plan), or to revise a completed plan unless explicitly asked.
 ---
 
 <required_reading>
@@ -67,6 +67,22 @@ If multi-phase confirmed: write `ROADMAP.md` per the multi-phase variant in [PLA
 ## Step 1.5 — Gatekeeper (pre-planning)
 
 The Gatekeeper protocol — schema and severity rules for the create-plan gatekeeper — is defined in `GATEKEEPER.md`. See that file for the full ladder.
+
+## Step 1.6 — Engine selector (per-execution)
+
+Before entering the revision loop, ask the user which engine to use for THIS execution. The choice is **per-execution** (por execução) and is **NOT persisted** to `state.json` or any config file (decision #7). Each invocation of this skill re-prompts.
+
+AskUserQuestion (exact text):
+
+> Qual engine usar para gerar este plano?
+>
+> - (A) Claude + gsd-planner (caminho legado — comportamento atual de Step 2 inalterado)
+> - (B) DeepSeek-v4-pro + Codex review (harness)
+
+Routing:
+
+- If the user picks **(A) Claude + gsd-planner** → proceed to **Step 2** as today (byte-for-byte unchanged behavior).
+- If the user picks **(B) DeepSeek-v4-pro + Codex review** → proceed to **Step 2-B** INSTEAD of Step 2.
 
 ## Step 2 — Per-plan revision loop
 
@@ -149,6 +165,52 @@ hspec state transition --to grilled
 
 (Same backward edge as above; the only legal one out of `planning`.)
 
+## Step 2-B — Harness revision loop (engine B)
+
+Used ONLY when the user picked option (B) at Step 1.6. Replaces Step 2 for this execution; on PASS, flow rejoins at Step 3 (commit) unchanged.
+
+Resolve paths from the decomposition result:
+
+- **Single-plan:**
+  - `output_plan_path=.hspec/tasks/<slug>/PLAN.md`
+  - `reviews_dir=.hspec/tasks/<slug>/plan-reviews`
+- **Multi-phase** (per phase NN-`<phase-slug>`):
+  - `output_plan_path=.hspec/tasks/<slug>/phases/NN-<phase-slug>/PLAN.md`
+  - `reviews_dir=.hspec/tasks/<slug>/phases/NN-<phase-slug>/plan-reviews`
+
+Invoke the harness shim (it drives the 3-iteration PASS/REVISE/BLOCK loop internally — decision #9):
+
+```bash
+plugins/engineering/scripts/create-plan-harness-pipeline-impl.sh "$output_plan_path" "$reviews_dir" [--phase <phase-slug>]
+```
+
+The shim writes `PLAN.md` to `$output_plan_path` and per-iteration verdicts under `$reviews_dir/iter-N/`. The orchestrator only reads the final sentinel emitted by the shim. Plan format MUST conform to [PLAN-FORMAT.md](./PLAN-FORMAT.md); verdict shape MUST conform to [plugins/engineering/skills/shared/VERDICT-FORMAT.md](../shared/VERDICT-FORMAT.md).
+
+### Sentinel handling
+
+- **`PASS`** → proceed to Step 3 (commit) unchanged.
+- **`BLOCK`** → reuse the existing "After BLOCK" AskUserQuestion block from Step 2 verbatim:
+
+  > Judge identificou um BLOCK fundamental: [issue]. O que fazer?
+  >
+  > - Voltar para grill (reverter status → grilled, re-grillar essa decisão)
+  > - Aceitar mesmo assim (registra como override em decisions.json)
+  > - Cancelar planejamento
+
+  Same gate rules as Step 2's BLOCK branch — cite `plugins/engineering/shared/GATES.md`. On "Voltar para grill" or "Cancelar planejamento", run `hspec state transition --to grilled` (only legal backward edge).
+
+- **`CAP_EXHAUSTED`** (3 iterações sem PASS) → reuse the existing "After iteration 3 without PASS" AskUserQuestion block verbatim:
+
+  > 3 iterações sem aprovação. Findings ativos: [bullets]. O que fazer?
+  >
+  > - Continuar mesmo assim (aceita findings pendentes — registra como decisão phase=planning)
+  > - Abortar planejamento (estado volta para `grilled`)
+  > - Fazer mais 1 round manual (eu te conto o que ajustar)
+
+  Same gate rules as Step 2's cap branch — cite `plugins/engineering/shared/GATES.md`. On "Abortar planejamento", run `hspec state transition --to grilled`.
+
+References: [PLAN-FORMAT.md](./PLAN-FORMAT.md), [plugins/engineering/skills/shared/VERDICT-FORMAT.md](../shared/VERDICT-FORMAT.md).
+
 ## Step 3 — Commit the plan(s)
 
 Immediately after each per-plan revision loop concludes with PASS (or user-forced acceptance), commit via `hspec commit run --stage plan`.
@@ -225,6 +287,8 @@ After every plan artifact has been committed and its post-commit ``hspec tree as
 10. **Multi-phase commits are per-phase, not batched.** In multi-phase mode commit ONCE PER PHASE PLAN, sequentially, each followed by `hspec tree assert-clean` before the next phase's revision loop begins.
 
 11. **Gatekeeper is read-only.** `state.json.{ui,research}.required` is set by the grill (synthesis-check), never by this skill. The Step 1.5 gatekeeper only READS ``hspec research gates`` output; `--skip-ui-phase` / `--skip-research` are pure runtime decisions, never persisted.
+
+12. **O orquestrador NÃO deve ler/cat o PLAN.md gerado para sintetizar — Codex review lê direto do disco (decisão #4).**
 
 ## File outputs
 

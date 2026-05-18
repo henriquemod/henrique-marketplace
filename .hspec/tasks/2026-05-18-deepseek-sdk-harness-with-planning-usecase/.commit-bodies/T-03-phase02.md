@@ -1,0 +1,2 @@
+- Adiciona engine selector por-execucao (Step 1.6) e Step 2-B com loop harness, preservando Step 2 do caminho Claude+gsd-planner byte-for-byte — usuarios existentes nao percebem diferenca a menos que escolham (B).
+- Documenta a Hard rule nova reforcando que o orquestrador nao deve cat o PLAN.md gerado (decisao #4): Codex review le direto do disco para nao inflar o contexto da SKILL.
