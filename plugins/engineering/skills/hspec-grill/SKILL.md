@@ -1,7 +1,19 @@
 ---
 name: hspec-grill
-description: Run the hspec grill phase — relentless one-question interview that captures decisions atomically and synthesizes FINDINGS.md at conclusion. Requires an active task in 'initialized' state.
+description: Run the hspec grill phase — relentless one-question interview that captures decisions atomically and synthesizes FINDINGS.md. Use when the active hspec task is in 'initialized' state and the user says "rodar grill", "start grilling", "grill the task", "investigar TASK.md", "drill into the open questions", asks to converge on decisions for the active task, or wants to produce FINDINGS.md. Do NOT use when state is not 'initialized' (invoke the matching stage skill); NOT to brainstorm without an active task (use hspec-new-task); NOT to revise an already-grilled task (nuke + restart).
 ---
+
+<required_reading>
+- plugins/engineering/shared/REQUIRED-READING.md
+- plugins/engineering/shared/CONTEXT-BUDGET.md
+- plugins/engineering/shared/TRIGGER-SURFACE.md
+- plugins/engineering/shared/GATES.md
+- plugins/engineering/shared/LANGUAGE-POLICY.md
+- plugins/engineering/shared/COMMIT-PROTOCOL.md
+- plugins/engineering/shared/COMMIT-FORBIDDEN.md
+- plugins/engineering/shared/PRECONDITIONS.md
+- plugins/engineering/shared/lib/research-schema.json
+</required_reading>
 
 > Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
 
