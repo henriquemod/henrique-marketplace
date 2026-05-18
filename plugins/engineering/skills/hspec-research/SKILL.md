@@ -63,7 +63,7 @@ Pontos-chave:
 
    Se o bloco está ausente ou vazio (e `--research` NÃO foi forçada), persiste `status: not-needed`, `skipped_reason: no-marker-in-findings`, encerra.
 
-4. **Briefing JSON para o dispatcher.** Se o bloco está presente e não-vazio (ou `--research` foi forçada), monta o briefing conforme schema de `research-dispatch.sh`:
+4. **Briefing JSON para o dispatcher.** Se o bloco está presente e não-vazio (ou `--research` foi forçada), monta o briefing conforme schema de ``hspec research dispatch``:
 
    - `question` + `sub_questions`: conteúdo literal extraído da sub-seção `### Needs external research`.
    - `context`: o arquivo `plugins/engineering/skills/hspec-research/RESEARCH-PROMPT.md` (home desta skill, D10) concatenado com os arquivos de briefing abaixo.
@@ -85,7 +85,7 @@ Pontos-chave:
 
    `--service-tier` permanece no default até que medição empírica justifique alteração.
 
-   **Restrição de modo não-interativo.** O gate NÃO PODE pedir confirmação interativa por execução. Se `codex exec` exigir tal prompt, a invocação deve usar a flag de sandbox registrada em `research-dispatch.sh`.
+   **Restrição de modo não-interativo.** O gate NÃO PODE pedir confirmação interativa por execução. Se `codex exec` exigir tal prompt, a invocação deve usar a flag de sandbox registrada em ``hspec research dispatch``.
 
    **Backup antes de sobrescrever.** Se `RESEARCH.md` já existe e `--research` foi passada, renomeia para `RESEARCH.md.bak.<UTC-ISO>` antes de sobrescrever. Backup é local — não entra em commit.
 
@@ -104,7 +104,7 @@ Se o research divergir de decisões já registradas, escreve uma sub-seção adi
 
 ## Tratamento de falha
 
-Se `research-dispatch.sh codex` retorna exit não-zero, timeout, ou output malformado, a skill apresenta `AskUserQuestion` em pt-BR com 3 opções:
+Se ``hspec research dispatch` codex` retorna exit não-zero, timeout, ou output malformado, a skill apresenta `AskUserQuestion` em pt-BR com 3 opções:
 
 - **Reexecutar** — nova tentativa do dispatcher com o mesmo briefing.
 - **Seguir sem research** — equivalente a `--skip-research`, persiste `state.json` com `status: skipped` e `skipped_reason: user-aborted-after-failure`.
@@ -128,6 +128,6 @@ Nota: o campo `required` (booleano de gating) **não é gravado nesta fase** —
 ## Hard rules
 
 1. **`decisions.json` é read-only.** Esta skill nunca muta `decisions.json` — divergências viram sub-seção advisory em `RESEARCH.md`.
-2. **Nenhuma transição de status.** A skill não invoca `hspec-state.sh transition` em nenhum caminho (D11). A task permanece em `grilled`.
+2. **Nenhuma transição de status.** A skill não invoca ``hspec state` transition` em nenhum caminho (D11). A task permanece em `grilled`.
 3. **`RESEARCH.md` é o único artefato de saída.** Nenhum outro arquivo do repositório é modificado pela skill (além do bloco `research` em `state.json`).
 4. **`web-research` permanece intocada.** Esta skill não chama nem substitui a skill `web-research`; são caminhos ortogonais.

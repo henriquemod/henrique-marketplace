@@ -27,7 +27,7 @@ Se algo dessa lista estiver ausente, declare explicitamente na resposta ("nenhum
 
 ## 3. Schema fixo de saida
 
-Voce escreve em `.hspec/tasks/<slug>/ui-research/programmatic/` — o diretorio que o `research-dispatch.sh` te entrega via parametro. Use o naming convention do dispatcher (`<UTC-timestamp>-<query-slug>.<ext>`). Sua resposta DEVE ter exatamente estas 4 secoes nomeadas, nesta ordem:
+Voce escreve em `.hspec/tasks/<slug>/ui-research/programmatic/` — o diretorio que o ``hspec research dispatch`` te entrega via parametro. Use o naming convention do dispatcher (`<UTC-timestamp>-<query-slug>.<ext>`). Sua resposta DEVE ter exatamente estas 4 secoes nomeadas, nesta ordem:
 
 ### Contexto frontend
 
@@ -54,7 +54,7 @@ Opcionalmente uma sub-secao `### Recomendacoes para revisitar no grill` quando v
 ## 4. Saida e sincronizacao
 
 - Arquivo de output: `.hspec/tasks/<slug>/ui-research/programmatic/<UTC-timestamp>-ui-research.md` (ou outra extensao se a query justificar).
-- Stamp file: ao terminar, o `research-dispatch.sh --background` grava `.done` com o exit code persistido no mesmo diretorio. NAO escreva voce mesmo o stamp; o dispatcher cuida disso.
+- Stamp file: ao terminar, o ``hspec research dispatch` --background` grava `.done` com o exit code persistido no mesmo diretorio. NAO escreva voce mesmo o stamp; o dispatcher cuida disso.
 - Modo background eh nao-interativo: voce nao pode pedir clarificacao no meio do run. Se faltar entrada critica, declare na propria saida e finalize.
 
 ## 5. Regras

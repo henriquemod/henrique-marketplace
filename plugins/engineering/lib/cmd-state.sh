@@ -1,7 +1,7 @@
 # cmd-state.sh — 'state' namespace handler (Wave 2 / T-05).
 #
 # This namespace is the SDK front for the legacy script
-# `plugins/engineering/scripts/hspec-state.sh`. Per Phase 03 / T-05, business
+# `plugins/engineering/scripts/hspec-state-impl.sh`. Per Phase 03 / T-05, business
 # logic ports verbatim by shelling out to the legacy script — same args, same
 # exit codes, same stdout/stderr. Wave 3 / T-12 inverts this and turns the
 # legacy file into a shim that re-enters `hspec state`.

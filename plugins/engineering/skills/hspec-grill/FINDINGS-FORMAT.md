@@ -95,7 +95,7 @@ discovery work. Format: `path/to/file:purpose`.>
 
 4. **Open-for-planner is bounded.** Each item must have at least one constraint from the grill that narrows the planner's choice space. Otherwise it's just "the planner figures it out" — which is the default and doesn't belong here.
 
-5. **No new decisions in FINDINGS.md.** If a decision is real, it must have a corresponding entry in `decisions.json`. The grill agent must call `add-decision.sh` first, then reference the id in the narrative.
+5. **No new decisions in FINDINGS.md.** If a decision is real, it must have a corresponding entry in `decisions.json`. The grill agent must call ``hspec decision add`` first, then reference the id in the narrative.
 
 6. **`### Needs external research` is optional and additive.** Absence of the sub-section — or its presence with no bullets — means no external research is needed, and downstream gates treat it as `not-needed`. Legacy FINDINGS files written before this sub-section existed remain fully valid; the format is backward-compatible.
 

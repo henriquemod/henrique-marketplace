@@ -7,8 +7,8 @@
 Wave N deve estar **totalmente merged-back e com worktrees removidos** antes de
 qualquer dispatch de wave N+1. Cross-wave parallelism é proibido — é a guard
 (f) consagrada pela decisão #4. O orquestrador valida isso via
-`hspec-state.sh read-implementation` (stage de todas as tasks da wave N
-== `merged` ou `failed`) antes de chamar `compute-waves.sh` para a próxima.
+``hspec state` read-implementation` (stage de todas as tasks da wave N
+== `merged` ou `failed`) antes de chamar ``hspec plan waves`` para a próxima.
 
 ### Single-writer do orquestrador
 
@@ -108,7 +108,7 @@ Stage transitions follow the canonical chain documented at
 `plugins/engineering/scripts/hspec-state-impl.sh:32-39` (source of truth):
 spawned → committed → rebased → merged → removed. `failed` and
 `blocked_on_rebase_conflict` are terminal error stages reachable from any
-upstream stage. Update via `hspec-state.sh set-worktree-stage` after each
+upstream stage. Update via ``hspec state` set-worktree-stage` after each
 transition.
 
 Worktree stage transitions: see `plugins/engineering/shared/COMMIT-PROTOCOL.md` (Worktree stage transitions).
@@ -119,7 +119,7 @@ After each executor finishes, dispatch `plan-vs-code-verifier` against the
 worktree path. Apply the same hybrid policy as before:
 
 - **`severity: "none"`** → continue to commit step (inside the worktree).
-- **`severity: "minor"`** → record via `add-decision.sh` (phase auto-set to
+- **`severity: "minor"`** → record via ``hspec decision add`` (phase auto-set to
   implementation), then commit inside the worktree.
 - **`severity: "major"`** → STOP the wave. AskUserQuestion:
 
@@ -136,14 +136,14 @@ worktree path. Apply the same hybrid policy as before:
 The executor — running inside its isolated worktree — performs the per-task
 commit procedure, then does a **pre-merge rebase** against the target branch
 inside the worktree, and only then the orchestrator does `git merge --no-ff`
-back to the main hspec branch. `commit-task.sh` resolves `.hspec/` via
+back to the main hspec branch. ``hspec commit run`` resolves `.hspec/` via
 `find_hspec_root` walking up, so it works correctly inside any worktree of
 the same repo.
 
 Sequência canônica (executor → orquestrador):
 
 1. **Executor commita** no branch da task (`worktree-agent-<id>`) dentro do
-   worktree via o procedimento `commit-task.sh` documentado abaixo.
+   worktree via o procedimento ``hspec commit run`` documentado abaixo.
 2. **Executor faz pre-merge rebase** dentro do worktree:
    ```
    git fetch origin <target>
@@ -171,9 +171,9 @@ Sequência canônica (executor → orquestrador):
         (ii) a string literal de cleanup manual, uma por worktree
         preservado, via `plugins/engineering/scripts/worktree-helpers.sh print_manual_cleanup_cmd <path> <branch>`.
      d. Marca a task no state como stage=`blocked_on_rebase_conflict` via
-        `hspec-state.sh set-worktree-stage --task-id <id> --stage blocked_on_rebase_conflict --rebase-conflict-report-path <abs-path-do-json>`.
+        ``hspec state` set-worktree-stage --task-id <id> --stage blocked_on_rebase_conflict --rebase-conflict-report-path <abs-path-do-json>`.
         O campo `rebase_conflict_report_path` é OBRIGATÓRIO nessa
-        transição — `hspec-state.sh` rejeita a chamada se ausente.
+        transição — ``hspec state`` rejeita a chamada se ausente.
      Sem downgrade automático para a lane sequencial e sem re-dispatch
      do executor com hint. O usuário resolve fora-de-banda e re-entra
      manualmente; o estado do disco (worktree + JSON + stage) é a fonte
@@ -205,7 +205,7 @@ The body file is REQUIRED (decision 3). Procedure:
       ```
       - Centraliza a validação de body em `lib/commit-body-validate.sh` para eliminar a duplicação entre stages.
       - Remove o caminho-feliz silencioso onde bodies inválidos passavam por falta de chamada explícita ao validador.
-      - Escolhido refactor (não feat) porque o contrato externo do `commit-task.sh` permanece idêntico.
+      - Escolhido refactor (não feat) porque o contrato externo do ``hspec commit run`` permanece idêntico.
       ```
 
    b. **Subject form.** The subject MUST be `<type>(<thematic-scope>): <thematic-description>` where `<type>` is the Conventional Commits type that best matches the change. The subject NEVER includes the task slug, and NEVER includes the standalone word `implement` or `implement-plan` (those are stage names, not subject content). Example: `refactor(commits): consolidate body validation in lib`.
@@ -233,7 +233,7 @@ The body file is REQUIRED (decision 3). Procedure:
 
       On non-zero exit, relay its diagnostic output and STOP the wave — do not dispatch the next task.
 
-**There is NO separate wave-summary commit, and NO `## Wave summary` H2 block in any commit body.** The wave recap lives in `IMPLEMENTATION.md` (canonical location). If a per-task commit body needs to acknowledge cross-task context, fold it into a single prose bullet — never as an H2 section, never as a bulleted list of task IDs with PASS/FAIL outcomes. Do NOT invoke `commit-task.sh` a second time after the last per-task commit just to record a summary.
+**There is NO separate wave-summary commit, and NO `## Wave summary` H2 block in any commit body.** The wave recap lives in `IMPLEMENTATION.md` (canonical location). If a per-task commit body needs to acknowledge cross-task context, fold it into a single prose bullet — never as an H2 section, never as a bulleted list of task IDs with PASS/FAIL outcomes. Do NOT invoke ``hspec commit run`` a second time after the last per-task commit just to record a summary.
 
 #### Merge-back (orchestrator)
 

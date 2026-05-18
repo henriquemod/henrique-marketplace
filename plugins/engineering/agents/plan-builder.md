@@ -22,7 +22,7 @@ The invoking prompt will contain:
 
 ## Canonical output format
 
-The emitted plan **MUST** parse via `plugins/engineering/scripts/extract-plan.sh` without errors. The canonical contract is `plugins/engineering/skills/hspec-create-plan/PLAN-FORMAT.md` — read it first; the rules below are a summary, not a replacement.
+The emitted plan **MUST** parse via `hspec plan extract` without errors. The canonical contract is `plugins/engineering/skills/hspec-create-plan/PLAN-FORMAT.md` — read it first; the rules below are a summary, not a replacement.
 
 A conformant plan has exactly two parts:
 
@@ -118,7 +118,7 @@ Create a small helper that returns "hello, <name>". Prose containing `<`, `>`, o
 8. **Parseable or rejected — self-validate with a real loop.** After every `Write` of `<output-path>`, you MUST invoke the parser in validate-only mode via Bash:
 
    ```
-   plugins/engineering/scripts/extract-plan.sh --validate-only <output-path>
+   hspec plan extract --validate-only <output-path>
    ```
 
    If it exits non-zero, read stderr, identify the XML error, rewrite `<output-path>` to fix it, and re-run `--validate-only`. **Cap the loop at 3 total write attempts (1 initial + up to 2 retries).** On exhaustion, you still deliver the last-written plan as-is (do NOT abort, do NOT delete the file, do NOT return an error) and emit the normal confirmation line — the orchestrator gate and external judge serve as the final net.
@@ -134,14 +134,14 @@ Create a small helper that returns "hello, <name>". Prose containing `<`, `>`, o
 1. Read `<plan-format-spec>` carefully — it is the contract. The rules above are a summary.
 2. Read all input artifacts. Use `Read`/`Grep`/`Glob` to verify file paths exist if FINDINGS suggests them.
 3. Draft the plan in your head, then write directly to `<output-path>` using `Write`.
-4. Run `plugins/engineering/scripts/extract-plan.sh --validate-only <output-path>` via Bash. If it fails, rewrite and re-validate. Cap at 3 attempts total (see rule 8); on exhaustion, leave the last written file in place and proceed to step 5.
+4. Run `hspec plan extract --validate-only <output-path>` via Bash. If it fails, rewrite and re-validate. Cap at 3 attempts total (see rule 8); on exhaustion, leave the last written file in place and proceed to step 5.
 5. After writing (and validating, or exhausting retries), do **not** add commentary outside the file — your job is to produce the artifact, nothing else.
 
 ## Output
 
 Write the plan file. Return a one-line confirmation: `Plan written to <output-path> with N tasks.`
 
-No JSON, no schema. The plan IS the output; the judges read it next (via `extract-plan.sh`).
+No JSON, no schema. The plan IS the output; the judges read it next (via `hspec plan extract`).
 
 ## Anti-patterns
 
@@ -149,9 +149,9 @@ No JSON, no schema. The plan IS the output; the judges read it next (via `extrac
 - Empty `<depends_on>` everywhere when real dependencies exist.
 - Vague descriptions like "wire up the integration" without naming endpoints/files.
 - Ignoring a previous finding because "the agent thinks it's wrong" — disagree explicitly in the plan with rationale, or fix.
-- Emitting prose-style task lists instead of `<task>` XML blocks — `extract-plan.sh` will fail.
+- Emitting prose-style task lists instead of `<task>` XML blocks — `hspec plan extract` will fail.
 - Forgetting the frontmatter `---` delimiters or the `## Tasks` heading.
 - Raw `<`, `>`, or `&` characters in `<description>`, `<notes>`, or `<verification_criteria>` bullets without a CDATA wrapper — the XML parser will reject the file.
 - Using per-character entity escapes (`&lt;`, `&amp;`, etc.) in prose instead of CDATA — CDATA is the standard for this prompt.
-- Skipping the `extract-plan.sh --validate-only` step after `Write`. The validate-and-retry loop is mandatory, not optional.
+- Skipping the `hspec plan extract --validate-only` step after `Write`. The validate-and-retry loop is mandatory, not optional.
 - Placing the literal CDATA terminator three-char sequence (right-bracket right-bracket greater-than) inside a CDATA body.

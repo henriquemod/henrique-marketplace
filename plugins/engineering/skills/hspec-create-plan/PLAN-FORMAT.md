@@ -11,7 +11,7 @@ Canonical structure for `.hspec/tasks/<slug>/PLAN.md` (single-plan mode) or `.hs
 A PLAN.md is exactly two things, in this order:
 
 1. A **YAML frontmatter block** delimited by `---` on its own line at the top and another `---` line that closes it.
-2. A **body** containing one or more `<task id="T-NN+">…</task>` XML blocks — id width is two-or-more digits, matching the regex `T-\d{2,}` enforced by `extract-plan.sh:71` (typically under a `## Tasks` heading, though only the blocks themselves are parsed).
+2. A **body** containing one or more `<task id="T-NN+">…</task>` XML blocks — id width is two-or-more digits, matching the regex `T-\d{2,}` enforced by ``hspec plan extract`:71` (typically under a `## Tasks` heading, though only the blocks themselves are parsed).
 
 Anything else (prose, headings, summaries) is allowed but ignored by the parser.
 
@@ -60,12 +60,12 @@ The body should contain a `## Tasks` heading followed by one `<task>` block per 
 </task>
 ```
 
-Required children: `<name>`, `<description>`, `<files_to_touch>`, `<depends_on>`, `<verification_criteria>` — must match `_REQUIRED_CHILDREN` in `extract-plan.sh:73`.
+Required children: `<name>`, `<description>`, `<files_to_touch>`, `<depends_on>`, `<verification_criteria>` — must match `_REQUIRED_CHILDREN` in ``hspec plan extract`:73`.
 Optional child: `<notes>`.
 
 `<files_to_touch>` and `<verification_criteria>` carry a markdown bullet list as text content (one `- item` per line). `<depends_on>` is a CSV of task ids (`T-01, T-02`) or empty (`<depends_on></depends_on>`) — never omitted.
 
-**Prose-bearing children (`<description>`, `<notes>`, and any `<verification_criteria>` bullet that embeds a code snippet) SHOULD wrap their content in a `<![CDATA[ ... ]]>` section** to avoid having to escape `&`, `<`, and `>`. `xml.etree.ElementTree` reads CDATA transparently via `.text`, so the parser contract in `extract-plan.sh` is unchanged. Never inject a raw `<` or `&` outside a CDATA wrapper — the parser will reject the file. (Meta-rule: do not place the literal CDATA terminator inside a CDATA body.)
+**Prose-bearing children (`<description>`, `<notes>`, and any `<verification_criteria>` bullet that embeds a code snippet) SHOULD wrap their content in a `<![CDATA[ ... ]]>` section** to avoid having to escape `&`, `<`, and `>`. `xml.etree.ElementTree` reads CDATA transparently via `.text`, so the parser contract in ``hspec plan extract`` is unchanged. Never inject a raw `<` or `&` outside a CDATA wrapper — the parser will reject the file. (Meta-rule: do not place the literal CDATA terminator inside a CDATA body.)
 
 ## Hard rules (audited by `plan-feasibility-judge`)
 
@@ -80,7 +80,7 @@ These are **syntactic gates**. Violation → verdict `REVISE` (or `BLOCK` if it 
 7. **`<files_to_touch>` and `<verification_criteria>` are non-empty bullet lists.** Prose-only content fails (the parser extracts zero bullets → empty array → REVISE).
 8. **Every `depends_on` reference resolves** to another task id defined in the same plan.
 9. **No cyclical `depends_on`** in the dependency graph.
-10. **Plan parses successfully via `extract-plan.sh`** with exit code 0. If it doesn't parse, no further audit is possible.
+10. **Plan parses successfully via ``hspec plan extract``** with exit code 0. If it doesn't parse, no further audit is possible.
 
 ## Alignment rules (audited by `plan-alignment-judge`)
 
@@ -127,7 +127,7 @@ Each phase has its own `PLAN.md` following the frontmatter + `<task>` schema abo
 
 ## Complete copyable example
 
-The block below is a full valid plan with two tasks where `T-02` depends on `T-01`. It parses via `extract-plan.sh` and is the canonical reference any tooling can extract for self-test.
+The block below is a full valid plan with two tasks where `T-02` depends on `T-01`. It parses via ``hspec plan extract`` and is the canonical reference any tooling can extract for self-test.
 
 ```markdown
 ---

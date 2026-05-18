@@ -2,7 +2,7 @@
 # cmd-state.bats — Wave 2 / T-05 namespace coverage for `hspec state`.
 #
 # Contract: the SDK namespace MUST preserve byte-for-byte behavior of the
-# legacy script plugins/engineering/scripts/hspec-state.sh. These tests pin:
+# legacy script plugins/engineering/scripts/hspec-state-impl.sh. These tests pin:
 #   - Happy path for each public subcommand.
 #   - --help renders cmd_state_usage with all legacy subcommands listed.
 #   - Unknown-subcommand returns exit 2 with an error message.
@@ -89,7 +89,7 @@ EOF
 
 # --- transition (state machine rules) ---------------------------------------
 #
-# Legal-transition table from hspec-state.sh:legal_transitions():
+# Legal-transition table from hspec-state-impl.sh:legal_transitions():
 #   initialized → grilling
 #   grilling    → grilled
 #   grilled     → planning

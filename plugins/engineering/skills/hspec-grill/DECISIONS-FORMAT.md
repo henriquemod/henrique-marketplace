@@ -2,7 +2,7 @@
 
 > **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
 
-Canonical schema for `.hspec/tasks/<slug>/decisions.json`. Single file per task. Decisions are appended atomically via `scripts/add-decision.sh` — never edited by hand.
+Canonical schema for `.hspec/tasks/<slug>/decisions.json`. Single file per task. Decisions are appended atomically via `scripts/`hspec decision add`` — never edited by hand.
 
 ## Schema
 
@@ -38,7 +38,7 @@ Canonical schema for `.hspec/tasks/<slug>/decisions.json`. Single file per task.
 - **`decided_at`** — ISO-8601 UTC. Set by the script.
 - **`links_to`** — optional array of references to upstream artifacts that this decision depends on. Format: `"decision:<id>"`, `"task:<section>"` (e.g. `"task:scope"`), `"adr:<NNNN>"`, `"finding:<heading>"`. Empty array if no explicit upstream.
 
-## When to call `add-decision.sh`
+## When to call ``hspec decision add``
 
 Call **the moment a decision crystallizes** — not at the end of a thread, not batched. Crash safety relies on immediate writes.
 

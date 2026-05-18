@@ -1,9 +1,9 @@
 # cmd-research.sh — 'research' namespace handler (Wave 2 / T-09).
 #
 # SDK front for the legacy research scripts under plugins/engineering/scripts/:
-#   - research-dispatch.sh → `hspec research dispatch`
-#   - check-gates.sh       → `hspec research gates`
-#   - validate-verdict.sh  → `hspec research verdict`
+#   - research-dispatch-impl.sh → `hspec research dispatch`
+#   - check-gates-impl.sh       → `hspec research gates`
+#   - validate-verdict-impl.sh  → `hspec research verdict`
 #
 # Business logic ports verbatim by shelling out — same args, same exit codes,
 # same stdout/stderr. Namespace owns only:

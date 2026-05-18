@@ -1,7 +1,7 @@
 # cmd-tree.sh — 'tree' namespace handler (Wave 2 / T-11).
 #
 # Working-tree assertions. Single-subcommand namespace that shells out to the
-# legacy script `plugins/engineering/scripts/assert-clean-tree.sh`, preserving
+# legacy script `plugins/engineering/scripts/assert-clean-tree-impl.sh`, preserving
 # exit codes and stdout/stderr byte-for-byte. Wave 3 inverts this and turns
 # the legacy file into a shim that re-enters `hspec tree assert-clean`.
 #

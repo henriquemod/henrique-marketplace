@@ -73,7 +73,7 @@ The Gatekeeper protocol — schema and severity rules for the create-plan gateke
 For single-plan mode, this loop runs once on `PLAN.md`.
 For multi-phase mode, this loop runs once per phase, writing to `phases/NN-<slug>/PLAN.md`.
 
-Each plan emitted by `plan-builder` MUST conform to [PLAN-FORMAT.md](./PLAN-FORMAT.md): a YAML frontmatter block (`plan_id`, `task_slug`, `mode`, `phase` when applicable, `generated`, `iteration`) followed by `## Tasks` containing one `<task id="T-NN+">` block per task (id width `T-\d{2,}`, matching `_ID_RE` in `extract-plan.sh:71`) with `<name>`, `<description>`, `<files_to_touch>`, `<depends_on>`, `<verification_criteria>`, and optional `<notes>`.
+Each plan emitted by `plan-builder` MUST conform to [PLAN-FORMAT.md](./PLAN-FORMAT.md): a YAML frontmatter block (`plan_id`, `task_slug`, `mode`, `phase` when applicable, `generated`, `iteration`) followed by `## Tasks` containing one `<task id="T-NN+">` block per task (id width `T-\d{2,}`, matching `_ID_RE` in ``hspec plan extract`:71`) with `<name>`, `<description>`, `<files_to_touch>`, `<depends_on>`, `<verification_criteria>`, and optional `<notes>`.
 
 ```
 For iteration N in 1..3:
@@ -84,7 +84,7 @@ For iteration N in 1..3:
      - On exit 0: proceed to sub-step 4 (dispatch judges) normally.
      - On non-zero exit: SKIP dispatching BOTH judges this iteration. Capture stderr
        and write a SYNTHETIC REVISE verdict to plan-reviews/iter-N/feasibility.json
-       with canonical shape (identical to a real LLM verdict so validate-verdict.sh
+       with canonical shape (identical to a real LLM verdict so `hspec research verdict`
        and next-iteration previous-findings consume it unchanged):
 
          {
@@ -106,7 +106,7 @@ For iteration N in 1..3:
   6. For EACH verdict JSON received, validate it BEFORE trusting it:
        hspec research verdict plan-reviews/iter-N/feasibility.json
        hspec research verdict plan-reviews/iter-N/alignment.json
-     If validate-verdict.sh exits non-zero, relay its diagnostic output and treat that judge's verdict as REVISE for the purposes of loop control (do NOT trust the raw JSON).
+     If `hspec research verdict` exits non-zero, relay its diagnostic output and treat that judge's verdict as REVISE for the purposes of loop control (do NOT trust the raw JSON).
   7. Inspect validated verdicts:
        - If both PASS → exit loop ✓
        - If any BLOCK → exit loop ✗ (surface to user)
@@ -190,7 +190,7 @@ For each phase NN whose `phases/NN-<slug>/PLAN.md` has just passed:
 
 ## Step 4 — Conclusion
 
-After every plan artifact has been committed and its post-commit `assert-clean-tree.sh` returned clean:
+After every plan artifact has been committed and its post-commit ``hspec tree assert-clean`` returned clean:
 
 1. **Validar** que o estado já está em `planned` — a transição agora acontece DENTRO do Step 3 (single-plan: antes do commit único; multi-phase: antes do commit do último phase plan) por D1 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`. Este step NÃO transiciona de novo; apenas confirma:
 
@@ -212,7 +212,7 @@ After every plan artifact has been committed and its post-commit `assert-clean-t
 
 4. **BLOCK exits immediately.** Don't try one more iteration "just in case" — BLOCK means the issue is structural, another round won't fix it.
 
-5. **Always validate verdict JSONs.** Every verdict produced by `plan-feasibility-judge` and `plan-alignment-judge` MUST pass `validate-verdict.sh` before the loop trusts its `verdict` field. An invalid JSON is treated as REVISE (never as PASS).
+5. **Always validate verdict JSONs.** Every verdict produced by `plan-feasibility-judge` and `plan-alignment-judge` MUST pass ``hspec research verdict`` before the loop trusts its `verdict` field. An invalid JSON is treated as REVISE (never as PASS).
 
 6. **Multi-phase iteration is per-phase.** A phase failing iteration 3 does not stop other phases that already passed — but it does block their downstream phases if `depends_on` chains exist.
 
@@ -224,7 +224,7 @@ After every plan artifact has been committed and its post-commit `assert-clean-t
 
 10. **Multi-phase commits are per-phase, not batched.** In multi-phase mode commit ONCE PER PHASE PLAN, sequentially, each followed by `hspec tree assert-clean` before the next phase's revision loop begins.
 
-11. **Gatekeeper is read-only.** `state.json.{ui,research}.required` is set by the grill (synthesis-check), never by this skill. The Step 1.5 gatekeeper only READS `check-gates.sh` output; `--skip-ui-phase` / `--skip-research` are pure runtime decisions, never persisted.
+11. **Gatekeeper is read-only.** `state.json.{ui,research}.required` is set by the grill (synthesis-check), never by this skill. The Step 1.5 gatekeeper only READS ``hspec research gates`` output; `--skip-ui-phase` / `--skip-research` are pure runtime decisions, never persisted.
 
 ## File outputs
 
@@ -258,22 +258,22 @@ Multi-phase mode:
 
 - ❌ Skipping the decomposer step and writing a multi-phase plan directly — the user must confirm the shape.
 - ❌ Running judges sequentially — wastes time, no correctness benefit.
-- ❌ Trusting a verdict JSON without running `validate-verdict.sh` on it first.
+- ❌ Trusting a verdict JSON without running ``hspec research verdict`` on it first.
 - ❌ Ignoring BLOCK and looping anyway — wastes tokens, doesn't fix anything.
 - ❌ Writing the plan yourself instead of dispatching `plan-builder` — defeats the purpose of having a planner subagent.
-- ❌ Parsing `PLAN.md` here or ordering tasks by dependencies — that lives in `hspec-implement-plan` via `extract-plan.sh` + `compute-waves.sh`.
-- ❌ Running `git commit` (or `git add` + `git commit`) directly to record the plan — always go through `commit-task.sh --stage plan`.
+- ❌ Parsing `PLAN.md` here or ordering tasks by dependencies — that lives in `hspec-implement-plan` via ``hspec plan extract`` + ``hspec plan waves``.
+- ❌ Running `git commit` (or `git add` + `git commit`) directly to record the plan — always go through ``hspec commit run` --stage plan`.
 - ❌ Emitting a subject like `plan <slug>` or `docs(plan): ...` — see the Forbidden list above; subjects must be thematic.
 - ❌ Writing the body as H2 sections (`## Plan summary`, `## Task list`, `## Judge verdicts`, `## Artifacts written`) or filename bullets — the body is 0-3 prose bullets explaining WHY.
-- ❌ Batching multiple phase plans into a single commit in multi-phase mode — commit per phase, sequentially, each followed by `assert-clean-tree.sh`.
-- ❌ Forgetting the truly-final `assert-clean-tree.sh` after each commit — it is the gate that proves no stray files leaked.
-- ❌ Running Codex / visual companion inline from this skill — gates are sibling skills (`hspec-research`, `hspec-ui-research`). The Step 1.5 gatekeeper only consults `check-gates.sh`; it never dispatches the underlying research backends.
+- ❌ Batching multiple phase plans into a single commit in multi-phase mode — commit per phase, sequentially, each followed by ``hspec tree assert-clean``.
+- ❌ Forgetting the truly-final ``hspec tree assert-clean`` after each commit — it is the gate that proves no stray files leaked.
+- ❌ Running Codex / visual companion inline from this skill — gates are sibling skills (`hspec-research`, `hspec-ui-research`). The Step 1.5 gatekeeper only consults ``hspec research gates``; it never dispatches the underlying research backends.
 
 ### External web research
 
 Existem dois caminhos distintos para trazer fatos externos para o planning, e eles NAO se substituem:
 
-1. **Skills irmas de pre-plan (`/engineering:hspec-research` e `/engineering:hspec-ui-research`).** Cada uma produz seu artefato proprio (`RESEARCH.md` com as 4 secoes fixas Contexto externo / Pegadinhas e armadilhas / Analise de codebase / Recomendacoes para o planner, e `UI-RESEARCH.md` com as secoes `## Programmatic` e `## Visual`). O Step 1.5 desta skill consulta `check-gates.sh` para decidir se bloqueia o planning quando `state.json.{ui,research}.required` eh `true` e o artefato esta ausente.
+1. **Skills irmas de pre-plan (`/engineering:hspec-research` e `/engineering:hspec-ui-research`).** Cada uma produz seu artefato proprio (`RESEARCH.md` com as 4 secoes fixas Contexto externo / Pegadinhas e armadilhas / Analise de codebase / Recomendacoes para o planner, e `UI-RESEARCH.md` com as secoes `## Programmatic` e `## Visual`). O Step 1.5 desta skill consulta ``hspec research gates`` para decidir se bloqueia o planning quando `state.json.{ui,research}.required` eh `true` e o artefato esta ausente.
 
 2. **Skill `web-research` ad-hoc.** Multi-backend, disparada sob demanda para Q&A pontual cuja resposta nao esta no codebase nem na conversa atual.
 

@@ -216,7 +216,7 @@ hspec_validate_body() {
 }
 
 # Imprime um bloco pedagógico pt-BR em stderr explicando o problema e a
-# invocação corrigida do commit-task.sh. Não termina o processo — caller decide.
+# invocação corrigida de `hspec commit run`. Não termina o processo — caller decide.
 # Argumentos: <code> <context>
 hspec_pedagogical_error() {
   local code="${1:-}"
@@ -245,14 +245,14 @@ hspec_pedagogical_error() {
     fi
     echo ""
     echo "Invocação corrigida (exemplo):"
-    echo "  plugins/engineering/scripts/commit-task.sh \\"
+    echo "  hspec commit run \\"
     echo "    --stage <stage> \\"
     echo "    --type <feat|fix|chore|docs|refactor|test|perf|build|ci|style|revert> \\"
     echo "    --subject \"<conventional commits header completo>\" \\"
     echo "    [--body \"<corpo opcional>\" | --body-file <path>] \\"
     echo "    [--plan-task <id>]"
     echo ""
-    echo "Lembrete: NÃO use git commit direto, re-invoque commit-task.sh com a correção."
+    echo "Lembrete: NÃO use git commit direto, re-invoque \`hspec commit run\` com a correção."
     echo "===================================================================="
   } >&2
 }

@@ -16,7 +16,7 @@ description: "Resolve comentários não-resolvidos do PR de uma task hspec em es
 
 # hspec-pr-comments-review
 
-Resolve sistematicamente comentários de review não-resolvidos do PR da task hspec ativa. Para cada thread, dispara investigação especializada, atribui um veredito com tier de confiança, e — sob confirmação do usuário — aplica o fix ou posta o rebuttal em pt-BR. Cada rodada é commit-rastreada via `commit-task.sh --stage pr-review` e materializada num `round-NN.md` na pasta da task.
+Resolve sistematicamente comentários de review não-resolvidos do PR da task hspec ativa. Para cada thread, dispara investigação especializada, atribui um veredito com tier de confiança, e — sob confirmação do usuário — aplica o fix ou posta o rebuttal em pt-BR. Cada rodada é commit-rastreada via `hspec commit run --stage pr-review` e materializada num `round-NN.md` na pasta da task.
 
 A skill é **idempotente**: rodar de novo sem threads pendentes não cria artefato algum nem commit. Cada rodada cria um `round-NN.md` novo (numeração contínua); cada fix vira um commit `--stage pr-review --type <fix|refactor|chore|perf>`; o `round-NN.md` final fecha a rodada com `--stage pr-review --type docs`.
 
@@ -26,7 +26,7 @@ A skill é **idempotente**: rodar de novo sem threads pendentes não cria artefa
 
 ## Pré-condições e transições de state
 
-1. **Validar state.** Rodar `plugins/engineering/scripts/hspec-state.sh assert --expect shipped`. Se sair non-zero, relatar a diagnóstico do script ao usuário — scripts emitem em en-US; o agente traduz ao surfacing (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) e abortar. Sem duplicar validação em prosa: o script já produz mensagens en-US canônicas — o agente traduz ao relatar.
+1. **Validar state.** Rodar `hspec state assert --expect shipped`. Se sair non-zero, relatar a diagnóstico do script ao usuário — scripts emitem em en-US; o agente traduz ao surfacing (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) e abortar. Sem duplicar validação em prosa: o script já produz mensagens en-US canônicas — o agente traduz ao relatar.
 2. **Sem transição.** Esta skill NÃO transiciona state. A task continua em `shipped` durante toda a rodada de review e depois dela. Rodadas múltiplas são esperadas.
 3. **Pré-requisitos externos.** `gh` CLI autenticado, `python3` disponível, Agent tool disponível para investigação paralela.
 
@@ -115,7 +115,7 @@ Para cada fix ALTA CONFIANÇA aprovado (ou BAIXA CONFIANÇA cujo usuário escolh
 2. `git add <arquivos do fix>` (nunca `git add -A`).
 3. Commitar via:
    ```bash
-   plugins/engineering/scripts/commit-task.sh \
+   hspec commit run \
      --stage pr-review \
      --type fix \
      --subject "fix(<scope>): <síntese pt-BR do que mudou>" \
@@ -190,7 +190,7 @@ Gerar `.hspec/tasks/<slug>/pr-review/round-NN.md` com schema rígido:
 Commitar via:
 
 ```bash
-plugins/engineering/scripts/commit-task.sh \
+hspec commit run \
   --stage pr-review \
   --type docs \
   --subject "docs(pr-review): round NN — N fixes, M rebuttals" \

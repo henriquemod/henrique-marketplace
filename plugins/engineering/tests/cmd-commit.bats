@@ -2,7 +2,7 @@
 # cmd-commit.bats — Wave 2 / T-06 namespace coverage for `hspec commit`.
 #
 # Contract: the SDK namespace MUST preserve byte-for-byte behavior of the
-# legacy script plugins/engineering/scripts/commit-task.sh. The namespace
+# legacy script plugins/engineering/scripts/commit-task-impl.sh. The namespace
 # owns --help + unknown-subcommand; everything else shells out verbatim.
 #
 # Pins:
@@ -84,7 +84,7 @@ EOF
 #
 # Per task spec, the namespace MAY accept legacy flags directly (1:1 map).
 # This test pins that `hspec commit --stage ...` also works, mirroring how
-# commit-task.sh is invoked today.
+# commit-task-impl.sh is invoked today.
 
 # --- shared/COMMIT-TYPES.md per-stage type whitelist (T-12) ----------------
 #

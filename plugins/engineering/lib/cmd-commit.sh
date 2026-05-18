@@ -1,7 +1,7 @@
 # cmd-commit.sh — 'commit' namespace handler (Wave 2 / T-06).
 #
 # This namespace is the SDK front for the legacy script
-# `plugins/engineering/scripts/commit-task.sh`. Per Phase 03 / T-06, business
+# `plugins/engineering/scripts/commit-task-impl.sh`. Per Phase 03 / T-06, business
 # logic ports verbatim by shelling out to the legacy script — same args, same
 # exit codes, same stdout/stderr. Wave 3 / T-12 inverts this and turns the
 # legacy file into a shim that re-enters `hspec commit`.
@@ -51,7 +51,7 @@ Notes:
     (active_task). Use --slug at the 'archive' stage, where active_task has
     already been cleared.
 
-Exit codes (forwarded from commit-task.sh):
+Exit codes (forwarded from commit-task-impl.sh):
   0   ok
   2   usage / forbidden flag / unknown subcommand
   3   jq missing

@@ -107,7 +107,7 @@ Inline example briefing:
 
 The `<UTC-timestamp>` in the filename is `date -u +%Y%m%dT%H%M%SZ` so artifacts sort lexically.
 
-### Invoking research-dispatch.sh
+### Invoking `hspec research dispatch`
 
 Run the dispatcher with two positional arguments — chosen backend and absolute path to the briefing file:
 
@@ -124,7 +124,7 @@ The artifact basename (filename minus extension) is what gets linked from `decis
 
 ### Handling failure
 
-If `research-dispatch.sh` exits non-zero, the script writes a backend-specific diagnostic message (decision 7; scripts emit en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)). Capture that output and surface a translated version to the user via a **second** AskUserQuestion authored in pt-BR — do **not** silently retry with another external CLI:
+If ``hspec research dispatch`` exits non-zero, the script writes a backend-specific diagnostic message (decision 7; scripts emit en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)). Capture that output and surface a translated version to the user via a **second** AskUserQuestion authored in pt-BR — do **not** silently retry with another external CLI:
 
 > **`<backend>` falhou: `<stderr>`. Como prosseguir?**
 > - Tentar com Claude interno

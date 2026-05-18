@@ -2,7 +2,7 @@
 # cmd-tree.bats — Wave 2 / T-11 namespace coverage for `hspec tree`.
 #
 # Contract: the SDK namespace MUST preserve byte-for-byte behavior of the
-# legacy script plugins/engineering/scripts/assert-clean-tree.sh. These tests
+# legacy script plugins/engineering/scripts/assert-clean-tree-impl.sh. These tests
 # pin:
 #   - --help / no-args / unknown-subcommand framing (namespace-owned).
 #   - Parity: hspec tree assert-clean and the legacy script return the same
@@ -12,7 +12,7 @@ load test_helper
 
 # Resolve legacy script path once.
 _legacy_script() {
-  printf '%s/scripts/assert-clean-tree.sh' "${HSPEC_ROOT}"
+  printf '%s/scripts/assert-clean-tree-impl.sh' "${HSPEC_ROOT}"
 }
 
 # --- --help / framing -------------------------------------------------------

@@ -23,7 +23,7 @@ The invoking prompt will contain:
 Do **not** infer `files_to_touch` or `depends_on` by reading plan markdown prose. They are unreliable when expressed as free text. Instead, obtain the canonical, structured task list by running:
 
 ```bash
-plugins/engineering/scripts/extract-plan.sh <path-to-PLAN.md>
+hspec plan extract <path-to-PLAN.md>
 ```
 
 This script emits the authoritative JSON array of tasks with `id`, `title`, `files_to_touch`, `depends_on`, and `verification_criteria` fields. Use that output — not the markdown — whenever an alignment check requires reasoning about `files_to_touch` (e.g., suggested entry points coverage) or `depends_on`. All other alignment checks (FINDINGS coverage, decisions.json contradictions, ADR contradictions, scope respect) still read the markdown prose plus the provided `<task-md>`, `<findings-md>`, `<decisions-json>`, and `<adrs>` payloads as before.

@@ -66,7 +66,7 @@ O bloco `jira` é escrito atomicamente via `update_state_jira` (em `plugins/engi
 
 Shapes possíveis do bloco `jira` na escrita inicial (Shape A com key fornecida, Shape B "criar depois", Shape C opted-out) e o enum fechado de `jira.origin` vivem em `plugins/engineering/shared/JIRA-SHAPES.md` — consulte aquele arquivo como fonte autoritativa antes de gravar.
 
-Esta é a criação inicial do arquivo de estado por-task — `hspec-state.sh` (state-machine) **não** é invocado para transição aqui, já que não há estado anterior. A partir das skills seguintes (`hspec-grill` em diante), todas as mudanças de status são feitas exclusivamente via `hspec-state.sh transition --to <next>`.
+Esta é a criação inicial do arquivo de estado por-task — ``hspec state`` (state-machine) **não** é invocado para transição aqui, já que não há estado anterior. A partir das skills seguintes (`hspec-grill` em diante), todas as mudanças de status são feitas exclusivamente via ``hspec state` transition --to <next>`.
 
 Em seguida, atualize `.hspec/state.json` com `{"active_task": "<dirname>"}` (onde `<dirname>` é `TICKET-slug` ou `YYYY-MM-DD-slug` conforme a regra acima).
 
@@ -180,7 +180,7 @@ If the user provided non-trivial intent worth capturing in the commit message, a
 
 The body is **optional** for `new-task` — skip it for trivial scaffolds. When present, it MUST live at the exact path `.hspec/tasks/<dirname>/.commit-bodies/new-task.md`.
 
-### 2. Invoke `commit-task.sh`
+### 2. Invoke ``hspec commit run``
 
 Run:
 
@@ -192,7 +192,7 @@ hspec commit run \
 
 When the body file from step 1 exists, append `--body-file=.hspec/tasks/<dirname>/.commit-bodies/new-task.md`. Do **NOT** pass `--type` — it defaults to `chore`, which is correct for new-task.
 
-If `commit-task.sh` exits non-zero, relay its diagnostic output and stop. Do not retry with raw `git commit`. Commit protocol: see `plugins/engineering/shared/COMMIT-PROTOCOL.md`.
+If ``hspec commit run`` exits non-zero, relay its diagnostic output and stop. Do not retry with raw `git commit`. Commit protocol: see `plugins/engineering/shared/COMMIT-PROTOCOL.md`.
 
 ### 3. Assert clean tree (truly-final)
 
@@ -242,9 +242,9 @@ If it exits non-zero, relay its diagnostic output and stop — do **NOT** fall b
 
 4. **Do not start exploring the codebase yet.** That's the grill's job. This skill is purely intake.
 
-5. Never run git commit, git commit --amend, or git add followed by git commit. Always commit through commit-task.sh --stage=new-task. If commit-task.sh rejects your invocation, read its diagnostic output (scripts emit en-US) and re-invoke with the correction.
+5. Never run git commit, git commit --amend, or git add followed by git commit. Always commit through `hspec commit run` --stage=new-task. If `hspec commit run` rejects your invocation, read its diagnostic output (scripts emit en-US) and re-invoke with the correction.
 
-6. If the user cancels the new-task flow before any file is written, do NOT invoke commit-task.sh and do NOT invoke assert-clean-tree.sh. There is nothing to commit; no tree mutation occurred. This is the only valid no-commit exit from this skill.
+6. If the user cancels the new-task flow before any file is written, do NOT invoke `hspec commit run` and do NOT invoke `hspec tree assert-clean`. There is nothing to commit; no tree mutation occurred. This is the only valid no-commit exit from this skill.
 
 ## Anti-patterns
 

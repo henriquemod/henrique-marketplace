@@ -60,10 +60,51 @@ captured as decision #13.
 
 ## Preserved historical references
 
-This section is a stub. T-17 will populate it with the names of any legacy
-scripts or companions that ship to `.hspec/tasks/...` archives during the
-final cutover so that future readers can correlate archived artifact names
-with the live-tree companions that replaced them. Until T-17 runs, treat
-this list as intentionally empty.
+Populated by T-17. The nine deprecation shims under
+`plugins/engineering/scripts/` (`hspec-state.sh`, `commit-task.sh`,
+`add-decision.sh`, `extract-plan.sh`, `compute-waves.sh`,
+`research-dispatch.sh`, `check-gates.sh`, `validate-verdict.sh`,
+`assert-clean-tree.sh`) and the helper `plugins/engineering/lib/legacy-shim.sh`
+were deleted in the T-17 commit per D7. The two legacy harnesses
+`scripts/tests/test_hspec_state.sh` and
+`scripts/tests/test_hspec_state_implementation.sh` were deleted alongside
+them — both exec'd the deleted shim and were superseded by
+`tests/cmd-state.bats`. `grill_vault.py` is intentionally preserved as a
+real script, not a shim.
 
-- _(to be populated by T-17)_
+The lint rule `E4` in `plugins/engineering/tests/lint-skills.sh` scans
+files under `plugins/engineering/skills/` (excluding any `*-impl.sh`
+sibling reference) and errors on any of the nine basenames. Files
+intentionally retaining a shim mention for historical/cross-reference
+value, with justification:
+
+- `.hspec/tasks/archived/**/*.md` and `.hspec/tasks/<active>/**/*.md` —
+  archived task artifacts and the current task's PLAN.md / phase
+  artifacts are read-only historical records of pre-cutover work.
+- `plugins/engineering/tests/SMOKE-REPORT-phase-03.md` — phase-03 smoke
+  log; intentionally preserved verbatim to document the legacy parity
+  check that produced the cutover evidence.
+- `plugins/engineering/tests/cmd-plan.bats`, `cmd-research.bats` —
+  parity tests reference shim basenames only in `@test` descriptive
+  strings and code comments; the actual `bash` invocations all point
+  at `*-impl.sh`. Descriptive strings preserved so blame/diff history
+  remains legible.
+- `plugins/engineering/shared/COMMIT-PROTOCOL.md` — keeps a single
+  sentence acknowledging the cutover ("…the legacy deprecation shims
+  have been deleted in phase 06…") and a cross-reference paragraph
+  inside the F-DUP-09 provenance block. Both are framed as historical
+  narrative, not as live invocations.
+- `plugins/engineering/lib/W2-COMMIT-PROTOCOL.md` — phase-03 Wave-2
+  coordination doc; preserves "Each subagent committed via
+  `commit-task.sh`. (Historical: …)" as a record of the original
+  protocol the seven Wave-2 subagents followed. Marked explicitly as
+  historical so future readers see the cutover trail.
+- `plugins/engineering/scripts/`** (impl scripts, README, archive-task,
+  test_*.sh harnesses, worktree-helpers, polir-flow-smoke,
+  research-dispatch-smoke)** — script-side comments that describe
+  legacy invocation forms or pre-cutover behavior. Outside the lint
+  scope (`skills/`) by design; left as-is per files_to_touch boundary.
+  Follow-up cleanup tracked outside T-17.
+- `plugins/engineering/scripts/lib/hspec_commit.sh` — pedagogical error
+  block updated to surface `hspec commit run` as the corrected
+  invocation; the legacy basename no longer appears.

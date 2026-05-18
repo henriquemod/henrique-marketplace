@@ -86,7 +86,7 @@ After 3 attempts without PASS → AskUserQuestion: "3 tentativas sem aprovação
 
 ## Step 3 — Audit commit
 
-AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the audit MUST be committed via `commit-task.sh`. This is commit point #1 of two.
+AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the audit MUST be committed via ``hspec commit run``. This is commit point #1 of two.
 
 1. Compose a thematic subject of the form `docs(<thematic-scope>): <thematic-description>` derived from the audit verdict subject matter. The scope reflects the topic the audit covers; the description states the verdict in prose. NEVER use `audit <slug>`, NEVER include the slug, NEVER include the standalone word `audit` as a token.
 
@@ -125,9 +125,9 @@ AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the
    git add .hspec/tasks/<slug>/state.json
    ```
 
-   A inversão é deliberada: rodar `transition` DEPOIS do `commit-task.sh` deixa o per-task `state.json` dirty no working tree, e o `assert-clean-tree.sh` posterior falha. Transição antes + stage explícito faz o commit do audit absorver a mudança de status no mesmo objeto git.
+   A inversão é deliberada: rodar `transition` DEPOIS do ``hspec commit run`` deixa o per-task `state.json` dirty no working tree, e o ``hspec tree assert-clean`` posterior falha. Transição antes + stage explícito faz o commit do audit absorver a mudança de status no mesmo objeto git.
 
-4. Invoke `commit-task.sh` with the new structured flags. Body source is either the file at `.commit-bodies/audit.md` (default) or an inline `--body` override:
+4. Invoke ``hspec commit run`` with the new structured flags. Body source is either the file at `.commit-bodies/audit.md` (default) or an inline `--body` override:
 
    ```
    hspec commit run \
@@ -145,7 +145,7 @@ AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the
      --body "- veredito PASS sem chain breaks"
    ```
 
-   `commit-task.sh` defaults `--type=docs` for the audit stage. `--stage audit` is consumed internally only — it selects the default type and drives the state transition; it is NEVER written into the commit message.
+   ``hspec commit run`` defaults `--type=docs` for the audit stage. `--stage audit` is consumed internally only — it selects the default type and drives the state transition; it is NEVER written into the commit message.
 
 5. Capture the audit commit SHA: `AUDIT_SHA=$(git rev-parse HEAD)`. This is used as the pointer in the archive body.
 
@@ -182,9 +182,9 @@ The full B.1–B.6 archive-commit sub-procedure lives in the companion document 
 
 6. **DEBRIEFING.md regeneration is from scratch.** Don't edit a rejected version — discard and rebuild with judge findings as inputs.
 
-7. **Never run `git commit` directly.** Both terminal commits in this skill — the **audit commit** (Step 3) and the **archive commit** (Step 5) — MUST go through `hspec commit run`. Direct `git commit` invocations are forbidden and bypass the type/scope/footer conventions enforced by phase 01. If `commit-task.sh` rejects an invocation, ESCALATE to the user — do NOT fall back to `git commit`.
+7. **Never run `git commit` directly.** Both terminal commits in this skill — the **audit commit** (Step 3) and the **archive commit** (Step 5) — MUST go through `hspec commit run`. Direct `git commit` invocations are forbidden and bypass the type/scope/footer conventions enforced by phase 01. If ``hspec commit run`` rejects an invocation, ESCALATE to the user — do NOT fall back to `git commit`.
 
-8. **`assert-clean-tree.sh` runs after BOTH commits.** Once after the audit commit (Step 3.3) and once as the truly-final step after the archive commit (Step 5 / B.6). A non-zero exit halts the lifecycle.
+8. **``hspec tree assert-clean`` runs after BOTH commits.** Once after the audit commit (Step 3.3) and once as the truly-final step after the archive commit (Step 5 / B.6). A non-zero exit halts the lifecycle.
 
 ## File outputs
 
@@ -208,9 +208,9 @@ After "Arquivar":
 - ❌ Using raw chat as input — hspec doesn't preserve chat; structured artifacts are the truth.
 - ❌ Skipping the archive prompt — leaves orphan tasks in `.hspec/tasks/` blocking future `hspec-new-task`.
 - ❌ Editing AUDIT.md or DEBRIEFING.md by hand — invalidates the audit signal. If something's wrong, regenerate.
-- ❌ Running `git commit` directly for the audit commit or the archive commit — both MUST go through `commit-task.sh`. No exceptions, no silent fallback.
-- ❌ Skipping `assert-clean-tree.sh` between the audit commit and the archive sequence — leaves uncommitted drift that contaminates the archive commit.
-- ❌ Invoking `commit-task.sh` for the archive stage without `--slug=${SLUG}` once `active_task` has been cleared — will fail; the correct response is to ESCALATE, not to bypass.
+- ❌ Running `git commit` directly for the audit commit or the archive commit — both MUST go through ``hspec commit run``. No exceptions, no silent fallback.
+- ❌ Skipping ``hspec tree assert-clean`` between the audit commit and the archive sequence — leaves uncommitted drift that contaminates the archive commit.
+- ❌ Invoking ``hspec commit run`` for the archive stage without `--slug=${SLUG}` once `active_task` has been cleared — will fail; the correct response is to ESCALATE, not to bypass.
 
 ### External web research
 

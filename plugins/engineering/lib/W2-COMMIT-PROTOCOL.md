@@ -16,7 +16,7 @@ Each Wave-2 subagent owns exactly two files inside the engineering plugin:
 - `plugins/engineering/tests/cmd-<ns>.bats` — namespace bats suite
 
 No subagent touches another namespace's files. No subagent edits shared
-files (`bin/hspec`, `lib/dispatch.sh`, `lib/legacy-shim.sh`, golden
+files (`bin/hspec`, `lib/dispatch.sh`, golden
 fixtures, etc.). Cross-cutting changes must be hoisted out of Wave-2 into
 a separate task.
 
@@ -36,10 +36,12 @@ the commit step.
 
 ## 3. Commit mechanism
 
-Each subagent commits via `commit-task.sh`. This script is still fully
-functional in phase 03 — it has not yet been converted into a deprecation
-shim. The shim conversion happens in Wave 3 (see `legacy-shim.sh`), so
-Wave-2 subagents MUST NOT anticipate that change.
+Each subagent committed via `commit-task.sh`. (Historical: this was the
+phase-03 entry point; the script became a deprecation shim in Wave 3 and
+was deleted in phase 06 / T-17. The current SDK invocation is
+`hspec commit run`.) The shim conversion happened in Wave 3 (see the
+removed `legacy-shim.sh`), so Wave-2 subagents did NOT anticipate that
+change.
 
 The conventional commit message prefix is fixed:
 
@@ -60,11 +62,12 @@ is:
 plugins/engineering/tests/.W2-commit.lock
 ```
 
-Each subagent wraps its `commit-task.sh` invocation in `flock`:
+Each subagent wraps its `hspec commit run` invocation in `flock`
+(historical Wave-2 form used `commit-task.sh`; preserved for context):
 
 ```bash
 flock -w 60 plugins/engineering/tests/.W2-commit.lock \
-    plugins/engineering/scripts/commit-task.sh "$@"
+    plugins/engineering/bin/hspec commit run "$@"
 ```
 
 Subagents that fail to acquire the lock (timeout, EBUSY) retry with

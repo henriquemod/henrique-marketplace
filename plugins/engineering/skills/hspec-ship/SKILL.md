@@ -45,7 +45,7 @@ Surface its pt-BR errors verbatim on non-zero exit and **abort**. Do not attempt
 
 Run `gh pr list --head <branch> --state open --json url,number`. Decide based on result × current state:
 
-See `## Reentrancy` for the full branch matrix. If an open PR is found and current state is `audited`, persist its `url` and the current commit sha via `hspec state set-ship-fields <pr_url> <commit_sha>`, transition `audited → shipped` (`hspec-state.sh transition --to shipped`), report **"PR adotado"** with the URL, and exit successfully — do not run title/body builders, do not call `gh pr create`.
+See `## Reentrancy` for the full branch matrix. If an open PR is found and current state is `audited`, persist its `url` and the current commit sha via `hspec state set-ship-fields <pr_url> <commit_sha>`, transition `audited → shipped` (``hspec state` transition --to shipped`), report **"PR adotado"** with the URL, and exit successfully — do not run title/body builders, do not call `gh pr create`.
 
 ## Step 3 — Build title
 

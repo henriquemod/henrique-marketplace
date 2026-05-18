@@ -25,9 +25,8 @@ work:
   Cancelar") before mutating durable artifacts.
 - **Working tree clean.** Skills that produce atomic commits MUST
   confirm the working tree is clean before starting via
-  `hspec tree assert-clean` (which during phases 04 and 05 also works
-  through the legacy `assert-clean-tree.sh` shim per decision D7 — to
-  be deleted in phase 06). Refuse to start on dirty state; ask the
+  `hspec tree assert-clean` (the legacy shim was deleted in phase 06,
+  T-17, per decision D7). Refuse to start on dirty state; ask the
   user to stash or commit pre-existing residue first. Mixing dirty
   pre-existing state with an hspec atomic commit pollutes the audit
   trail.

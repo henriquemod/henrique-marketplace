@@ -60,7 +60,7 @@ When the user picks "Concluir sessão", close the grilling phase by transitionin
 hspec state transition --to grilled
 ```
 
-stderr from any `hspec-state.sh` invocation is propagated as-is.
+stderr from any ``hspec state`` invocation is propagated as-is.
 
 ### Step 3 — Confirm
 
@@ -262,8 +262,8 @@ Forbidden commit patterns: see `plugins/engineering/shared/COMMIT-FORBIDDEN.md`.
 - ❌ Asking questions whose answers are already in `decisions.json` — re-litigates locked decisions, wastes the user's time.
 - ❌ Putting implementation choices in `CONTEXT.md` — pollutes the glossary.
 - ❌ Suggesting `/engineering:hspec-create-plan` before the user picks "Concluir" in the AskUserQuestion.
-- ❌ Running `git commit` (or `git add` + `git commit`) directly to seal the grill — do NOT bypass `commit-task.sh --stage grill --subject "docs(...)..."`; the structured commit is what makes the why-trail auditable.
-- ❌ Skipping `assert-clean-tree.sh` after the commit — a dirty tree at this boundary means uncommitted artifacts will contaminate the next phase.
+- ❌ Running `git commit` (or `git add` + `git commit`) directly to seal the grill — do NOT bypass ``hspec commit run` --stage grill --subject "docs(...)..."`; the structured commit is what makes the why-trail auditable.
+- ❌ Skipping ``hspec tree assert-clean`` after the commit — a dirty tree at this boundary means uncommitted artifacts will contaminate the next phase.
 
 ### External web research
 

@@ -1,6 +1,6 @@
 # Synthesis check protocol
 
-Imediatamente antes de disparar o `AskUserQuestion` de fechamento ("Concluir/Continuar"), execute uma checagem deterministica que captura quais gates de pre-plan a task vai exigir. O resultado eh persistido em `state.json.{ui,research}.required` por meio de jq idempotente — `check-gates.sh` (consumido por `hspec-create-plan`) apenas LE estas flags, nunca escreve. Este eh o UNICO ponto onde elas sao gravadas (D4).
+Imediatamente antes de disparar o `AskUserQuestion` de fechamento ("Concluir/Continuar"), execute uma checagem deterministica que captura quais gates de pre-plan a task vai exigir. O resultado eh persistido em `state.json.{ui,research}.required` por meio de jq idempotente — ``hspec research gates`` (consumido por `hspec-create-plan`) apenas LE estas flags, nunca escreve. Este eh o UNICO ponto onde elas sao gravadas (D4).
 
 ## Heuristica UI (anchor terms travados)
 
@@ -22,7 +22,7 @@ Para CADA sinal positivo, dispare uma `AskUserQuestion` pt-BR DEDICADA antes da 
 
 - Research positivo: analogo, gravando `research.required`.
 
-## Persistencia (jq idempotente, NAO novo subcomando de hspec-state.sh)
+## Persistencia (jq idempotente, NAO novo subcomando de `hspec state`)
 
 Para cada resposta, persista com:
 

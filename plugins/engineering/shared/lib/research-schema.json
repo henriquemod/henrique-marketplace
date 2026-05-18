@@ -41,7 +41,7 @@
       "plugins/engineering/scripts/research-dispatch-impl.sh:356-359 (claude-internal sentinel payload)",
       "plugins/engineering/skills/web-research/SKILL.md:75,92 (canonical schema string consumers paste into briefing.output_schema)"
     ],
-    "tie_breaker": "Picked the validator variant inside plugins/engineering/scripts/research-dispatch-impl.sh (the live source after phase 03 cutover — cmd-research.sh shells out to it) as canonical. The shimmed plugins/engineering/scripts/research-dispatch.sh is a deprecation shim per D7 and no longer carries the inline schema.",
+    "tie_breaker": "Picked the validator variant inside plugins/engineering/scripts/research-dispatch-impl.sh (the live source after phase 03 cutover — cmd-research.sh shells out to it) as canonical. The legacy deprecation shim was deleted in phase 06 (T-17, D7) and never carried the inline schema.",
     "consumer_wiring_task": "T-11"
   }
 }

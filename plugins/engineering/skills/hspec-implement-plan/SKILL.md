@@ -41,7 +41,7 @@ Before dispatching any executor:
 
 - Transition to `implementing` via `hspec state transition --to implementing` before Step 1.
 - Transition to `implemented` via `hspec state transition --to implemented` after `IMPLEMENTATION.md` is written.
-- stderr from `hspec-state.sh` is propagated as-is and aborts the skill on non-zero exit.
+- stderr from ``hspec state`` is propagated as-is and aborts the skill on non-zero exit.
 
 ### Post-conditions to confirm
 
@@ -61,7 +61,7 @@ Final output to user:
 
 This skill is the executor orchestrator. It does NOT write code itself — it dispatches subagents wave by wave. The critical invariants:
 
-- **Wave-based parallelism** — independent tasks run together, computed by `compute-waves.sh`.
+- **Wave-based parallelism** — independent tasks run together, computed by ``hspec plan waves``.
 - **Verifier inline** — each task is checked against its plan spec immediately after the executor finishes.
 - **Hybrid deviation policy** — `minor` deviations auto-record as decisions; `major` deviations pause for user.
 - **Atomic commits per task** — performed exclusively via `hspec commit run`.
@@ -127,7 +127,7 @@ The skill MUST NOT parse `PLAN.md` itself — no regex, no manual frontmatter/XM
    hspec plan waves --from-plan <PLAN.md>
    ```
 
-3. **Error propagation.** stderr from `extract-plan.sh` and `compute-waves.sh` — including cycle detection, invalid `depends_on` reference, broken YAML frontmatter, malformed `<task>` blocks — is propagated as-is to the user and aborts implementation. The skill never attempts to recover or re-parse.
+3. **Error propagation.** stderr from ``hspec plan extract`` and ``hspec plan waves`` — including cycle detection, invalid `depends_on` reference, broken YAML frontmatter, malformed `<task>` blocks — is propagated as-is to the user and aborts implementation. The skill never attempts to recover or re-parse.
 
 For multi-phase: phases also have `depends_on`. Process phases in order; within a phase, run the canonical sequence above. Cross-phase parallelism is allowed only when phases declare no `depends_on` between them.
 
@@ -161,7 +161,7 @@ After the last wave completes, fechar o stage com um commit terminal dedicado ao
    git add .hspec/tasks/<slug>/IMPLEMENTATION.md .hspec/tasks/<slug>/state.json
    ```
 
-3. **Invocar o commit terminal** via `commit-task.sh --stage implement-plan`. Este commit é deliberadamente análogo ao audit commit do Step 3 de hspec-audit — ele NÃO é um wave-summary (Hard rule #8 continua valendo: nada de `## Wave summary` no body). O subject é temático, o body é 0-3 bullets em prosa explicando o porquê:
+3. **Invocar o commit terminal** via ``hspec commit run` --stage implement-plan`. Este commit é deliberadamente análogo ao audit commit do Step 3 de hspec-audit — ele NÃO é um wave-summary (Hard rule #8 continua valendo: nada de `## Wave summary` no body). O subject é temático, o body é 0-3 bullets em prosa explicando o porquê:
 
    ```bash
    hspec commit run \
@@ -183,21 +183,21 @@ After the last wave completes, fechar o stage com um commit terminal dedicado ao
 
 ## Hard rules
 
-1. **Hard invariant (literal):** `executors commit only inside their isolated worktree`; merge-back is the orchestrator's responsibility. When `use_worktrees=true` and the worktree lane is active, the executor invokes `commit-task.sh` inside its own `worktree-agent-<id>` branch — never on the main hspec branch. The orchestrator owns the `git merge --no-ff` to the target branch (preceded por pre-merge rebase no worktree do executor) e só então marca stage=`merged`. In the legacy sequential-on-main lane (Step 2.5), the orchestrator commits after verifier approval as before. Either way, no "broken" commits land on the main hspec branch when a verifier catches a major deviation.
+1. **Hard invariant (literal):** `executors commit only inside their isolated worktree`; merge-back is the orchestrator's responsibility. When `use_worktrees=true` and the worktree lane is active, the executor invokes ``hspec commit run`` inside its own `worktree-agent-<id>` branch — never on the main hspec branch. The orchestrator owns the `git merge --no-ff` to the target branch (preceded por pre-merge rebase no worktree do executor) e só então marca stage=`merged`. In the legacy sequential-on-main lane (Step 2.5), the orchestrator commits after verifier approval as before. Either way, no "broken" commits land on the main hspec branch when a verifier catches a major deviation.
 
 2. **Verifier runs inline.** Never batch all verifications at the end — the whole point of inline verification is catching deviations before they cascade.
 
 3. **`major` deviation halts the wave.** Other tasks in the wave continue to completion (they were already dispatched), but the next wave does not start until the user resolves the deviation.
 
-4. **Wave boundaries respect `depends_on`.** Trust the output of `compute-waves.sh` — never dispatch a task whose dependencies are not yet committed.
+4. **Wave boundaries respect `depends_on`.** Trust the output of ``hspec plan waves`` — never dispatch a task whose dependencies are not yet committed.
 
-5. **Commit prefix is owned by `commit-task.sh`.** Do not hand-craft commit messages with literal prefixes; always go through the script.
+5. **Commit prefix is owned by ``hspec commit run``.** Do not hand-craft commit messages with literal prefixes; always go through the script.
 
 6. **No silent file modifications outside `files_to_touch`.** The executor prompt enforces this; the verifier flags violations.
 
-7. **No manual plan parsing.** Only `extract-plan.sh` / `compute-waves.sh` may read `PLAN.md`. Their stderr aborts the skill.
+7. **No manual plan parsing.** Only ``hspec plan extract`` / ``hspec plan waves`` may read `PLAN.md`. Their stderr aborts the skill.
 
-8. **Never run `git commit` directly during implement-plan.** Each plan task ends with `commit-task.sh --stage implement-plan --type <conv-type> --plan-task T-XX`. There is NO wave-summary commit and NO `## Wave summary` H2 block in any commit body — the wave recap lives in `IMPLEMENTATION.md`. If `commit-task.sh` rejects a type or stage, re-invoke with the correction — do NOT use `git commit` as a fallback.
+8. **Never run `git commit` directly during implement-plan.** Each plan task ends with ``hspec commit run` --stage implement-plan --type <conv-type> --plan-task T-XX`. There is NO wave-summary commit and NO `## Wave summary` H2 block in any commit body — the wave recap lives in `IMPLEMENTATION.md`. If ``hspec commit run`` rejects a type or stage, re-invoke with the correction — do NOT use `git commit` as a fallback.
 
 ## File outputs
 
@@ -211,23 +211,23 @@ After execution:
 └── state.json (status: implemented)
 ```
 
-Git history has N commits produced by `commit-task.sh`, one per task.
+Git history has N commits produced by ``hspec commit run``, one per task.
 
 ## Anti-patterns
 
-- ❌ Parsing `PLAN.md` with regex/grep inside the skill — use `extract-plan.sh`.
-- ❌ Recomputing wave ordering by hand — use `compute-waves.sh`.
+- ❌ Parsing `PLAN.md` with regex/grep inside the skill — use ``hspec plan extract``.
+- ❌ Recomputing wave ordering by hand — use ``hspec plan waves``.
 - ❌ Running all tasks in sequence even when `depends_on` is empty — wastes parallelism.
 - ❌ Letting the executor commit before the verifier runs, or anywhere other than inside its isolated worktree — both break the verifier-then-merge-back gate. In the legacy lane (Step 2.5), the orchestrator commits; in the worktree lane, the executor commits inside the worktree only.
 - ❌ Rodar `git stash`, `git reset --hard` ou `git rebase --abort` dentro do worktree do executor — viola o contrato de pre-merge rebase de Step 2.4 e descarta evidência de conflito.
-- ❌ Hand-formatting commit prefixes — bypasses `commit-task.sh` and breaks audit's `git log` filter.
+- ❌ Hand-formatting commit prefixes — bypasses ``hspec commit run`` and breaks audit's `git log` filter.
 - ❌ Skipping the verifier on "obvious" tasks — that's exactly where bugs hide.
 - ❌ Auto-accepting `major` deviations to "keep things moving" — destroys the audit trail.
 - ❌ Cross-wave parallelism — violates dependency contract.
-- ❌ Running `git commit` directly during implement-plan — bypasses `commit-task.sh` validation and audit trail.
+- ❌ Running `git commit` directly during implement-plan — bypasses ``hspec commit run`` validation and audit trail.
 - ❌ Emitting a separate wave-summary commit — there is no such commit; the wave recap lives in `IMPLEMENTATION.md`.
 - ❌ Picking a Conventional Commits type outside `feat|fix|refactor|test|docs|chore|perf` for a per-task commit — ask the user if unsure.
-- ❌ Skipping `assert-clean-tree.sh` after a per-task commit — uncommitted residue contaminates the next task's diff.
+- ❌ Skipping ``hspec tree assert-clean`` after a per-task commit — uncommitted residue contaminates the next task's diff.
 
 ## Forbidden in commit bodies and subjects
 

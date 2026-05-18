@@ -1,6 +1,6 @@
 # Archive commit protocol (B.1–B.6)
 
-This is commit point #2 of two. The sequence is intentionally ordered so the rename + state-clear is staged BEFORE the commit, and the commit is invoked AFTER `active_task` has been cleared — which is why an EXPLICIT `--slug` flag is required on `commit-task.sh`.
+This is commit point #2 of two. The sequence is intentionally ordered so the rename + state-clear is staged BEFORE the commit, and the commit is invoked AFTER `active_task` has been cleared — which is why an EXPLICIT `--slug` flag is required on ``hspec commit run``.
 
 **B.1 — Capture SLUG.** Before any tree or state mutation, capture the slug from `.hspec/state.json` into a shell variable:
 
@@ -31,7 +31,7 @@ git add .hspec/state.json
 # absorve a dirt herdada do hspec-ship (D2/D3 da task `2026-05-17-evitar-state-json-sujo-apos-transicao-em-hspec-au`):
 # ship roda `set-ship-fields` + `transition --to shipped` SEM commit terminal próprio, então o per-task state.json
 # chega ao archive com mutações unstaged. `git mv` preserva essas modificações como dirt no novo path; o `git add`
-# explícito abaixo é o que garante que o archive commit absorva tudo e o `assert-clean-tree.sh` final passe.
+# explícito abaixo é o que garante que o archive commit absorva tudo e o ``hspec tree assert-clean`` final passe.
 git add .hspec/tasks/archived/${SLUG}/state.json
 ```
 
@@ -39,7 +39,7 @@ Do NOT invoke `archive-task.sh` separately if it would duplicate this work. The 
 
 **B.4 — Body file path has moved.** After B.3, the archive body now lives at `.hspec/tasks/archived/${SLUG}/.commit-bodies/archive.md` (it moved with the rename). `active_task` in `.hspec/state.json` is now empty.
 
-**B.5 — Commit via `commit-task.sh` with EXPLICIT `--slug`.** Because `active_task` is no longer set, `commit-task.sh`'s normal slug resolution from state.json will fail. The slug MUST be passed explicitly via the `--slug` flag, which bypasses the `active_task` lookup:
+**B.5 — Commit via ``hspec commit run`` with EXPLICIT `--slug`.** Because `active_task` is no longer set, ``hspec commit run``'s normal slug resolution from state.json will fail. The slug MUST be passed explicitly via the `--slug` flag, which bypasses the `active_task` lookup:
 
 ```
 hspec commit run --stage=archive --subject="chore(<scope>): archive task" --body-file=.hspec/tasks/archived/${SLUG}/.commit-bodies/archive.md --slug=${SLUG}
@@ -47,6 +47,6 @@ hspec commit run --stage=archive --subject="chore(<scope>): archive task" --body
 
 Note: the subject MUST NOT contain `${SLUG}` — the validator's leak guard (`hspec_validate_subject`) rejects subjects that include the active slug substring. Use a slug-free Conventional Commits header (e.g., `chore(<task-scope>): archive task`).
 
-If `commit-task.sh` rejects `--slug` (older checkout without the flag), **ESCALATE to the user immediately**. Do NOT silently fall back to `git commit`.
+If ``hspec commit run`` rejects `--slug` (older checkout without the flag), **ESCALATE to the user immediately**. Do NOT silently fall back to `git commit`.
 
 **B.6 — Final clean-tree assertion.** Invoke `hspec tree assert-clean` as the truly-final step of the entire hspec lifecycle. Output: "Task arquivada. `.hspec/tasks/archived/${SLUG}/` contém todos os artefatos. Você pode iniciar uma nova task com `/engineering:hspec-new-task`."

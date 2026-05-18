@@ -1,8 +1,8 @@
 # cmd-plan.sh — 'plan' namespace handler (Wave 2 / T-08).
 #
 # SDK front for the legacy planning scripts under plugins/engineering/scripts/:
-#   - extract-plan.sh   → `hspec plan extract`
-#   - compute-waves.sh  → `hspec plan waves`
+#   - extract-plan-impl.sh   → `hspec plan extract`
+#   - compute-waves-impl.sh  → `hspec plan waves`
 #
 # Business logic ports verbatim by shelling out — same args, same exit codes,
 # same stdout/stderr. Namespace owns only:
@@ -101,7 +101,7 @@ _cmd_plan_waves() {
     return 1
   fi
 
-  # The legacy compute-waves.sh reads canonical JSON from stdin (or
+  # The legacy compute-waves-impl.sh reads canonical JSON from stdin (or
   # --from-plan). To match the documented `plan waves <PLAN.json>` form, if
   # the first positional arg is an existing file path (not a flag), pipe it
   # in. Flags (--from-plan / --format / -) pass through untouched.

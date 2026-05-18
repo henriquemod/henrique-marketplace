@@ -32,13 +32,12 @@ when present (preferred). An inline `--body "..."` override is permitted
 when no on-disk body is needed; do NOT pass both `--body` and
 `--body-file`.
 
-During phases 04 and 05 of the context-engineering migration, the legacy
-`plugins/engineering/scripts/commit-task.sh` continues to work as a
-deprecation shim per decision D7 and will be deleted in phase 06 (B-05).
-Skills MUST cite the SDK form (`hspec commit run`) — the shim mention
-lives here once, not repeated in every skill. Likewise, the legacy
-`plugins/engineering/scripts/assert-clean-tree.sh` survives as a shim
-that execs `hspec tree assert-clean`.
+As of phase 06 (B-05 / T-17), the legacy deprecation shims
+(`commit-task.sh`, `assert-clean-tree.sh`, and seven peers) have been
+deleted per decision D7. Skills MUST cite the SDK form
+(`hspec commit run`, `hspec tree assert-clean`); the historical shim
+names survive only in archived task artifacts under
+`.hspec/tasks/archived/`.
 
 If the SDK invocation exits non-zero, relay its diagnostic output to the
 user — scripts emit en-US; translate when surfacing it to the user (see
@@ -112,11 +111,12 @@ Failure terminals: `failed` (verifier or merge gave up) and
 orchestrator preserved the worktree for forensics).
 
 This chain is more granular than an earlier script-side chain
-(`spawned → committed → rebased → merged → removed`) that the now-shimmed
-`hspec-state.sh` once documented. The implement-plan chain is canonical
-because it matches the actual subagent lifecycle and because
-`hspec-state.sh` is a deprecation shim after phase 03. The legacy chain
-is preserved here only as a cross-reference.
+(`spawned → committed → rebased → merged → removed`) that the legacy
+`hspec-state.sh` once documented before being deleted in phase 06
+(T-17, D7). The implement-plan chain is canonical because it matches
+the actual subagent lifecycle. The legacy chain is preserved here only
+as a cross-reference; the live SDK source of worktree stage rules is
+`scripts/hspec-state-impl.sh`.
 
 The legal transitions out of each stage are enforced by
 `hspec state set-worktree-stage`; never mutate the worktrees array
@@ -144,11 +144,12 @@ This document resolves the following findings from the
   wins for the worktree section, `hspec-grill` wins for the invocation
   block (clearest example wording with both file-body and inline-body
   variants spelled out).
-- **F-DUP-07** — Stage list duplicated inside `commit-task.sh` and
-  asserted from consuming skills. Canonical location is the SDK enum
-  documented in the "Stages" section above.
-- **F-DUP-09** — Worktree stage enum drift between
-  `hspec-state.sh:32-39` (`spawned → committed → rebased → merged →
+- **F-DUP-07** — Stage list duplicated inside the legacy `commit-task`
+  script and asserted from consuming skills. Canonical location is the
+  SDK enum documented in the "Stages" section above; the runtime source
+  is `scripts/commit-task-impl.sh`.
+- **F-DUP-09** — Worktree stage enum drift between the legacy
+  `hspec-state` script (`spawned → committed → rebased → merged →
   removed`) and `hspec-implement-plan/SKILL.md:232-245,301-311`
   (`dispatched → executor-finished-verifier-pending → ...`). Picked
   the implement-plan chain as canonical per the rationale above; the

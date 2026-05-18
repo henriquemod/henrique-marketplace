@@ -93,7 +93,7 @@ Parsear stdout como JSON com campos `ok`, `ticket`, `url`, `code?` (per D10).
 
 Atualizar `.hspec/tasks/<slug>/state.json` via `jq` em arquivo temporário + `mv` atômico (nunca in-place). O shape canônico do bloco `jira` pós-criação (com `origin: "created-by-open-ticket"`) vive em `plugins/engineering/shared/JIRA-SHAPES.md` — siga aquela referência verbatim.
 
-**Não chamar `hspec-state.sh transition`.** D9 proíbe mudanças de máquina de estado neste skill — só o bloco `jira` é mutado.
+**Não chamar ``hspec state` transition`.** D9 proíbe mudanças de máquina de estado neste skill — só o bloco `jira` é mutado.
 
 ### 6. Rename de pasta + commit dedicado (D4 cenário B)
 
@@ -111,7 +111,7 @@ git mv .hspec/tasks/<OLD>/ .hspec/tasks/<NEW>/
 
 Atualizar `.hspec/state.json` setando `active_task = "<NEW>"` via `jq` atomic write.
 
-`git add .hspec/state.json` e commitar via `commit-task.sh`:
+`git add .hspec/state.json` e commitar via ``hspec commit run``:
 
 ```bash
 hspec commit run \
@@ -144,7 +144,7 @@ Quando Step 4 ou Step 6 falha, surface o operador para [`FAILURE-RECOVERY.md`](.
 1. **`Cancelar` é o default no AskUserQuestion.** A inércia precisa ser segura.
 2. **Pre-condition allowlist estrita: `{grilled, planned, implemented, audited, shipped}`.** Qualquer outro status recusa.
 3. **Working tree limpo é obrigatório.** `git status --porcelain` não-vazio → recusa antes de qualquer outra coisa.
-4. **Sem mudança de máquina de estado (D9).** Nunca invocar `hspec-state.sh transition` neste skill. Apenas mutar o bloco `jira` via `jq`.
+4. **Sem mudança de máquina de estado (D9).** Nunca invocar ``hspec state` transition` neste skill. Apenas mutar o bloco `jira` via `jq`.
 5. **Rename usa `git mv`, não `mv`.** O rename precisa estar staged para entrar no commit dedicado.
 6. **Body draft sempre vem de `build-jira-issue-body.py`.** Nunca montar ADF ou markdown inline à mão.
 7. **`--project` é obrigatório.** Sem default silencioso.
@@ -152,7 +152,7 @@ Quando Step 4 ou Step 6 falha, surface o operador para [`FAILURE-RECOVERY.md`](.
 
 ## Anti-patterns
 
-- Chamar `hspec-state.sh transition` "para registrar que o ticket foi aberto" — viola D9.
+- Chamar ``hspec state` transition` "para registrar que o ticket foi aberto" — viola D9.
 - Tentar abrir ticket sem `--project` assumindo um default — viola hard rule 7.
 - Renomear via `mv` em vez de `git mv` — quebra o staging e o commit dedicado.
 - Persistir `jira.*` antes da resposta de sucesso do `jira-create-issue.py` — strands metadata em caso de falha.

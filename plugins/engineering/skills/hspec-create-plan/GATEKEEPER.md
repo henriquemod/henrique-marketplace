@@ -8,8 +8,8 @@ Esta skill atua como **gatekeeper puro**: ela NAO dispara Codex nem o visual com
 
 Duas flags individuais e explicitas, sem forma generica `--skip-gate <name>` (D12: descoberta sobre extensibilidade abstrata):
 
-- `--skip-ui-phase` → mapeia para `check-gates.sh --skip ui`.
-- `--skip-research` → mapeia para `check-gates.sh --skip research`.
+- `--skip-ui-phase` → mapeia para ``hspec research gates` --skip ui`.
+- `--skip-research` → mapeia para ``hspec research gates` --skip research`.
 
 Ambas sao puras decisoes de runtime — NUNCA persistidas em `state.json`. As flags `state.json.{ui,research}.required` sao escritas pela synthesis-check do grill (T-04 desta fase), nao por esta skill.
 
@@ -33,7 +33,7 @@ Este bloco roda incondicionalmente a cada invocacao (e barato e idempotente).
 
 ### Gatekeeper invocation
 
-Apos a migration, chame `check-gates.sh`:
+Apos a migration, chame ``hspec research gates``:
 
 ```bash
 hspec research gates \

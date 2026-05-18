@@ -212,6 +212,18 @@
       "links_to": [
         "phase-06/T-14"
       ]
+    },
+    {
+      "id": 17,
+      "question": "T-17 expandiu files_to_touch para incluir ~20 SKILL.md/companion + shared/{PRECONDITIONS,CONTEXT-BUDGET}.md",
+      "decision": "Aceitar minor; expansão é mecanicamente necessária para o lint rule E4 passar",
+      "rationale": "Os critérios de verificação exigem zero referências vivas aos 9 shim basenames sob skills/ e que o lint rule E4 enforce isso. files_to_touch listou apenas hspec-pr-comments-review/SKILL.md mas outras ~20 skills tinham menções de shim em prose ou step bodies. Mesmo padrão de T-10/T-11 (files_to_touch ficou incompleto vs criteria). Edits são pure text substitution (basename → SDK form); nenhum semantic change. Residual: scripts/tests/test_*.sh e scripts/test_commit_task_in_worktree.sh ainda referenciam shims deletados — não invocados por bats nem smoke, follow-up sweep recomendado mas fora do escopo de T-17.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-18T03:11:19Z",
+      "links_to": [
+        "phase-06/T-17"
+      ]
     }
   ]
 }

@@ -30,11 +30,11 @@ inside this worktree only. The orchestrator provides the body file path,
 the Conventional Commits type, and the subject — do NOT pick a type
 yourself, do NOT include the slug or the word `implement`/`implement-plan`
 in the subject, and do NOT fall back to `git commit` or
-`commit-task.sh -m "..."`. After the
+``hspec commit run` -m "..."`. After the
 commit, run hspec tree assert-clean to confirm
 no residue.
 
-After `assert-clean-tree.sh` passes, you MUST perform a pre-merge rebase
+After ``hspec tree assert-clean`` passes, you MUST perform a pre-merge rebase
 inside this same worktree against the target branch. Run literally:
 
   git fetch && git rebase <target>

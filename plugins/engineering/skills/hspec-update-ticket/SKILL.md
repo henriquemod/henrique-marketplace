@@ -91,7 +91,7 @@ Parseia stdout como JSON no contrato D10: `{ok, comment_id}`.
 
 Em sucesso, append uma nova entrada em `.hspec/tasks/SLUG/state.json` no path `jira.updates[]`. O shape literal da entrada (`ts`, `kind="comment"`, `comment_id`, `triggered_by="hspec-update-ticket"`, `sha`) e seus campos obrigatórios estão definidos em `plugins/engineering/shared/JIRA-SHAPES.md` — siga aquela referência verbatim, sem reinlinar o shape aqui.
 
-A mutação é feita via `jq` de forma atômica (read → mutate → write to temp → `mv`), espelhando o padrão usado em `hspec-state.sh set-ship-fields`. Esta operação é **append-only** — nunca editar nem remover entradas existentes em `jira.updates[]`.
+A mutação é feita via `jq` de forma atômica (read → mutate → write to temp → `mv`), espelhando o padrão usado em ``hspec state` set-ship-fields`. Esta operação é **append-only** — nunca editar nem remover entradas existentes em `jira.updates[]`.
 
 Quando o POST retorna `ok:true` mas a mutação do `state.json` falha (orphan comment no Jira), surface o operador para [`FAILURE-RECOVERY.md`](./FAILURE-RECOVERY.md) — procedimento de reconciliação manual é lazy-loaded só no caminho-de-erro.
 
@@ -119,7 +119,7 @@ Ticket <KEY> atualizado: comentário <comment_id> postado (transição pulada)
 
 Sem markdown, sem múltiplas linhas, sem mencionar paths internos, scripts, ou IDs de task hspec. Apenas: ticket key, `comment_id` retornado pelo Step 3, e status final (ou marcador de skip).
 
-## Step 6 — Commit do sync via commit-task.sh (mandatório)
+## Step 6 — Commit do sync via `hspec commit run` (mandatório)
 
 Após o Step 5 emitir a linha de sucesso, este skill **DEVE** materializar o sync como um commit atômico via `hspec commit run --stage=update-ticket`. Commit protocol: see `plugins/engineering/shared/COMMIT-PROTOCOL.md`.
 
@@ -150,7 +150,7 @@ Preencher determinísticamente a partir do state:
 - `Sync summary` — uma frase: comment_id postado + transição aplicada (ou "transição pulada" / "no-op").
 - `Local artifacts touched` — lista de paths efetivamente mutados (`.hspec/tasks/<slug>/state.json` sempre; outros conforme o run).
 
-### 6.2 — Invocar commit-task.sh
+### 6.2 — Invocar `hspec commit run`
 
 Executa:
 
@@ -163,7 +163,7 @@ hspec commit run \
 
 Defaults para `--type=chore`. Substituir `TICKET-ID` e `<slug>` pelos valores reais do state. o diagnóstico do script é emitido em en-US; o agente traduz ao relatar ao usuário; falha aborta o skill.
 
-### 6.3 — assert-clean-tree.sh (truly-final)
+### 6.3 — `hspec tree assert-clean` (truly-final)
 
 Como **último passo absoluto** do skill, invocar:
 
@@ -182,7 +182,7 @@ Se a árvore não estiver limpa após o commit, surface a saída verbatim e abor
 5. **Inferência semântica de transição é o ÚNICO passo gerativo** desta skill. Geração do corpo do comentário segue template fixo de 4 seções; tudo mais é determinístico.
 6. **`--no-transition` desliga APENAS o Step 4** — Steps 1, 2 e 3 (resolve, draft, post) executam normalmente.
 7. **Diagnóstico dos scripts Python é emitido em en-US** — o agente traduz para pt-BR ao relatar ao usuário, sem reformatar, resumir ou engolir o conteúdo. Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
-8. **Never run `git commit` directly** — proibido invocar `git commit`/`git commit -m`/`git commit --amend` ou qualquer variação manual. O commit do sync **DEVE** passar por `commit-task.sh --stage=update-ticket` com `--body-file` apontando para `.hspec/tasks/<slug>/.commit-bodies/ticket.md`. Após o commit, `assert-clean-tree.sh` é o truly-final step e do NOT pular sob nenhuma circunstância.
+8. **Never run `git commit` directly** — proibido invocar `git commit`/`git commit -m`/`git commit --amend` ou qualquer variação manual. O commit do sync **DEVE** passar por ``hspec commit run` --stage=update-ticket` com `--body-file` apontando para `.hspec/tasks/<slug>/.commit-bodies/ticket.md`. Após o commit, ``hspec tree assert-clean`` é o truly-final step e do NOT pular sob nenhuma circunstância.
 
 ## File outputs
 
@@ -201,5 +201,5 @@ Se a árvore não estiver limpa após o commit, surface a saída verbatim e abor
 - **Transicionar sem postar comentário primeiro** — Step 4 depende do `comment_id` do Step 3 já estar persistido em `state.json`.
 - **Hardcode de `transition_id`** sem usar/popular o cache em `jira.transitions_resolved` — quebra portabilidade entre projetos Jira.
 - **Retentar transição automaticamente** após falha do Step 4 — pode duplicar transições ou mascarar erro de configuração.
-- **Rodar `git commit` direto** (ou `git commit --amend`, `git add` + `git commit`, etc.) para materializar o sync — proibido; obrigatório passar por `commit-task.sh --stage=update-ticket` com `--body-file` populado.
-- **Pular `assert-clean-tree.sh`** como truly-final step — mesmo em re-runs idempotentes (no-op de comment ou transição), a verificação final é mandatória.
+- **Rodar `git commit` direto** (ou `git commit --amend`, `git add` + `git commit`, etc.) para materializar o sync — proibido; obrigatório passar por ``hspec commit run` --stage=update-ticket` com `--body-file` populado.
+- **Pular ``hspec tree assert-clean``** como truly-final step — mesmo em re-runs idempotentes (no-op de comment ou transição), a verificação final é mandatória.

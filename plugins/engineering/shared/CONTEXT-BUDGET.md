@@ -90,7 +90,7 @@ earns its place in the budget. Each signal maps to a remediation lever.
 
 - **Instruction-not-followed-despite-load.** The skill loads correctly and
   the instruction is present in the body, but the model ignores it (e.g.
-  "always run assert-clean-tree.sh" silently skipped). Detect via behavior
+  "always run `hspec tree assert-clean`" silently skipped). Detect via behavior
   smoke tests over real runs. Remediation lever: hoist the instruction
   earlier in the body, restate it as a mechanical gate in `shared/GATES.md`,
   or move it into a hook so the harness — not the model — enforces it.

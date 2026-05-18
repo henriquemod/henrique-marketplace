@@ -155,6 +155,57 @@ while IFS= read -r companion; do
 done < <(find "${SKILLS_DIR}" -type f -name '*.md' -not -name 'SKILL.md' -not -name 'README.md')
 
 # -----------------------------------------------------------------------------
+# E4 — deleted-shim references (T-17 / D7)
+#   The nine deprecation shims under plugins/engineering/scripts/ were deleted
+#   in phase 06. Live SKILL.md / companion files (anything under skills/) MUST
+#   NOT reference them by basename. Matches use a word-boundary regex so that
+#   the legitimate `<name>-impl.sh` siblings (e.g. commit-task-impl.sh) are not
+#   flagged. Archived task artifacts under .hspec/tasks/archived/ are out of
+#   scope and never visited by this scan.
+# -----------------------------------------------------------------------------
+_DELETED_SHIMS=(
+  hspec-state.sh
+  commit-task.sh
+  add-decision.sh
+  extract-plan.sh
+  compute-waves.sh
+  research-dispatch.sh
+  check-gates.sh
+  validate-verdict.sh
+  assert-clean-tree.sh
+)
+
+# Build a single grep -E alternation with explicit word boundaries that exclude
+# `-impl.sh` matches. Each pattern: (^|[^A-Za-z0-9_-])<basename>([^A-Za-z0-9_-]|$)
+# i.e. the basename must NOT be preceded or followed by a name-char or hyphen.
+_shim_alt=""
+for sh in "${_DELETED_SHIMS[@]}"; do
+  # Escape dots for regex.
+  pat="${sh//./\\.}"
+  if [[ -z "$_shim_alt" ]]; then
+    _shim_alt="$pat"
+  else
+    _shim_alt="${_shim_alt}|${pat}"
+  fi
+done
+_shim_regex="(^|[^A-Za-z0-9_-])(${_shim_alt})([^A-Za-z0-9_.-]|\$)"
+
+while IFS= read -r md; do
+  while IFS= read -r hit; do
+    [[ -z "$hit" ]] && continue
+    # Extract which shim basename matched for a clearer diagnostic.
+    matched=""
+    for sh in "${_DELETED_SHIMS[@]}"; do
+      if printf '%s' "$hit" | grep -Eq "(^|[^A-Za-z0-9_-])${sh//./\\.}([^A-Za-z0-9_.-]|\$)"; then
+        matched="$sh"
+        break
+      fi
+    done
+    emit_error "E4" "live reference to deleted shim ${matched:-<unknown>} in: $md (line: $(printf '%s' "$hit" | sed 's/^[0-9]*://'))"
+  done < <(grep -nE "$_shim_regex" "$md" 2>/dev/null)
+done < <(find "${SKILLS_DIR}" -type f -name '*.md')
+
+# -----------------------------------------------------------------------------
 # W1 — companion-naming convention (non-fatal)
 # -----------------------------------------------------------------------------
 known_anchors=(

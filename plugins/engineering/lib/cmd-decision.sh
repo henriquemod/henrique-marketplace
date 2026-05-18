@@ -1,7 +1,7 @@
 # cmd-decision.sh — 'decision' namespace handler (Wave 2 / T-07).
 #
 # This namespace is the SDK front for the legacy script
-# `plugins/engineering/scripts/add-decision.sh`. Per Phase 03 / T-07,
+# `plugins/engineering/scripts/add-decision-impl.sh`. Per Phase 03 / T-07,
 # business logic ports verbatim by shelling out to the legacy script — same
 # args, same exit codes, same stdout/stderr. Wave 3 / T-12 inverts this and
 # turns the legacy file into a shim that re-enters `hspec decision`.
@@ -10,7 +10,7 @@
 #   - `--help` / `-h` rendering via cmd_decision_usage
 #   - Unknown-subcommand error message + exit code 2
 #
-# Subcommand surface: `decision add [flags...]` — maps to add-decision.sh.
+# Subcommand surface: `decision add [flags...]` — maps to add-decision-impl.sh.
 # The legacy script exposes a single action (append a decision), so `add`
 # is the only subcommand. `grill_vault.py` belongs to the vault namespace
 # (T-10) and is intentionally NOT routed here. No `list` subcommand exists
@@ -41,7 +41,7 @@ Subcommands:
          Phase is inferred from the active task's status. Decisions are
          rejected once the task reaches implemented/auditing/audited.
 
-Exit codes (forwarded from add-decision.sh):
+Exit codes (forwarded from add-decision-impl.sh):
   0  ok
   2  invalid usage / unknown flag / unknown subcommand
   3  jq missing
