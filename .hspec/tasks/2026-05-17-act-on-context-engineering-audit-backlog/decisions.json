@@ -200,6 +200,18 @@
       "links_to": [
         "phase-06/T-10"
       ]
+    },
+    {
+      "id": 16,
+      "question": "T-14 verification criteria C5/C6/C7 do plano são mecanicamente broken (awk range bug)",
+      "decision": "Aceitar minor; conteúdo cumpre intent semântico, criteria literal falham por bug do plano",
+      "rationale": "Os awk one-liners /^##.*F-PD-XX/,/^## / fecham o range na própria heading porque ela bate ambos start e end. PHASE-NOTES.md cumpre todos os requisitos semânticos: F-PD-04 com 7 .md refs (>=3), F-PD-07 com T-07 + grep + iter-1, F-PD-08 com T-08 + D2 + 297 + rejeição de calibração, cada seção com >=40 palavras (confirmado por criterion 8 que usa awk -v t= correto). Lint 0 errors, 1 warning (rebase-conflict-report.md lowercase, non-fatal); bats 2/2 verde; runtime 1.3s.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-18T02:50:36Z",
+      "links_to": [
+        "phase-06/T-14"
+      ]
     }
   ]
 }
