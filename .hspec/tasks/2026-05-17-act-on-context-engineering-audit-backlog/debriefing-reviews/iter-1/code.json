@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "issues": [],
+  "summary": "All factual claims in the DEBRIEFING.md are supported by the diff: 9 shims deleted in fcc56db, 7 namespaces in lib/cmd-*.sh, bats suite 83 tests (9+6+10+11+25+7+6+2+4+3), smoke-e2e enforces 13-skill minimum, COMMIT-TYPES.md consumed by cmd-commit, POST-TRANSITION-COMMITS.md consumed by cmd-state, FALSE-POSITIVES.md documents F-DW-13/16/17, bats-core v1.11.0 vendored in tests/.bats/, and decisions.json contains #11-#17."
+}

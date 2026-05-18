@@ -1,0 +1,2 @@
+- veredito PASS: cadeia causal fechada entre intent → decisões grill (D1–D9) → phases B-02/B-01/SDK/B-03/B-04/B-05 → 56 findings da auditoria arquivada, com três falsos-positivos justificados (F-DW-13/16/17) e F-EXT-08 deferred-by-decision como únicos chain breaks
+- follow-up: test harnesses legados em `plugins/engineering/scripts/tests/` ainda referenciam basenames dos nove shims apagados — sweep precisa rodar como tarefa separada antes do próximo audit do plugin
