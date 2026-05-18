@@ -47,6 +47,17 @@ O **orquestrador** (`hspec-audit`) é dono de:
 
 O codex-auditor NÃO modifica disco — apenas emite JSON em stdout. Stderr e exit-code não-zero propagam falha (D9 — sem pre-flight auth; auth fail aparece como exit-code do `codex exec`).
 
+## Telemetria — fonte da verdade
+
+A invocação e a captura de telemetria são responsabilidade do orquestrador
+`hspec-audit`. Para o contrato literal (sequência de captura de stdout,
+schema JSONL com `{"agent": "codex-auditor", ..., "attempt": 1}`, caminho do
+log em `.hspec/tasks/<slug>/logs/codex-auditor-<task-id>.log`), ver a
+seção **Step 2.codex** em
+`plugins/engineering/skills/hspec-audit/SKILL.md`. Este agent file documenta
+o que o codex-auditor produz; o SKILL.md documenta como o orquestrador
+consome e registra.
+
 ## O que NÃO faz
 
 - NÃO substitui o `debriefing-narrative-judge` — ele continua em Claude em ambos os branches (D8).

@@ -112,6 +112,8 @@ Quando o codex-auditor é despachado (uma vez por iteração N), o orquestrador 
 
 Falhas do `codex exec` (auth, network, schema-mismatch) aparecem como exit-code não-zero e propagam imediatamente ao usuário (D9 — sem pre-flight auth).
 
+O contrato espelho do lado do agente (modelo, effort, mecanismo via `codex exec --output-schema`) vive em `plugins/engineering/agents/codex-auditor.md`. Este SKILL.md documenta como o orquestrador despacha e registra; o agent file documenta o que o codex-auditor produz. Telemetria JSONL é a única fonte da verdade histórica — não há canal de retorno via stdout do `codex exec`.
+
 ## Step 3 — Audit commit
 
 AFTER `AUDIT.md` is written (and BEFORE prompting the user about archiving), the audit MUST be committed via ``hspec commit run``. This is commit point #1 of two.
