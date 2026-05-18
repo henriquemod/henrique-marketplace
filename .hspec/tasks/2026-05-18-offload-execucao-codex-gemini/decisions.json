@@ -206,6 +206,16 @@
       "phase": "implementation",
       "decided_at": "2026-05-18T15:24:36Z",
       "links_to": []
+    },
+    {
+      "id": 16,
+      "question": "Phase 03 T-04: onde colocar codex-auditor-branch.bats?",
+      "decision": "Co-localizar em plugins/engineering/tests/codex-auditor-branch.bats — mesma justificativa da decisão #13 da fase 02 T-08.",
+      "rationale": "Tests/hspec-audit/ literal do PLAN deixaria a suíte órfã do run-bats.sh do plugin engineering. Co-localização preserva o caminho do runner já vigente.",
+      "alternatives_considered": [],
+      "phase": "implementation",
+      "decided_at": "2026-05-18T15:27:35Z",
+      "links_to": []
     }
   ]
 }
