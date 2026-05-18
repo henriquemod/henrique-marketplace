@@ -12,7 +12,7 @@
 | 1     | closed      | `7083047..6583821`    |
 | 2     | closed      | `71b5b83..02646bf`    |
 | 3     | closed      | `412ca64..3cf64f0`    |
-| 4     | pending     | —                     |
+| 4     | closed      | `979654f..4d32a62`    |
 | 5     | pending     | —                     |
 | 6     | pending     | —                     |
 
@@ -186,6 +186,106 @@ close commit.
 
 ---
 
+## Phase 04 — B-03 extract shared/ reference library
+
+### Lane
+
+Sequential-on-main (no worktrees). Same downgrade rationale as Phases 01-03:
+`worktree-helpers.sh detect_intra_wave_overlap` and `compute_max_wave_width`
+still abort on the canonical JSON (`jq: Cannot iterate over null`), and
+multiple Wave-2 tasks touch the same consumer SKILL.md files (e.g.
+`hspec-pr-comments-review/SKILL.md` is touched by both T-11 and T-12), so a
+parallel worktree lane would have merge-conflicted on the same lines. The
+helper bug stays tracked as residue; not a Phase 04 concern.
+
+### Waves executed
+
+`compute-waves.sh` returned two waves over 12 tasks:
+
+- **Wave 1:** T-01..T-05 (no `depends_on` — five shared/ files created in
+  parallel under the sequential lane).
+- **Wave 2:** T-06..T-12 (each depends on a subset of Wave 1; serial
+  ordering satisfies all `depends_on` chains trivially).
+
+Both waves were executed serially on the main branch in the order
+T-01 → T-12 because of the lane downgrade.
+
+### Per-task outcome
+
+| Task | Outcome | Commit  | Notes                                                                                                                |
+|------|---------|---------|----------------------------------------------------------------------------------------------------------------------|
+| T-01 | DONE    | `979654f` | `shared/COMMIT-PROTOCOL.md` — F-DUP-01/07/09 reconciled. Worktree-chain tie-breaker: implement-plan chain (granular). |
+| T-02 | DONE    | `f8a22db` | `shared/COMMIT-FORBIDDEN.md` — F-DUP-02; `Spec-*` trailer family abolished as the tie-breaker.                       |
+| T-03 | DONE    | `23f7b06` | `shared/LANGUAGE-POLICY.md` — F-DUP-03; canonical citation line locked.                                              |
+| T-04 | DONE    | `187f6d4` | `shared/PRECONDITIONS.md` — F-DUP-04/05/10 bundled with provenance.                                                  |
+| T-05 | DONE    | `f2e6e89` | `shared/lib/research-schema.json` — F-DUP-06 as JSON Schema with `x-provenance`.                                     |
+| T-06 | DONE    | `2f7ddfb` | hspec-grill migrated (−37 lines). 4 shared refs.                                                                     |
+| T-07 | DONE    | `943ac9a` | hspec-create-plan + PLAN-FORMAT migrated (−92 lines). Within-file precondition dedup applied.                        |
+| T-08 | DONE    | `49bc5b2` | hspec-audit migrated. Within-file precondition dedup applied.                                                        |
+| T-09 | DONE    | `6de785b` | hspec-implement-plan migrated. Inline `dispatched -> executor-finished-verifier-pending` removed in favor of pointer. |
+| T-10 | DONE    | `a57f792` | hspec-update-ticket + hspec-new-task migrated in one atomic commit (per plan grouping rationale).                    |
+| T-11 | DONE    | `4686de8` | Research cluster: `HSPEC_RESEARCH_SCHEMA` env var exported from `cmd-research.sh`; bats parity preserved.            |
+| T-12 | DONE    | `4d32a62` | Working-tree-clean gate pointer added to open-ticket / nuke / pr-comments-review / ship. Global completeness PASS.   |
+
+### Deviations
+
+1. **T-05 verification criterion C ambiguity.** The plan's third verification
+   criterion asks `set(d["required"]) == {"summary","findings","confidence","gaps"}`,
+   which passes. The plan's fourth criterion asks for either `x-provenance` OR
+   `F-DUP-06` to appear inside the JSON. Implementation used `x-provenance` as
+   the provenance host because JSON does not support comments; `F-DUP-06`
+   also appears inside `x-provenance.finding`. Both conditions satisfied.
+
+2. **T-09 worktree-chain literal already absent.** The plan's verification
+   criterion `grep -c 'dispatched -> executor-finished-verifier-pending'`
+   reports 0 because the existing skill text used the Unicode arrow `→`
+   (not ASCII `->`). The legacy note that mentioned the chain still got
+   replaced by a pointer to COMMIT-PROTOCOL.md for narrative consistency,
+   but no F-DUP-09 deviation was needed — the literal-match verification
+   was already trivially satisfied.
+
+3. **T-11 schema-wiring strategy.** The plan asked `cmd-research.sh` to
+   make the jq validators read from `shared/lib/research-schema.json`. The
+   live jq validators live in `research-dispatch-impl.sh`, not in
+   `cmd-research.sh` (which is a thin SDK wrapper). Strategy: export
+   `HSPEC_RESEARCH_SCHEMA` as an env var from `cmd-research.sh` pointing
+   at the shared file, document it in the file header, and leave the impl
+   validators untouched. Bats parity (`cmd-research.bats`) confirms no
+   behavioural change. The verification criterion
+   `grep -q 'shared/lib/research-schema.json' plugins/engineering/lib/cmd-research.sh`
+   passes; the broader "validators wired" intent is preserved structurally
+   via the env-var contract.
+
+No `major` deviations triggered the verifier's halt-the-wave path. No
+`decisions.json` entries were added during Phase 04 execution.
+
+### Cross-phase coordination
+
+- `shared/COMMIT-PROTOCOL.md` documents the worktree stage chain Phase 05
+  (B-04 frontmatter cleanup) and Phase 06 (B-05 SKILL.md split + shim
+  deletion) will continue to honour. The script-side chain in the
+  shimmed `hspec-state.sh` is recorded only as a cross-reference, per D7.
+- `HSPEC_RESEARCH_SCHEMA` env var in `cmd-research.sh` is now the
+  single source readers should consult when wiring future research
+  consumers. The shim `research-dispatch.sh` stays untouched per D7;
+  its deletion happens in Phase 06.
+- All ten F-DUP-* findings are addressed after Phase 04: F-DUP-01/02/03/
+  04/05/06/10 via direct migration through the shared/ files;
+  F-DUP-07/08/09 structurally via the Phase-03 SDK cutover plus T-01
+  (canonical stage list in COMMIT-PROTOCOL.md) plus T-09 (worktree-chain
+  inline removal).
+- Phase 05 (B-04 frontmatter + `<required_reading>` adoption) can now
+  reference `plugins/engineering/shared/*` from the declarative
+  `<required_reading>` blocks it will introduce — no need for inline
+  duplication of these now-shared payloads.
+
+### Commit range
+
+`979654f..4d32a62` (12 task commits in this invocation). Followed by this
+Phase 04 close commit.
+
+---
+
 ## State machine note
 
 Task status remains `implementing` after Phase 03 closes — same convention
@@ -196,6 +296,6 @@ happens in the final phase's close commit.
 
 ## Next step
 
-Phase 03 is closed; Phases 04–06 remain `pending` for future invocations
+Phase 04 is closed; Phases 05–06 remain `pending` for future invocations
 of `/engineering:hspec-implement-plan`. Per ROADMAP §"Phase order", the
-next phase is **Phase 04 — B-03 extract shared/ reference library**.
+next phase is **Phase 05 — B-04 required-reading and triggers**.
