@@ -1,7 +1,16 @@
 ---
 name: hspec-nuke
-description: Use when an active hspec task must be destructively removed before implementation lands — wipes `.hspec/tasks/<slug>/`, clears `active_task`, and records a single dedicated commit. Refuses on later statuses (implementing/implemented/auditing/audited/shipped) and prompts pt-BR confirmation with Cancelar as default. Para abortar tarefas em fase inicial sem deixar resíduo no disco.
+description: Use to destructively remove the active hspec task before implementation lands — wipes `.hspec/tasks/<slug>/`, clears `active_task`, records a single dedicated commit. Active task must be in early stage (`initialized`, `grilled`, `planned`); refuses on `implementing`, `implemented`, `auditing`, `audited`, `shipped`. Triggers: "abortar task", "nuke the task", "rodar nuke", "cancelar task hspec", "wipe a task without trace", "descartar essa task", abandon active task irreversibly. NOT to archive a completed task, NOT to pause work, NOT when no active task.
 ---
+<required_reading>
+- plugins/engineering/shared/REQUIRED-READING.md
+- plugins/engineering/shared/CONTEXT-BUDGET.md
+- plugins/engineering/shared/TRIGGER-SURFACE.md
+- plugins/engineering/shared/GATES.md
+- plugins/engineering/shared/LANGUAGE-POLICY.md
+- plugins/engineering/shared/COMMIT-PROTOCOL.md
+- plugins/engineering/shared/PRECONDITIONS.md
+</required_reading>
 
 > **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
 
