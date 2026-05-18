@@ -3,7 +3,7 @@ name: hspec-implement-plan
 description: Use when an hspec task is in 'planned' state and ready for execution. Builds a dependency-ordered wave plan from depends_on fields, dispatches executor subagents in parallel per wave, runs plan-vs-code-verifier inline per task, handles deviations by severity, and commits atomically per task.
 ---
 
-> **Language:** Durable artifacts in this skill are authored in en-US per [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md). pt-BR exceptions are listed there.
+> Language policy: see `plugins/engineering/shared/LANGUAGE-POLICY.md`.
 
 ## Pre-conditions and state transitions
 
@@ -17,7 +17,7 @@ Run:
 hspec state assert --expect planned,implementing
 ```
 
-The script reads `.hspec/state.json`, resolves the active task, and confirms its status is in the expected set (`planned` or `implementing` for re-entry). If the assertion fails, abort and relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) — it already contains the actionable next command. Do not re-implement validation prose here.
+The script reads `.hspec/state.json`, resolves the active task, and confirms its status is in the expected set (`planned` or `implementing` for re-entry). If the assertion fails, abort and relay its diagnostic output — it already contains the actionable next command. Do not re-implement validation prose here.
 
 ### Git state validation
 
@@ -65,7 +65,7 @@ This skill is the executor orchestrator. It does NOT write code itself — it di
    ```
    hspec state transition --to implementing
    ```
-   relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and aborts the skill on non-zero exit.
+   Relay its diagnostic output and abort the skill on non-zero exit.
 
 4. **Worktree toggle gate.** Read the global toggle:
    ```
@@ -231,12 +231,7 @@ spawned → committed → rebased → merged → removed. `failed` and
 upstream stage. Update via `hspec-state.sh set-worktree-stage` after each
 transition.
 
-> Legacy note: earlier iterations of this skill documented a verifier-centric
-> chain (`dispatched → executor-finished-verifier-pending → verifier-passed |
-> verifier-flagged-* → committed → merged`). Those stage names were removed
-> from the `WORKTREE_STAGES` enum in `hspec-state.sh` during Phase 01 of the
-> context-engineering backlog (F-DW-12) and are no longer valid — refer to
-> `hspec-state.sh:134-147` for the live enum.
+Worktree stage transitions: see `plugins/engineering/shared/COMMIT-PROTOCOL.md` (Worktree stage transitions).
 
 ### Step 2.3 — Verifier inline + hybrid deviation policy
 
@@ -356,7 +351,7 @@ The body file is REQUIRED (decision 3). Procedure:
       hspec tree assert-clean
       ```
 
-      On non-zero exit, relay its diagnostic output to the user — scripts emit en-US; translate when surfacing it to the user (see [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) and STOP the wave — do not dispatch the next task.
+      On non-zero exit, relay its diagnostic output and STOP the wave — do not dispatch the next task.
 
 **There is NO separate wave-summary commit, and NO `## Wave summary` H2 block in any commit body.** The wave recap lives in `IMPLEMENTATION.md` (canonical location). If a per-task commit body needs to acknowledge cross-task context, fold it into a single prose bullet — never as an H2 section, never as a bulleted list of task IDs with PASS/FAIL outcomes. Do NOT invoke `commit-task.sh` a second time after the last per-task commit just to record a summary.
 
@@ -503,7 +498,7 @@ After the last wave completes, fechar o stage com um commit terminal dedicado ao
    hspec tree assert-clean
    ```
 
-   relatar a diagnóstico do script ao usuário — scripts emitem em en-US; o agente traduz ao surfacing (ver [LANGUAGE-POLICY.md](../../LANGUAGE-POLICY.md)) em qualquer falha.
+   Relatar a diagnóstico do script ao usuário em qualquer falha.
 
 5. Suggest: `Próximo passo: /engineering:hspec-audit`.
 
@@ -557,13 +552,4 @@ Git history has N commits produced by `commit-task.sh`, one per task.
 
 ## Forbidden in commit bodies and subjects
 
-The migration to `commit-task.sh --stage implement-plan` enforces a strict 0-3 bullet, prose-only body. The following are forbidden:
-
-- ❌ `## Wave summary` H2 section anywhere in the body — the wave recap lives in `IMPLEMENTATION.md`, never in a commit body.
-- ❌ `## Files touched` H2 section or any bulleted list of file paths — `git show --stat` already surfaces touched files.
-- ❌ Any other H2 section in the body (`## Plan task`, `## Intent`, `## Acceptance / verification`, `## Outcome`, `## Decisions`, `## Findings`, `## Recommendations`) — bodies are prose bullets, not structured sub-documents.
-- ❌ PASS / FAIL lists of verification criteria — verifier output already lives in state and IMPLEMENTATION.md.
-- ❌ Trailers of the form `Spec-Task:`, `Spec-Stage:`, `Spec-Plan-Task:` — these are no longer part of the contract; `commit-task.sh` owns prefixing.
-- ❌ Subjects containing the task slug (e.g. `2026-05-17-...`) — the prefix from `commit-task.sh` already carries the slug.
-- ❌ Subjects containing the standalone word `implement` or `implement-plan` — those are stage names, not subject content.
-- ❌ Subjects of the form `implement-plan T-XX: ...` — use `<type>(<thematic-scope>): <thematic-description>`.
+Forbidden commit patterns: see `plugins/engineering/shared/COMMIT-FORBIDDEN.md`. The catalogue covers H2 sections in bodies, `## Wave summary` specifically (the wave recap lives in `IMPLEMENTATION.md`, never in a commit body), filename bullets, PASS/FAIL lists, the abolished `Spec-*` trailer family, slug-in-subject, and stage-name-in-subject — all of which apply to per-task commits this skill emits via `hspec commit run --stage implement-plan`.
