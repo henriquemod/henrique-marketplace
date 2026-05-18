@@ -1,0 +1,3 @@
+- Registra o whitelist de Conventional-Commit types por stage em `shared/COMMIT-TYPES.md` e wira `lib/cmd-commit.sh` para enforcement, atendendo a metade additive de F-XS-07.
+- Tabela usa o enum canônico de `--stage` do commit dispatcher (13 stages de `commit-task-impl.sh`), não o enum de worktree-stage — a divergência com o texto do plano está documentada no preamble do register; mesma calibração já assumida por `COMMIT-PROTOCOL.md`.
+- Error path emite literal `disallowed type` + ponteiro para `COMMIT-TYPES.md` na stderr; bats `cmd-commit.bats` cresce para 9/9 verde, incluindo positive + 2 negative cases.

@@ -82,6 +82,10 @@ skill that enumerates peers is resolved in favor of the SDK.
 Skills MUST NOT restate this list. Pass `--stage <X>` with the single
 stage relevant to the skill; do not enumerate peers as documentation.
 
+The per-stage Conventional-Commit `--type` whitelist enforced by
+`hspec commit` lives in
+[shared/COMMIT-TYPES.md](COMMIT-TYPES.md).
+
 ## Worktree stage transitions (canonical chain)
 
 When `use_worktrees=true`, the implementation skill tracks each

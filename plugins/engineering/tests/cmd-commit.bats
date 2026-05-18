@@ -86,6 +86,45 @@ EOF
 # This test pins that `hspec commit --stage ...` also works, mirroring how
 # commit-task.sh is invoked today.
 
+# --- shared/COMMIT-TYPES.md per-stage type whitelist (T-12) ----------------
+#
+# The dispatcher must reject `--type X --stage Y` pairs that violate the
+# whitelist in plugins/engineering/shared/COMMIT-TYPES.md, BEFORE any
+# forwarding to the legacy backend. Error message must reference the
+# whitelist file and contain the literal substring 'disallowed type'.
+
+@test "commit --type perf --stage grill is rejected as disallowed type" {
+  run hspec commit run \
+    --stage grill \
+    --type perf \
+    --subject "perf(x): bogus pairing"
+  [ "$status" -ne 0 ]
+  # Plan criterion 5: grep -q 'disallowed type'.
+  echo "$output" | grep -q 'disallowed type'
+  assert_output --partial "COMMIT-TYPES.md"
+}
+
+@test "commit --type feat --stage audit is rejected as disallowed type" {
+  run hspec commit run \
+    --stage audit \
+    --type feat \
+    --subject "feat(x): bogus audit pairing"
+  [ "$status" -ne 0 ]
+  echo "$output" | grep -q 'disallowed type'
+}
+
+@test "commit --type feat --stage implement passes the whitelist (positive)" {
+  _seed_git_and_hspec "test-slug" "implementing"
+  echo "hello3" > file3.txt
+  git add file3.txt
+  run hspec commit run \
+    --stage implement \
+    --type feat \
+    --subject "feat(core): add third file" \
+    --body "Third body."
+  assert_success
+}
+
 @test "commit --stage + --subject (no 'run') also produces a commit" {
   _seed_git_and_hspec "test-slug" "implementing"
   echo "hello2" > file2.txt
