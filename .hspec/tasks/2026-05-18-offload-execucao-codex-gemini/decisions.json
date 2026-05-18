@@ -1,0 +1,171 @@
+{
+  "task_slug": "2026-05-18-offload-execucao-codex-gemini",
+  "decisions": [
+    {
+      "id": 1,
+      "question": "Quais pontos do framework hspec entram nesta task de offload para Codex?",
+      "decision": "Escopo limitado a dois agents: (1) Codex Coding Agent substituindo o executor de tasks dentro de wave em hspec-implement-plan; (2) Codex Audit Agent substituindo/complementando os judges de hspec-audit. Demais pontos caros (create-plan judges, plan-vs-code-verifier inline, research/ui-research, grill) ficam out-of-scope desta task.",
+      "rationale": "Executor e auditor concentram o maior consumo de tokens Claude (escrita de código e leitura de diff completo). Limitar a primeira migração a esses dois reduz superfície de risco e permite medir ganho real antes de expandir.",
+      "alternatives_considered": [
+        "Migrar também judges de create-plan e plan-vs-code-verifier; migrar tudo de uma vez; manter só executor sem auditor"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T13:43:52Z",
+      "links_to": [
+        "task:scope"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "Onde e como expor a escolha de coding/audit agent ao usuário?",
+      "decision": "Estender o .hspec/config.json existente com uma seção 'agents' contendo as chaves 'implement_plan_executor' e 'audit', cada uma aceitando os valores 'claude' | 'codex' (futuro: 'gemini'). Default quando a chave estiver ausente: 'claude' (retrocompat). Nenhum prompt interativo no hspec-new-task — o usuário edita o arquivo manualmente para sobrescrever. Não introduzir .hspec.yaml na raiz.",
+      "rationale": "JSON é o formato canônico do framework (config.json, state.json, decisions.json); .hspec/ é o vault único do hspec; tooling de leitura/default/commit-staging já existe em hspec-config.sh e init-hspec.sh. Reusar evita fonte dupla de verdade e duplicação de parser.",
+      "alternatives_considered": [
+        ".hspec.yaml na raiz; prompt interativo no new-task; flag CLI por invocação; env var apenas"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T13:48:27Z",
+      "links_to": [
+        "decision:1"
+      ]
+    },
+    {
+      "id": 3,
+      "question": "Como aplicar a escala de effort low/medium/high no Codex Coding Agent ao longo dos loops de implementação?",
+      "decision": "Effort inicial 'low' no primeiro dispatch de cada task. A escala (low→medium→high) é acionada APENAS quando o usuário escolhe 'Refazer task' no fluxo de major deviation do verifier — não é um loop automático interno. Estado persistido em state.json da task (executor_attempts, last_effort). Teto em 'high': se já está em high e falha de novo, o orquestrador não oferece 'Refazer' automático — só 'Reverter' ou intervenção humana. Ladder configurável via .hspec/config.json (agents.executor_effort_ladder) com default ['low','medium','high']. Codex Audit Agent usa effort fixo 'medium', sem escala.",
+      "rationale": "O fluxo real do hspec-implement-plan é 1-dispatch + verifier-inline + AskUserQuestion humano em major deviation, não um loop automático de 3 tentativas. Atrelar a escala ao re-dispatch humano-aprovado preserva o gate de controle e ainda entrega o offload progressivo. Auditor não tem semântica de 'tentar mais forte' — é leitura de evidência.",
+      "alternatives_considered": [
+        "Loop automático interno de 3 tentativas escalando sozinho; effort fixo em medium sempre; deixar usuário escolher effort a cada dispatch; auditor também escala"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T13:50:27Z",
+      "links_to": [
+        "decision:1",
+        "decision:2"
+      ]
+    },
+    {
+      "id": 4,
+      "question": "Qual model ID e qual canal de configuração de reasoning effort usar para os agents Codex?",
+      "decision": "Coding Agent: 'gpt-5.3-codex' (modelo oficial otimizado para agentic coding). Audit Agent: 'gpt-5.5' (recomendado pela OpenAI; docs explicitamente listam 'security and code review' sob reasoning xhigh). Effort é configurado via flag '-c model_reasoning_effort=<tier>' do Codex CLI (não existe flag/env var dedicada). Valores aceitos: minimal|low|medium|high|xhigh. Coding Agent começa em 'low' e escala low→medium→high no re-dispatch (per D3). Audit Agent fixo em 'high' (não 'medium' como na proposta original — OpenAI posiciona high/xhigh como o tier para code review; 'medium' é default da geração).",
+      "rationale": "Research via Codex CLI (artefato research:20260518T135428Z-...) confirmou: (1) gpt-5.5 existe e é recomendado; (2) gpt-5.3-codex é o coding-specialized; (3) effort se configura via TOML key model_reasoning_effort (-c override aceita), não flag CLI dedicada; (4) OpenAI lista 'security and code review' no tier xhigh. Subir o auditor para 'high' (não medium) alinha com a recomendação oficial sem ir ao xhigh (mais caro/lento) por enquanto. O dispatcher do hspec usa 'codex exec' / 'codex review' subcommands com -c overrides.",
+      "alternatives_considered": [
+        "gpt-5.5 para coding também (mais caro); auditor em medium (proposta original — menos alinhada com docs); auditor em xhigh (mais caro/lento); usar config.toml global em vez de -c (afeta usos fora do hspec)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T13:55:08Z",
+      "links_to": [
+        "decision:1",
+        "decision:2",
+        "decision:3",
+        "research:20260518T135428Z-what-models-does-the-openai-codex-cli-currently-support-and-"
+      ]
+    },
+    {
+      "id": 5,
+      "question": "Como nomear os dois novos subagents?",
+      "decision": "'codex-executor' (substitui o executor do hspec-implement-plan) e 'codex-auditor' (atua em hspec-audit). Naming pelo binário CLI invocado (ambos chamam 'codex'), não pelo model ID interno — consistente com o padrão do framework (gsd-executor, plan-vs-code-verifier nomeados por papel/ferramenta, não por modelo subjacente).",
+      "rationale": "Mesmo binário nos dois casos; modelo é detalhe de configuração interna que pode mudar sem renomear o agent. Naming por ferramenta evita rename quando model swap acontecer (ex.: gpt-5.5 → gpt-5.6 no auditor).",
+      "alternatives_considered": [
+        "codex-executor + openai-auditor (inconsistente); openai-executor + openai-auditor (abstrato demais",
+        "perde o sinal de qual CLI roda)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T13:56:14Z",
+      "links_to": [
+        "decision:1",
+        "decision:4"
+      ]
+    },
+    {
+      "id": 6,
+      "question": "Como o codex-executor herda o contrato de isolamento e pre-merge rebase do executor atual?",
+      "decision": "Orquestrador (hspec-implement-plan) permanece dono do ciclo de vida do worktree: cria via 'git worktree add', invoca 'codex exec' com cwd apontando para o worktree, e remove ao final. O codex-executor nunca executa 'git worktree add/remove' — só vê o repo a partir de cwd. Criar um CODEX-EXECUTOR-PROMPT.md ao lado do EXECUTOR-PROMPT.md atual, espelhando: (i) path-safety contract, (ii) invocação 'hspec commit run --stage implement-plan', (iii) contrato de pre-merge rebase + escrita de .hspec-rebase-conflict.json em falha, (iv) lista FORBIDDEN (git stash, git reset --hard, git rebase --abort, cd fora do worktree).",
+      "rationale": "Codex CLI não tem equivalente nativo a Agent(isolation='worktree'); roda como processo no cwd. Manter o orquestrador como dono do worktree preserva o invariante 'executors commit only inside their isolated worktree' e a falha-segura (worktree órfão inspecionável se Codex crashar). Espelhar o prompt em vez de unificar evita acoplar dois contratos que podem divergir (Claude vs Codex têm necessidades diferentes de instrução).",
+      "alternatives_considered": [
+        "Codex faz git worktree add ele mesmo (mais risco de path errado/worktree órfã); um único EXECUTOR-PROMPT.md parametrizado por backend (acopla contratos que vão divergir)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T13:58:12Z",
+      "links_to": [
+        "decision:1",
+        "decision:5"
+      ]
+    },
+    {
+      "id": 7,
+      "question": "Qual é o contrato de saída do codex-executor que o orquestrador consome?",
+      "decision": "Híbrido: (i) stdout do 'codex exec' é redirecionado para '.hspec/tasks/<slug>/logs/codex-executor-<task-id>.log' (evidência humana, não parseada); (ii) exit code do processo Codex é a porta de entrada (zero = candidato a verificar, não-zero = falha imediata); (iii) sinais em disco (.hspec-rebase-conflict.json, commit existente na branch worktree-agent-<id>) permanecem o canal canônico para condições estruturadas; (iv) plan-vs-code-verifier roda contra 'git diff' do worktree sem mudança.",
+      "rationale": "Stdout do Codex não tem garantia de schema e parseá-lo cria fragilidade. Sinais em disco já são o padrão do framework (decisão de rebase-conflict-report.md). Log file preserva evidência para debug humano sem entrar no caminho crítico. Mantém o verifier intacto — sem branch 'se Codex, faça X diferente'.",
+      "alternatives_considered": [
+        "Codex emite JSON estruturado no stdout e orquestrador parseia (fragilidade); ignorar stdout completamente (perde evidência de debug)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T13:59:53Z",
+      "links_to": [
+        "decision:6"
+      ]
+    },
+    {
+      "id": 8,
+      "question": "O codex-auditor substitui quais judges do hspec-audit?",
+      "decision": "Substitui APENAS o 'debriefing-code-judge' (auditoria técnica do diff/código). O 'debriefing-narrative-judge' permanece em Claude — leitura semântica de prosa pt-BR + voice/tone discipline com rubric já calibrado para o tom hspec. hspec-audit passa a despachar 'codex-auditor' + 'debriefing-narrative-judge' em paralelo; veredito consolidado mantém o formato atual.",
+      "rationale": "(1) Code-judge é o ponto de maior consumo de tokens em audit (lê diff inteiro + cross-check de fabricações vs código real), encaixa direto em gpt-5.5 que a OpenAI recomenda para 'security and code review'. (2) Narrative-judge tem rubric calibrado para tom/voz hspec (corporate-register drift, etc.); migrar agora multiplica risco sem ganho claro de offload. (3) Mantém coerência com D1 (escopo apertado nesta task).",
+      "alternatives_considered": [
+        "Substituir ambos os judges; substituir só narrative; criar um terceiro judge Codex sem remover nenhum dos atuais"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T14:02:17Z",
+      "links_to": [
+        "decision:1",
+        "decision:4",
+        "decision:5"
+      ]
+    },
+    {
+      "id": 9,
+      "question": "O hspec deve fazer pre-flight check de autenticação do Codex CLI antes de despachar?",
+      "decision": "Não. O framework assume que quem configurou agents.implement_plan_executor='codex' ou agents.audit='codex' no .hspec/config.json já tem o Codex CLI operacional (login feito, OPENAI_API_KEY presente, ou equivalente). Falhas de auth se manifestam como exit code não-zero do 'codex exec' / 'codex review' e são tratadas pelo contrato de saída padrão (D7) — log file capturado, AskUserQuestion com a stderr.",
+      "rationale": "Pre-flight check adiciona complexidade para uma situação que o usuário já reconhece como sua responsabilidade. O padrão já estabelecido (hspec research dispatch codex) também assume CLI configurado e funciona dessa forma. Mantém o framework agnóstico ao mecanismo de auth do Codex (login interativo vs API key vs ChatGPT subscription).",
+      "alternatives_considered": [
+        "Pre-flight check explícito no início de implement-plan/audit; check por wave; check por task"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T14:04:03Z",
+      "links_to": [
+        "decision:1",
+        "decision:7"
+      ]
+    },
+    {
+      "id": 10,
+      "question": "Gemini entra como provider de algum agent novo nesta task?",
+      "decision": "Não. Gemini fica OUT-OF-SCOPE desta task. O schema do .hspec/config.json (D2) já aceita 'gemini' como valor futuro nas chaves agents.implement_plan_executor e agents.audit — a porta arquitetural fica aberta, mas a implementação atual só wireia 'codex'. Gemini permanece em uso no web-research conforme já estabelecido naquela skill.",
+      "rationale": "Misturar 3 providers em uma task de migração quadruplica matriz de combinações e viola D1 (escopo apertado). Ganho de offload já é grande com Codex em duas posições críticas. Não há gap onde Gemini supere Codex/Claude para escrever ou auditar código.",
+      "alternatives_considered": [
+        "Gemini como auditor (não há evidência de vantagem); Gemini como fallback de Codex em falha (complica fluxo de erro)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T14:04:57Z",
+      "links_to": [
+        "decision:1",
+        "decision:2"
+      ]
+    },
+    {
+      "id": 11,
+      "question": "Como medir o ganho real de offload do Codex para validar a estratégia?",
+      "decision": "Telemetria mínima em arquivo JSONL versionado em '.hspec/tasks/<slug>/codex-runs.jsonl', append-only, uma linha por dispatch com schema: {task_id, agent: 'codex-executor'|'codex-auditor', model, effort, exit_code, duration_s, attempt}. Sem .gitignore — fica como evidência permanente, comita junto da task. Permite agregação posterior (total runs, effort distribution, retry rate) e cross-check com DEBRIEFING durante audit.",
+      "rationale": "Sem dados, expandir o offload para outros pontos do framework numa task de follow-up seria especulação. JSONL append-only é trivial de escrever (uma linha por dispatch) e trivial de agregar (jq/awk). Versionar evita perda em workflows com worktrees descartáveis e cria histórico auditável.",
+      "alternatives_considered": [
+        "Sem telemetria (apenas sensação); telemetria em log file não estruturado; telemetria em SQLite local (overkill)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-18T14:06:23Z",
+      "links_to": [
+        "decision:1",
+        "decision:7"
+      ]
+    }
+  ]
+}
