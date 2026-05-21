@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "The canonical JSON emitted by `hspec plan extract` is well-formed and every task (T-01 through T-08) satisfies all hard executability rules: ids match the T-NN pattern and are unique, names and descriptions are non-empty strings, files_to_touch is a non-empty array of strings in each task, depends_on is a valid array (T-01..T-04 empty; T-05..T-08 each depend on T-01 which exists), and verification_criteria is a non-empty array of strings in every task. There are no duplicate ids, no circular dependencies, and no references to nonexistent tasks. The plan is mechanically executable by a wave-based dispatcher.",
+  "issues": []
+}

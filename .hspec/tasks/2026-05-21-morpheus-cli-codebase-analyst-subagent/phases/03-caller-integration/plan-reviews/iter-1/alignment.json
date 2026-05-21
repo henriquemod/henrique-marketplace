@@ -1,0 +1,33 @@
+{
+  "verdict": "PASS",
+  "reviewer": "plan-alignment-judge",
+  "iteration": 1,
+  "summary": "Plan honors the grill contract: decision #7 split is correctly implemented (4 skills delegate to codebase-analyst, 4 narrow agents embed direct Morpheus CLI with explicit 'do NOT spawn codebase-analyst' contrast), decision #8 eight-file scope is exactly covered, decision #11 (agent never runs morpheus init) is reaffirmed in every task touching a caller. FINDINGS §4 open-for-planner items relevant to this phase (delegate waypoints, shape of direct-CLI block) are resolved: T-02/T-03/T-04 cite specific anchor lines for each skill, and T-01 chooses the shared-snippet shape (one of the two options FINDINGS §4 explicitly leaves to the planner). Phase scope discipline is respected: no edits to doctor/cmd-commit/PRECONDITIONS/README/codebase-analyst (Phase 01/02 surface) and no edits to the excluded judge/codex agents. Suggested entry points from FINDINGS §5 are all hit. No contradictions with ADR-0001 (hard-requirement invariant, doctor as gate) or with locked decisions.",
+  "issues": [
+    {
+      "severity": "minor",
+      "category": "scope_boundary",
+      "task_ids": ["T-01"],
+      "description": "T-01 creates a NEW file `plugins/engineering/agents/shared/MORPHEUS-DIRECT-CLI.md` which is technically outside the literal '1 novo + 8 modificados' enumeration of decision #8 (where the '1 novo' = codebase-analyst.md from Phase 02). However, FINDINGS §4 explicitly leaves 'single shared snippet vs per-agent custom block' to the planner, so the shared-snippet shape is sanctioned. The added file is an authoring affordance (single source of truth across the 4 narrow agents) rather than a new behavioral surface, and it aligns with the user's stated preference for rigid standards over per-task adaptability. Acceptable but worth noting because a strict reading of decision #8 would not predict this file's existence — implementer/reviewers should know it exists by design, not by drift.",
+      "evidence": "T-01 files_to_touch: plugins/engineering/agents/shared/MORPHEUS-DIRECT-CLI.md; FINDINGS §4 bullet 3 sanctions 'single shared snippet' as an option."
+    }
+  ],
+  "checks": {
+    "contradicts_locked_decisions": false,
+    "contradicts_adrs": false,
+    "goal_coverage_complete": true,
+    "open_for_planner_handled": true,
+    "out_of_scope_respected": true,
+    "suggested_entry_points_used": true,
+    "decision_7_split_honored": true,
+    "decision_8_eight_file_scope_honored": true,
+    "decision_11_no_caller_runs_init": true
+  },
+  "notes": [
+    "Decision #7 split verified: T-02 (hspec-grill), T-03 (hspec-create-plan), T-04 (hspec-implement-plan + hspec-audit) inject DELEGATE-to-codebase-analyst instructions at exploratory waypoints. T-05 (plan-builder), T-06 (plan-decomposer), T-07 (plan-vs-code-verifier), T-08 (debriefing-code-judge) inject DIRECT Morpheus CLI blocks and each explicitly state 'do NOT spawn codebase-analyst' to lock the inversion check.",
+    "Decision #11 (agent does not run morpheus init) is propagated into every caller task: T-01 anchors the contract for the shared snippet ('agent assumes status:ready and never runs morpheus init'), and T-05-T-08 each cite ADR-0001 / decision #11 in their verification criteria. No task contains a caller running morpheus init or morpheus bootstrap.",
+    "Phase scope discipline check: PLAN touches plugins/engineering/skills/{hspec-grill,hspec-create-plan,hspec-implement-plan,hspec-audit}/SKILL.md and plugins/engineering/agents/{plan-builder,plan-decomposer,plan-vs-code-verifier,debriefing-code-judge}.md — exactly the eight-file set from decision #8. No edits to hspec doctor, cmd-commit.sh, PRECONDITIONS.md, README, or codebase-analyst.md (all Phase 01/02 territory). No edits to plan-alignment-judge, plan-feasibility-judge, debriefing-narrative-judge, codex-executor, codex-auditor (all decision #8 exclusions).",
+    "FINDINGS §4 open-for-planner items relevant to Phase 03: 'exact delegate waypoints' (resolved per-skill with cited anchor lines) and 'shape of direct-CLI block' (resolved by choosing shared-snippet approach with per-agent inline references). The other §4 items (codebase-analyst body, sync failure mode, cmd-doctor.sh layout, test coverage) belong to Phase 01/02 and are not silent omissions here.",
+    "Suggested entry points (FINDINGS §5) coverage for Phase 03 surface: all 4 broad-scope skill files and all 4 narrow agent files are present in tasks' files_to_touch. hspec-new-task is intentionally not touched (FINDINGS §1 says Phase 01 wired the doctor preamble via the shared PRECONDITIONS.md block, so hspec-new-task no longer needs a Phase 03 edit)."
+  ]
+}

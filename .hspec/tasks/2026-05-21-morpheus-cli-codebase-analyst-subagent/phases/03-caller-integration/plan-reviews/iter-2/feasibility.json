@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "hspec plan extract produced well-formed canonical JSON with 8 tasks (T-01..T-08). Every task has a valid T-NN id, non-empty name and description, a non-empty files_to_touch array of strings, a depends_on array whose references all resolve to existing ids (T-05..T-08 each depend on T-01; T-01..T-04 have empty dependency lists), and a non-empty verification_criteria array of strings. No duplicate ids and no cycles in the dependency graph. Iteration 2 revisions to T-01 notes and T-06 verification anchor did not introduce any structural regressions; the plan remains mechanically executable by the wave-based dispatcher.",
+  "issues": []
+}
