@@ -13,10 +13,10 @@ Definir e implementar um subagent especializado em análise de codebase cujo pap
 ## Scope
 
 **In:**
-- *A definir durante o grill.*
+- _Resolved in FINDINGS.md §Scope._
 
 **Out:**
-- *A definir durante o grill.*
+- _Resolved in FINDINGS.md §Scope._
 
 ## Open Questions (for grill)
 

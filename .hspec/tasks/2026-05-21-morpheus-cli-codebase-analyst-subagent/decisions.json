@@ -1,0 +1,223 @@
+{
+  "task_slug": "2026-05-21-morpheus-cli-codebase-analyst-subagent",
+  "decisions": [
+    {
+      "id": 1,
+      "question": "Qual o caso de uso primário do morpheus-codebase-analyst e que tipo de input o orquestrador entrega?",
+      "decision": "Exploração aberta estilo Explore (opção a), com a expectativa de que o orquestrador entregue prompts ricos e instrutivos (não perguntas vagas). O agente é THE canonical subagent para qualquer varredura/entendimento de codebase em projetos com Morpheus instalado — substitui o Explore quando aplicável.",
+      "rationale": "O valor real do Morpheus pro caller é encapsular a heurística de combinar search→node→context→impact em torno de uma intenção. Wrappers tipados (b) não justificam um subagent. Espera-se input rico do orquestrador para que o analyst possa planejar a varredura, não improvisar a partir de pergunta vaga.",
+      "alternatives_considered": [
+        "b) operações Morpheus tipadas com output JSON estruturado",
+        "c) híbrido dual-mode"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-21T01:06:51Z",
+      "links_to": [
+        "task:scope"
+      ]
+    },
+    {
+      "id": 2,
+      "question": "Em que formato o agent devolve resposta ao orquestrador?",
+      "decision": "Prosa sintetizada em markdown com referências file:line, estilo Explore.",
+      "rationale": "Consumidor é um orquestrador LLM raciocinando sobre as descobertas, não um pipeline determinístico — prosa contextualizada é mais útil que schema rígido. Schemas fechados servem agentes-juiz porque a etapa seguinte é binária; aqui é raciocínio aberto.",
+      "alternatives_considered": [
+        "b) JSON estruturado fixo",
+        "c) markdown + appendix JSON de auditoria"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-21T01:09:16Z",
+      "links_to": [
+        "decision:1"
+      ]
+    },
+    {
+      "id": 3,
+      "question": "Que tools o agente recebe e qual a política de fallback?",
+      "decision": "Tools = Bash, Read, Grep, Glob. Morpheus-first via Bash; fallback a Read/Grep/Glob quando Morpheus não cobre (linguagem fora de Rust/TS/JS/PHP, arquivos não-código, contexto que excede o budget de 6 snippets/300 linhas).",
+      "rationale": "Goal diz que qualquer orquestrador deve obter análise de qualidade sem conhecer Morpheus. Morpheus v2 ignora linguagens fora do quarteto suportado, arquivos não-código e tem budget pequeno — agente puro-Morpheus quebraria em projetos Python ou perguntas sobre configs. Fallback preserva 'Morpheus é o caminho preferido' sem virar limitação.",
+      "alternatives_considered": [
+        "a) Morpheus-only via Bash (reporta limite e para)",
+        "c) Morpheus-only + Read pra abrir paths que Morpheus apontou"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-21T01:11:01Z",
+      "links_to": [
+        "decision:1",
+        "decision:2"
+      ]
+    },
+    {
+      "id": 4,
+      "question": "Como o agente trata o caso de Morpheus não estar bootstrapped no repo?",
+      "decision": "Auto-roda morpheus init se nunca foi inicializado (setup leve e idempotente, instala hooks se .claude/ existe). Recusa rodar bootstrap full-rebuild — se o índice exige rebuild, devolve mensagem clara ao orquestrador e para.",
+      "rationale": "init é barato e idempotente; falhar pra todo projeto novo cria fricção contra o Goal ('sem precisar conhecer detalhes da CLI'). bootstrap full-rebuild pode levar minutos e tem efeito colateral material — exige decisão explícita do caller. sync incremental é coberto pelos hooks de Edit/Write/MultiEdit que init instala.",
+      "alternatives_considered": [
+        "a) auto-bootstrap completo (silencioso)",
+        "b) refuse-and-instruct pra qualquer status not-ready"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-21T01:21:43Z",
+      "links_to": [
+        "decision:3"
+      ]
+    },
+    {
+      "id": 5,
+      "question": "Onde o agente vive no marketplace e quem é o caller esperado?",
+      "decision": "plugins/engineering/agents/<name>.md, junto dos demais agentes hspec. Caller = skills do framework hspec (grill, create-plan, audit, implement-plan, etc.) — não um subagent público pra orquestradores arbitrários.",
+      "rationale": "User confirmou que o subagent é parte do framework hspec; Morpheus é só a CLI subjacente. plugins/engineering já é o destino estabelecido pra ferramental hspec e seus agentes, com convenção de frontmatter+body já fixada. Novo plugin dedicado seria over-engineering — não há skills user-facing /morpheus:* previstas.",
+      "alternatives_considered": [
+        "novo plugin morpheus/ com skills user-facing",
+        "plugins/productivity/ (descartado: descrição é not-code-specific)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-21T01:25:46Z",
+      "links_to": [
+        "decision:1"
+      ]
+    },
+    {
+      "id": 6,
+      "question": "Qual o nome canônico do subagent?",
+      "decision": "codebase-analyst (role-based puro). Arquivo: plugins/engineering/agents/codebase-analyst.md.",
+      "rationale": "Não há concorrência entre analysts (caso onde tool-prefixed faria sentido, ex: codex-* vs claude default). Nomear pelo papel torna a substituição da CLI subjacente uma mudança de body, não de identidade. Convenção engineering/agents/ já mistura role-based (plan-builder) e tool-prefixed (codex-executor); aqui o role-based encaixa.",
+      "alternatives_considered": [
+        "morpheus-codebase-analyst (tool-prefixed)",
+        "hspec-codebase-analyst (framework-prefixed)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-21T01:31:00Z",
+      "links_to": [
+        "decision:5"
+      ]
+    },
+    {
+      "id": 7,
+      "question": "Que mecanismo de integração cada tipo de consumer usa?",
+      "decision": "Skills orquestradoras com escopo amplo (hspec-grill, hspec-create-plan, hspec-implement-plan, hspec-audit) recebem instruções para delegar ao codebase-analyst em pontos exploratórios. Agents com escopo narrow estruturado (plan-builder, plan-decomposer, plan-vs-code-verifier, debriefing-code-judge) recebem instruções diretas de Morpheus CLI nos próprios prompts.",
+      "rationale": "Spawnar subagent pra um lookup pontual em agent narrow é overhead. Skill ampla, ao contrário, se beneficia de isolamento de contexto e exploração multi-step que justifica o spawn. A linha divisória é 'a investigação é exploratória/aberta (delegate) vs targeted/pontual (direct CLI)'.",
+      "alternatives_considered": [
+        "Tudo via delegate (overhead em agents narrow)",
+        "tudo via direct (perde isolamento de contexto em skills amplas)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-21T01:38:21Z",
+      "links_to": [
+        "decision:5",
+        "decision:6"
+      ]
+    },
+    {
+      "id": 8,
+      "question": "Quais artefatos exatos a task altera?",
+      "decision": "1 novo + 8 modificados. Novo: plugins/engineering/agents/codebase-analyst.md. Modificados (delegate): plugins/engineering/skills/hspec-grill/SKILL.md, hspec-create-plan/SKILL.md, hspec-implement-plan/SKILL.md, hspec-audit/SKILL.md. Modificados (direct CLI): plugins/engineering/agents/plan-builder.md, plan-decomposer.md, plan-vs-code-verifier.md, debriefing-code-judge.md.",
+      "rationale": "Lista derivada do mapeamento de candidatos: foram excluídos plan-alignment-judge, plan-feasibility-judge e debriefing-narrative-judge (auditoria de artefato pura, sem leitura de código), além de codex-executor/codex-auditor (engine externo com heurística própria). Skill orquestradoras incluídas porque user confirmou que também ganham pontos de delegate.",
+      "alternatives_considered": [
+        "Subset menor só com grill+plan-builder",
+        "superset incluindo agents de auditoria-de-artefato"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-21T01:38:29Z",
+      "links_to": [
+        "decision:7"
+      ]
+    },
+    {
+      "id": 9,
+      "question": "Onde reside o gate 'Morpheus instalado + repo bootstrapped'?",
+      "decision": "Novo subcomando hspec doctor (namespace dedicado em bin/hspec + lib/cmd-doctor.sh). Toda skill com universal preconditions o chama no preâmbulo, ao lado de hspec state assert. hspec-new-task também o chama antes de criar TASK.md. PRECONDITIONS.md ganha seção 'Dependency preconditions' referenciada pelas skills.",
+      "rationale": "Separação de conceitos: state machine não deve carregar validação de dependência externa. Subcomando standalone permite diagnóstico fora do fluxo de task, e generaliza pra futuras dependências (gh, etc.). Gate único compartilhado por todas as entry points evita o buraco da opção (c) onde sessões retomadas escapam.",
+      "alternatives_considered": [
+        "b) bolt-on em hspec state assert (acoplamento ruim)",
+        "c) gate só em new-task (re-entry escapa)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-21T01:55:49Z",
+      "links_to": [
+        "decision:4",
+        "decision:8"
+      ]
+    },
+    {
+      "id": 10,
+      "question": "Quem é dono do morpheus init por-repo: hspec doctor ou o codebase-analyst?",
+      "decision": "hspec doctor é dono completo. Doctor verifica command -v morpheus E roda morpheus init se status reporta not-ready. Bootstrap full-rebuild (não confundir com init) continua proibido — se o índice exige rebuild, doctor recusa e instrui o caller a rodar morpheus bootstrap manualmente. Agent codebase-analyst pode assumir status:ready incondicionalmente após o gate passar.",
+      "rationale": "Init é idempotente e leve; centralizar no doctor é o paralelo natural a npm doctor / gh auth setup. Evita duplicar lógica 'check status → init if needed' nas 8 agents/skills modificadas e dá ao agent contrato limpo.",
+      "alternatives_considered": [
+        "b) doctor só install-check",
+        "agent ainda roda init lazy",
+        "c) doctor só install-check",
+        "init manual pelo user"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-21T01:58:50Z",
+      "links_to": [
+        "decision:4",
+        "decision:9"
+      ]
+    },
+    {
+      "id": 11,
+      "question": "Decisão #4 (agent auto-roda init) ainda vale após #9/#10?",
+      "decision": "Superseded em parte. A parte 'agent auto-roda morpheus init' fica revogada — responsabilidade migra inteira pra hspec doctor (decisão #10). A parte 'agent recusa rodar bootstrap full-rebuild' fica revogada também — migra pra doctor, que decide se faz init (cheap) ou recusa e instrui (bootstrap pesado). Agent codebase-analyst assume status:ready após o gate.",
+      "rationale": "Decisão #4 foi tomada sob framing pré-#8 (graceful degradation); com Morpheus virando hard-requirement e doctor existindo como gate, deixar a responsabilidade no agent vira duplicação. Registrar superseding explícito mantém a trilha auditável.",
+      "alternatives_considered": [
+        "Manter #4 como safety-net redundante no agent (rejeitado: contradiz contrato limpo)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-21T01:58:59Z",
+      "links_to": [
+        "decision:4",
+        "decision:9",
+        "decision:10"
+      ]
+    },
+    {
+      "id": 12,
+      "question": "Qual modelo o codebase-analyst usa?",
+      "decision": "sonnet. Frontmatter: model: sonnet.",
+      "rationale": "Playbook do agent é heuristic-heavy mas raciocínio-light por passo (rodar comando, ler resultado, decidir próximo). Opus seria overkill — agent não faz síntese narrativa longa, output tem teto natural pelo orçamento de contexto do orquestrador. Convenção do Explore embutido (sonnet) bate.",
+      "alternatives_considered": [
+        "opus (overkill pro padrão exploratório)",
+        "haiku (raso pra multi-step)",
+        "external (sem justificativa — não é Codex-bound)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-21T02:03:20Z",
+      "links_to": [
+        "decision:1",
+        "decision:2"
+      ]
+    },
+    {
+      "id": 13,
+      "question": "Em que idioma o body do codebase-analyst é escrito?",
+      "decision": "en-US.",
+      "rationale": "Convenção dos role-based agents (plan-builder, plan-decomposer, todos os judges) é en-US. codex-executor (pt-BR) é exceção pelo seu acoplamento ao engine externo. LANGUAGE-POLICY estabelece durable artifacts em en-US; agent prompts são durable artifacts. Preferência registrada do user por standards rígidos pesa pra não criar nova exceção.",
+      "alternatives_considered": [
+        "pt-BR (segue codex-executor)"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-21T02:05:16Z",
+      "links_to": [
+        "decision:6"
+      ]
+    },
+    {
+      "id": 14,
+      "question": "Como o índice Morpheus se mantém fresco após mutações que escapam dos PostToolUse hooks (codex apply_patch, merge-back, hspec commit)?",
+      "decision": "hspec commit run roda morpheus sync automaticamente após cada commit bem-sucedido. Single point of enforcement no único choke point por onde toda mutação hspec passa.",
+      "rationale": "Cobre 100% dos paths de mutação atravessados por hspec sem espalhar lógica em quatro agents (a) ou três skills (b). Acoplamento commit↔Morpheus é defensável porque #8 tornou Morpheus hard-requirement. Sync incremental é cheap (só arquivos git-changed).",
+      "alternatives_considered": [
+        "a) sync no preâmbulo de cada code-reading agent",
+        "b) sync nas skills orquestradoras após commit/merge"
+      ],
+      "phase": "grill",
+      "decided_at": "2026-05-21T02:07:17Z",
+      "links_to": [
+        "decision:8"
+      ]
+    }
+  ]
+}
