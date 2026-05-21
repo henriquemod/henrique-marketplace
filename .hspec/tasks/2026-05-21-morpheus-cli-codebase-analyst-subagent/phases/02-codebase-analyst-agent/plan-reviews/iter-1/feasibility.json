@@ -1,0 +1,5 @@
+{
+  "verdict": "PASS",
+  "summary": "All four tasks (T-01 through T-04) in the canonical JSON satisfy every hard rule: ids match T-NN, names and descriptions are non-empty strings, files_to_touch is a non-empty array, depends_on is a valid array referencing only existing ids (T-01 -> T-02 -> T-03 -> T-04 forms a clean linear chain with no cycles or duplicates), and verification_criteria are non-empty arrays of strings. The plan is mechanically executable by a wave-based dispatcher.",
+  "issues": []
+}
