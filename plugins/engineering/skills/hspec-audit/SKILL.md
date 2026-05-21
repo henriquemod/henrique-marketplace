@@ -52,6 +52,8 @@ At conclusion, asks via AskUserQuestion whether to archive the task immediately.
 
 Dispatch an audit subagent (use `general-purpose` or a dedicated one if available) with all inputs inlined and the `AUDIT-FORMAT.md` spec. The subagent writes `.hspec/tasks/<slug>/AUDIT.md`.
 
+When the audit orchestrator (or the audit subagent it dispatches) needs to confirm where a decision landed in code, locate a chain break, or map a commit-range diff back to FINDINGS §5 entry points, dispatch the `codebase-analyst` subagent (`plugins/engineering/agents/codebase-analyst.md`) rather than scanning the codebase inline. Per decision #7, broad-scope skills like audit delegate exploratory work to the analyst; send rich prompts per decision #1 ("Locate where decision #14 — best-effort `morpheus sync` after every commit — was implemented, and identify the test that pins the load-bearing invariant. Return prose with `file:line` references."). The deterministic diff plumbing (`git log --oneline -- .hspec/tasks/<slug>`, `git diff <first-sha>..<last-sha>`) stays inline — that is retrieval, not exploration. The narrow auditor subagent `debriefing-code-judge` runs inline against the diff and gets its own direct-CLI rubric documented in `plugins/engineering/agents/shared/MORPHEUS-DIRECT-CLI.md`.
+
 The 6 sections (per [AUDIT-FORMAT.md](./AUDIT-FORMAT.md)):
 
 1. **Intent** — verbatim from TASK.md.

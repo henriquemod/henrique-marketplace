@@ -113,6 +113,8 @@ This skill is the executor orchestrator. It does NOT write code itself — it di
 1. Single-plan: `PLAN.md`.
 2. Multi-phase: `ROADMAP.md` and each phase's `PLAN.md`.
 
+Whenever the orchestrator needs to anchor the wave plan in real symbols — locating an entry point named only abstractly in PLAN.md, scoping what `files_to_touch` actually exercises today, or sanity-checking that a target file still exists at the expected path — dispatch the `codebase-analyst` subagent (`plugins/engineering/agents/codebase-analyst.md`) rather than scanning the codebase inline. Per decision #7, broad-scope orchestrators delegate exploratory code lookups to the analyst; send rich prompts per decision #1 ("Confirm `cmd_doctor_main` is the entry point for the doctor namespace and list every test that exercises it. Return prose with `file:line` references."). This delegate is for **code** lookups only — the `hspec plan extract` / `hspec plan waves` invariant (Hard rule #7 — "No manual plan parsing") is untouched. The narrow verifier subagent `plan-vs-code-verifier` runs inline per the verifier-runs-inline rule and gets its own direct-CLI rubric documented in `plugins/engineering/agents/shared/MORPHEUS-DIRECT-CLI.md`.
+
 ## Step 1 — Build wave plan
 
 The skill MUST NOT parse `PLAN.md` itself — no regex, no manual frontmatter/XML reading. The canonical sequence is:
