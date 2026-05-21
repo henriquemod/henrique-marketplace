@@ -31,6 +31,31 @@ work:
   pre-existing state with an hspec atomic commit pollutes the audit
   trail.
 
+## Dependency preconditions
+
+Morpheus CLI is a hard requirement of hspec — see
+`docs/adr/0001-morpheus-cli-as-hard-requirement-for-hspec.md`. Stage
+skills depend on Morpheus being installed and the current repository
+being initialized before any orchestration work begins.
+
+- **Doctor gate.** Every stage skill's preamble MUST invoke
+  `hspec doctor` alongside `hspec state assert` before any
+  orchestration work. `hspec doctor` verifies the install (exit 30
+  otherwise), runs idempotent `morpheus init` when the repo is
+  registered but not bootstrapped (exit 31 on failure), and refuses to
+  silently invoke `morpheus bootstrap` (exit 32 — the user runs it
+  manually). The gate is standalone; it does not read
+  `.hspec/state.json`.
+- **Index freshness.** Skills do NOT need a pre-call `morpheus sync`
+  step. Freshness is enforced inside `hspec commit run`, which runs a
+  best-effort `morpheus sync` after each successful commit. Failures
+  emit a single canonical warning and never alter the commit's exit
+  code.
+- **Scope.** This section describes a contract that Phase 03 of the
+  Morpheus rollout wires into individual stage skill files. The
+  document edit itself does NOT modify any `SKILL.md` — the contract
+  lives here so callers can cite a single shared pointer.
+
 ## Per-stage preconditions
 
 Stages stack additional checks on top of the universal set. Skills
