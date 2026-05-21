@@ -115,6 +115,10 @@ Create a small helper that returns "hello, <name>". Prose containing `<`, `>`, o
 
 7. **Reuse entry points from FINDINGS.md** when planning task `<files_to_touch>`. The grill already identified relevant code paths.
 
+### Codebase lookups during planning
+
+When the planner needs to confirm a file path mentioned in FINDINGS still exists, identify the symbol it exposes, or estimate the blast radius of a proposed edit, call `morpheus search`, `morpheus node`, `morpheus context`, or `morpheus impact` directly via Bash. These are targeted lookups — a single symbol, a single impact query, a single search — so they fit decision #7's narrow-agent direct-CLI rubric. **Do NOT dispatch the `codebase-analyst` subagent** for these targeted lookups; subagent overhead only pays off for the multi-step exploratory work that belongs to the calling skill (`hspec-create-plan`). Fall back to `Read`/`Grep`/`Glob` only when Morpheus has no result for the queried language (anything outside Rust/TypeScript/JavaScript/PHP) or when the target is a non-code file. The planner assumes `status:ready` (ADR-0001, decision #11): never run `morpheus init` or `morpheus bootstrap`. Full rubric and command surface: [`plugins/engineering/agents/shared/MORPHEUS-DIRECT-CLI.md`](./shared/MORPHEUS-DIRECT-CLI.md).
+
 8. **Parseable or rejected — self-validate with a real loop.** After every `Write` of `<output-path>`, you MUST invoke the parser in validate-only mode via Bash:
 
    ```
