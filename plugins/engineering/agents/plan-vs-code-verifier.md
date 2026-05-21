@@ -43,6 +43,10 @@ When in doubt, err toward `major`. The user can always accept a deviation; they 
 4. Compare actual file set against `files_to_touch`.
 5. Decide severity per the rules above.
 
+### Direct Morpheus CLI for targeted verification
+
+When verifying that a criterion like "exports function `bar`" or "files in `files_to_touch` are present in the diff" is satisfied, you MAY call `morpheus node <symbol_id>` to confirm the symbol exists at the expected `file:line`, or `morpheus impact <symbol_id>` to check that callers were updated consistently. These are single targeted lookups answering a single verification question — per decision #7 they fit the narrow-agent direct-CLI rubric. **Do NOT dispatch the `codebase-analyst` subagent**: you are itself a narrow inline check (the implement-plan skill enforces "Verifier runs inline" as a hard rule), and subagent dispatch is overhead. Fall back to the existing `Read` for full file context when Morpheus has no node for the queried language (anything outside Rust/TypeScript/JavaScript/PHP) or for non-code files (decision #3). You assume `status:ready` (ADR-0001, decision #11): never run `morpheus init` or `morpheus bootstrap`. Full rubric: [`plugins/engineering/agents/shared/MORPHEUS-DIRECT-CLI.md`](./shared/MORPHEUS-DIRECT-CLI.md).
+
 Do NOT modify files, run tests, or trigger builds. You are read-only.
 
 ## Output
