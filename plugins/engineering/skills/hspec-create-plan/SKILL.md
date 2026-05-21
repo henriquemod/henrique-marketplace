@@ -40,6 +40,8 @@ This skill is the orchestrator for the planning phase. It does not write plans i
 2. Project glossary/context via `hspec vault context dump` (vault-first, local fallback; empty stdout means no context).
 3. Architecture decisions via `hspec vault adr dump-all` (vault-first, local fallback; empty stdout means no ADRs).
 
+Whenever the orchestrator needs to scan the codebase itself — to confirm a file path mentioned in FINDINGS still exists, count the modules a proposed phase would touch, or anchor a decomposition in real entry points — dispatch the `codebase-analyst` subagent (`plugins/engineering/agents/codebase-analyst.md`) rather than running `Read`/`Grep`/`Glob` inline. Single-file existence checks (`test -f <path>`) remain inline. Per decision #7, broad-scope skills delegate exploratory work to the analyst; the narrow subagents `plan-decomposer` and `plan-builder` get their own direct-CLI rubric documented in `plugins/engineering/agents/shared/MORPHEUS-DIRECT-CLI.md`. Send the analyst rich prompts per decision #1 — e.g. "List the call sites where `hspec plan extract` is invoked today, and identify which skill files would need updates if its signature changed. Return prose with `file:line` references."
+
 ## Step 1 — Decomposition
 
 Dispatch the `plan-decomposer` subagent with all inputs inlined. It returns:
