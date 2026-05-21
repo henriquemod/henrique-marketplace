@@ -1,0 +1,2 @@
+- Augments the judge's "How to check" paragraph with direct Morpheus CLI for fabrication checks: `morpheus node`/`morpheus search` to confirm existence claims (category 1), `morpheus impact` to validate behaviour claims (category 2). Targeted single-question lookups — decision #7's narrow-agent rubric, not a `codebase-analyst` dispatch.
+- Read-only invariant, severity calibration (blocker/major/minor), verdict mapping (PASS/REVISE/BLOCK), and the narrative-judge boundary all preserved. Bash already in the judge's tool list — no frontmatter delta.

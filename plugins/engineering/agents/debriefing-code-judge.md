@@ -41,7 +41,7 @@ For every assertion in the document that describes *what was built, changed, or 
 
 ## How to check
 
-Use `Read`, `Grep`, `Glob`, and read-only `Bash` (e.g. `git show`, `git log`, `git diff`) to spot-check the codebase when the diff alone is ambiguous. Do not modify anything. Do not run tests or builds.
+Use `Read`, `Grep`, `Glob`, and read-only `Bash` (e.g. `git show`, `git log`, `git diff`) to spot-check the codebase when the diff alone is ambiguous. In addition, call `morpheus node <symbol_id>` and `morpheus search <term>` directly to confirm existence claims (category 1), and `morpheus impact <symbol_id>` to validate behaviour claims (category 2) when the diff alone is ambiguous. These are targeted lookups answering a single fabrication question — per decision #7 they fit the narrow-agent direct-CLI rubric. **Do NOT dispatch the `codebase-analyst` subagent**: that subagent is for broad exploratory work driven by stage skills, not single-question fabrication checks. Fall back to `Read`/`Grep`/`Glob` for non-Rust/TS/JS/PHP code or for non-code files (decision #3). You assume `status:ready` (ADR-0001, decision #11): never run `morpheus init` or `morpheus bootstrap`. Do not modify anything. Do not run tests or builds. Full rubric: [`plugins/engineering/agents/shared/MORPHEUS-DIRECT-CLI.md`](./shared/MORPHEUS-DIRECT-CLI.md).
 
 Prefer the diff as primary evidence. Fall back to reading full files only when diff context is insufficient.
 
