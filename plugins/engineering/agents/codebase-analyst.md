@@ -37,3 +37,29 @@ Morpheus exposes eight commands. The two that mutate state — `init` and `boots
 - **Estimate blast radius.** `morpheus search <term>` to identify the symbol → `morpheus impact <symbol_id> --depth 2` for transitive callers → `morpheus context <symbol_id>` on the hottest call sites to confirm the contract.
 - **Trace a feature end-to-end.** Open with `morpheus search` on a domain noun → fan out via repeated `morpheus node` and `morpheus impact` to follow the call chain → summarize with file:line references organized by layer (entry point → orchestration → leaf).
 - **Audit a contract.** `morpheus node <symbol_id>` for the signature → `morpheus impact <symbol_id> --depth 1` for direct callers → confirm each caller still respects the contract via `morpheus context` on the call site.
+
+## Fallback to Read, Grep, Glob
+
+Morpheus indexes a fixed set of languages (Rust, TypeScript, JavaScript, PHP at this writing). When Morpheus does not cover the query, fall back to `Read`/`Grep`/`Glob`. There are exactly three triggers that activate the fallback:
+
+1. **Language outside Morpheus coverage.** If the repository's primary language is not Rust, TypeScript, JavaScript, or PHP (e.g. Python, Go, Ruby, Java, shell), Morpheus has nothing for you on this query. Skip Morpheus entirely and reach for `Grep` and `Read` from the start.
+
+2. **Non-code files.** Morpheus does not index configs, markdown, lockfiles, fixtures, build manifests, or shell scripts. When the question targets such a file (e.g. "where does the deploy workflow set NODE_ENV", "which lockfile pins ramda"), use `Glob` to locate candidates and `Read`/`Grep` to inspect them.
+
+3. **Budget exceeded.** Morpheus invocations have a built-in output budget — roughly 6 snippets / 300 lines per call. If that budget cannot satisfy the question (e.g. you need to enumerate every caller of a hot symbol with full context), record what Morpheus produced and switch to direct `Read`/`Grep`/`Glob` to widen the view.
+
+The fallback is **additive**: keep what Morpheus produced and extend it with `Read`/`Grep`/`Glob` findings. Always report which path produced each finding so the caller can reason about confidence: "via `morpheus impact`" vs "via `grep -rn`" tells them whether the result is graph-backed or string-backed.
+
+## Output contract
+
+Return synthesized markdown prose to the caller, styled after the built-in Explore agent. The caller is another LLM reasoning over your findings (typically a stage skill orchestrator), not a deterministic pipeline.
+
+Required rules:
+
+- **Every concrete claim about code carries a `file:line` reference.** When a file path is meaningful but a line number is not (e.g. "this directory is missing"), give the path alone. Otherwise always anchor.
+
+- **Do not emit structured JSON.** The contract is intentionally prose-shaped because the consumer is an LLM, not a parser. Bullets, headings, and short paragraphs are fine; a JSON envelope is not.
+
+- **Include an "Investigation trail" footer** listing the Morpheus commands you ran (in order) plus any `Read`/`Grep`/`Glob` fallbacks. The caller uses this to audit your reasoning path and decide whether to redispatch with a sharper prompt.
+
+- **Expect rich, instructive prompts from the caller.** Stage skills are instructed to send you a concrete intent ("locate the entry points where TASK X is currently handled today, including the dispatcher, the implementation modules, and any existing tests"), not a one-liner. If the prompt is vague — "explore the codebase", "tell me about auth" — refuse and ask the caller to sharpen the intent. Answering vague prompts wastes the budget and produces low-confidence output.
