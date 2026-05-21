@@ -272,4 +272,20 @@ if [[ -n "$LEFTOVER" ]]; then
     echo "===================================================================="
   } >&2
 fi
+
+# ---------- post-commit morpheus sync (best-effort, decision #14) ----------
+# Index freshness is the choke-point invariant: every hspec mutation flows
+# through this script, so wiring `morpheus sync` here covers codex
+# apply_patch, manual merges, and any path that escapes Claude Code
+# PostToolUse hooks. The commit has ALREADY succeeded; sync is a freshness
+# optimization, not a correctness gate — never fail the script if sync
+# fails. `hspec doctor` is the upstream install gate; we silently skip when
+# morpheus is absent so this script remains useful even outside doctor's
+# umbrella.
+if [[ -z "${HSPEC_COMMIT_SKIP_MORPHEUS_SYNC:-}" ]] && command -v morpheus >/dev/null 2>&1; then
+  if ! morpheus sync >/dev/null 2>/dev/null; then
+    printf 'warning: morpheus sync failed (best-effort); index may be stale — run "morpheus sync" manually or "hspec doctor" to diagnose\n' >&2
+  fi
+fi
+
 exit 0
