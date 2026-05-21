@@ -1,0 +1,3 @@
+- Moved the completed task from `.hspec/tasks/2026-05-21-morpheus-cli-codebase-analyst-subagent/` to `.hspec/tasks/archived/2026-05-21-morpheus-cli-codebase-analyst-subagent/`.
+- Cleared `active_task` in `.hspec/state.json` so a fresh intake can start cleanly.
+- Preserved the audit handoff by chaining this archive to commit 3fb1bb971a3b819aa4c1d96f3f7d9617a5be498e.

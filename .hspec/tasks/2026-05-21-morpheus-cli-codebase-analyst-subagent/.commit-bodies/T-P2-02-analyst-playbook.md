@@ -1,2 +1,0 @@
-- Adds the Morpheus command playbook section: read-only commands (`search`, `node`, `context`, `impact`, defensive `status`) the agent calls directly, and the three commands owned by other layers (`init`/`bootstrap` by `hspec doctor`, `sync` by `hspec commit run` and PostToolUse hooks). Signatures are inlined so the agent prompt is self-contained at runtime — no URL fetching.
-- Includes four heuristic combinations covering the common shapes (locate, blast-radius, end-to-end trace, contract audit) so the orchestrator's calling pattern stays visible to the agent.

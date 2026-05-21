@@ -1,2 +1,0 @@
-- Augments the verifier's "How you check" with a "Direct Morpheus CLI for targeted verification" subsection: `morpheus node` to confirm symbol existence at the expected `file:line`, `morpheus impact` to validate caller updates. Targeted lookup fits decision #7's narrow-agent direct-CLI rubric and the verifier's inline-check posture.
-- Read-only contract, severity calibration (minor/major), and JSON output schema all preserved. Bash already in the verifier's tool list — no frontmatter delta.

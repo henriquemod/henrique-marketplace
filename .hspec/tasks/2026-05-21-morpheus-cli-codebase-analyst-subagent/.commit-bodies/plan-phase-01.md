@@ -1,3 +1,0 @@
-- Locks Phase 01 as the dependency-invariant slice that ADR-0001 needs in place before any caller can assume Morpheus is ready: `hspec doctor` owns install validation plus per-repo `morpheus init`, and `hspec commit run` becomes the single choke point that keeps the index fresh after every mutation.
-- Keeps the doctor strictly install-and-init: full `morpheus bootstrap` stays a deliberate user action (decisions #4/#10), and the commit-side `morpheus sync` is best-effort so a freshness optimization never breaks an otherwise-successful commit.
-- Defers caller wiring (preambles in stage skills, direct CLI in narrow agents) to Phase 03; this commit ships only the invariant, the PRECONDITIONS contract, and the README callout so the rest of the rollout can rely on them.

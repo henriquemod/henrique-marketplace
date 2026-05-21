@@ -1,2 +1,0 @@
-- Covers the five doctor paths against a stub `morpheus` binary on a PATH override: install missing (exit 30), init happy path (init called once → ready), rebuild refusal (exit 32, neither init nor bootstrap invoked), idempotence (status ready → skip init), and standalone (no `.hspec/` in cwd). No real Morpheus install required.
-- Follows the plain `test_*.sh` convention with inline counters. Each case asserts both the exit code and the load-bearing side effect (stub log inspection) so a regression that flips the refusal-to-bootstrap contract is caught immediately.

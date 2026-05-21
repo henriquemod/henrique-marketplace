@@ -1,2 +1,0 @@
-- PASS verdict because the causal chain from intent to code closes with zero chain breaks; the codebase-analyst, the hspec doctor gate, and the commit-sync invariant all trace to grill decisions and ADR-0001.
-- Follow-up: tighten the two Phase 02/T-04 verifier regexes (over-strict awk range, over-greedy forbidden-instruction grep) when revisiting plan acceptance criteria.

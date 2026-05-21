@@ -1,1 +1,0 @@
-- Surfaces Morpheus as a hard dependency in the engineering README per ADR-0001 Consequences: install command, link to the ADR, and a pointer at `hspec doctor` as the validation tool. Onboarding callout only — the README stays a stub the rest of the time.

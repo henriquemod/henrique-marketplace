@@ -1,1 +1,0 @@
-- Scaffolds the new role-based subagent with locked frontmatter (sonnet, Bash + Read/Grep/Glob) and a one-paragraph role statement that pins the upstream contract: doctor owns init/bootstrap, the agent never runs them itself. Body sections (playbook, fallback, output contract, workflow, anti-patterns) land in the next three commits to keep each section independently verifiable.

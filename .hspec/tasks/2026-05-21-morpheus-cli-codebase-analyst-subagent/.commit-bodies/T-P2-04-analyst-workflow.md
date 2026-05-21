@@ -1,2 +1,0 @@
-- Closes the agent file with a 6-step Workflow (read intent → check language coverage → open with Morpheus → iterate combinations → synthesize prose with `file:line` and an Investigation trail → return) and 7 anti-patterns that lock the read-only invariant and the no-init/bootstrap/sync rule.
-- Plugin test scripts (`test_*.sh`) pass clean and none references the new agent file, so it ships as a complete, lint-clean plugin artifact.

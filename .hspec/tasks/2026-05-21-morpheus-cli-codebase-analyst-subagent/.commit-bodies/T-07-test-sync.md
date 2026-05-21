@@ -1,2 +1,0 @@
-- Exercises the T-03 best-effort sync hook with four scenarios — sync succeeds, sync fails (commit MUST still land + canonical warning), opt-out env var skips entirely, and morpheus absent (silent skip). Uses a tempdir-rooted stub `morpheus` on PATH so the test never depends on a real install.
-- Follows the existing plain `test_*.sh` convention (counters, no bats) and pins the load-bearing invariant: a sync failure never alters the commit's exit code.

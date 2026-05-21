@@ -1,3 +1,0 @@
-- Locks Morpheus CLI as a hard requirement of hspec (ADR-0001) and the new `codebase-analyst` subagent (`sonnet`, prose with `file:line` refs) as the canonical entry point for exploratory codebase scanning inside hspec stage skills.
-- Splits the integration mechanism by caller archetype: broad-scope orchestrator skills delegate to `codebase-analyst`; narrow agents (plan-builder, plan-decomposer, plan-vs-code-verifier, debriefing-code-judge) embed direct Morpheus CLI usage in their prompts.
-- Centralizes dependency enforcement and per-repo `morpheus init` in a new `hspec doctor` subcommand wired into every stage skill's preconditions, and keeps the index fresh via `morpheus sync` invoked from the `hspec commit run` success path.
