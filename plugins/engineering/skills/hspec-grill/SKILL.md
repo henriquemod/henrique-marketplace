@@ -148,7 +148,7 @@ Interview relentlessly. One question at a time. Wait for the user's answer befor
 For each question:
 
 - **Provide your recommended answer.** Don't ask "what do you think?" without a position. Give the user something to push against.
-- **Use codebase exploration aggressively.** If a question can be answered by `Read`/`Grep`/`Glob`, do that first — don't ask the user what the code can tell you.
+- **Use codebase exploration aggressively.** For any multi-step or exploratory question that touches the codebase — anchoring vague intent in real symbols, locating entry points, mapping call chains, summarizing how a feature works today — dispatch the `codebase-analyst` subagent (`plugins/engineering/agents/codebase-analyst.md`) instead of running ad-hoc `Read`/`Grep`/`Glob` inline. Reserve ad-hoc `Read`/`Grep`/`Glob` for trivial single-file confirmations where spawning a subagent is overhead. Per decision #7, the broad-scope skill (grill) is the caller that delegates; per decision #5, the dispatch path is internal to the framework, not user-facing. Send `codebase-analyst` a rich, instructive prompt per decision #1 — e.g. "Locate the entry points where the active task's auth flow lives today, including the dispatcher, the implementation modules, and any existing tests. Return prose with `file:line` references." Don't ask the user what the code can tell you.
 - **Challenge fuzzy language.** When the user uses overloaded terms ("account", "session", "user"), propose a precise canonical term and confirm.
 - **Cross-reference with code.** If the user states behavior and the code disagrees, surface it.
 - **Discuss concrete scenarios.** Stress-test boundary conditions with specific examples.
