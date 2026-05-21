@@ -5,7 +5,7 @@
 # lib/cmd-<ns>.sh, and delegates to its cmd_<ns>_main entry point with the
 # namespace already shifted off. Business logic lives in lib/, never here.
 #
-# Namespaces: state | commit | decision | plan | research | vault | tree | archive | worktree.
+# Namespaces: state | commit | decision | plan | research | vault | tree | archive | worktree | harness | doctor.
 
 set -euo pipefail
 
@@ -30,7 +30,7 @@ if [[ -f "${HSPEC_LIB_DIR}/dispatch.sh" ]]; then
   source "${HSPEC_LIB_DIR}/dispatch.sh"
 fi
 
-HSPEC_NAMESPACES=(state commit decision plan research vault tree archive worktree harness)
+HSPEC_NAMESPACES=(state commit decision plan research vault tree archive worktree harness doctor)
 
 hspec_print_usage() {
   cat <<EOF
@@ -52,6 +52,7 @@ Namespaces:
   archive    archive an hspec task (vault-first) via the SDK
   worktree   setup/doctor/disable for worktree execution support
   harness    executa o LLM harness contra um briefing JSON (run <provider> <briefing>)
+  doctor     dependency gate (Morpheus installed + repo initialized; see docs/adr/0001)
 
 Run \`hspec <namespace> --help\` for per-namespace usage.
 EOF

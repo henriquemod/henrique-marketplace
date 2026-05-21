@@ -1,0 +1,1 @@
+- Wires `doctor` into the dispatcher so `hspec doctor` resolves to the new lib/cmd-doctor.sh handler. The dispatcher stays pure routing per its top-of-file contract — the namespace surface (array + usage block + header comment) is the only thing touched.
