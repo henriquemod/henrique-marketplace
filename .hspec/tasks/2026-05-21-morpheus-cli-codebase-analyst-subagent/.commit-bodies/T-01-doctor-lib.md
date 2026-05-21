@@ -1,0 +1,2 @@
+- Adds the doctor namespace handler that ADR-0001 requires: install check (exit 30), per-repo readiness via idempotent `morpheus init` (exit 31), and explicit refusal to invoke `morpheus bootstrap` (exit 32 with manual instructions). Standalone — doctor does not read `.hspec/state.json` so it is useful as a pure dependency gate outside any task.
+- Output discipline matches the sibling cmd-*.sh convention: a single one-line `hspec doctor: ok` stdout confirmation on success, all diagnostics on stderr.
