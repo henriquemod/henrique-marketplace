@@ -19,7 +19,7 @@ Morpheus is a **hard requirement** of hspec. Skills and agents are written assum
 ## Consequences
 
 - Every hspec user must install Morpheus via `cargo install --path crates/morpheus` once before `hspec-new-task` will accept a new task. `hspec doctor` emits the install instruction on failure.
-- The new `codebase-analyst` subagent (`plugins/engineering/agents/codebase-analyst.md`) becomes THE canonical entry point for exploratory codebase scanning inside hspec skills with broad scope (grill, create-plan, implement-plan, audit).
+- The new `codebase-analyst` subagent (`plugins/hspec/agents/codebase-analyst.md`) becomes THE canonical entry point for exploratory codebase scanning inside hspec skills with broad scope (grill, create-plan, implement-plan, audit).
 - Four existing narrow agents (plan-builder, plan-decomposer, plan-vs-code-verifier, debriefing-code-judge) receive direct Morpheus CLI instructions in their prompts — for targeted lookups, spawning `codebase-analyst` for a single `morpheus impact` call would be overhead.
 - Per-repo `morpheus init` becomes a one-shot side effect of the first `hspec doctor` run in that repo; full `morpheus bootstrap` (rebuild) stays a user-driven escape hatch — doctor refuses to run it silently.
 - README and onboarding docs of the engineering plugin must call out the dependency. Future dependencies (e.g. `gh`) plug into the same doctor mechanism without further architecture work.

@@ -14,14 +14,14 @@ A personal Claude Code plugin marketplace.
 
 ```
 /plugin install productivity@henrique-plugins
-/plugin install engineering@henrique-plugins
+/plugin install hspec@henrique-plugins
 ```
 
 ## Plugins
 
 - **[productivity](./plugins/productivity)** — General workflow tools, not code-specific.
   - `grill-me` — get relentlessly interviewed about a plan until every branch is resolved.
-- **[engineering](./plugins/engineering)** — Engineering-focused workflow tools for code-heavy projects.
+- **[hspec](./plugins/hspec)** — hspec: spec-driven engineering workflow: new-task → grill → create-plan → implement-plan → audit.
   - `grill-with-docs` — grilling session that stress-tests your plan against the existing domain model and updates `CONTEXT.md` / ADRs inline.
 
 ## Layout
@@ -33,11 +33,10 @@ plugins/
     .claude-plugin/plugin.json          # plugin manifest
     skills/
       grill-me/SKILL.md                 # skill definition
-  engineering/
+  hspec/
     .claude-plugin/plugin.json          # plugin manifest
     skills/
-      grill-with-docs/
-        SKILL.md                        # skill definition
-        CONTEXT-FORMAT.md               # CONTEXT.md template
-        ADR-FORMAT.md                   # ADR template
+      grill/SKILL.md                    # skill definition
+      audit/SKILL.md                    # skill definition
+      ...                               # (13 skills total)
 ```
