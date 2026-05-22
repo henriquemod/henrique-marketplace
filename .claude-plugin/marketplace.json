@@ -10,6 +10,11 @@
       "description": "General workflow tools, not code-specific"
     },
     {
+      "name": "engineering",
+      "source": "./plugins/engineering",
+      "description": "Engineering-focused workflow tools for code-heavy projects"
+    },
+    {
       "name": "hspec",
       "source": "./plugins/hspec",
       "description": "hspec — spec-driven engineering workflow"

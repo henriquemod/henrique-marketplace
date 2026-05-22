@@ -1,0 +1,8 @@
+{
+  "name": "engineering",
+  "version": "0.0.1",
+  "description": "Engineering-focused workflow tools for code-heavy projects",
+  "author": {
+    "name": "Henrique Souza"
+  }
+}
