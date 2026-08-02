@@ -2,6 +2,13 @@
   "name": "knowledgebase",
   "version": "0.1.0",
   "description": "Book-derived knowledge skills for design and software craft",
+  "skills": [
+    "./skills/product-design",
+    "./skills/software-design",
+    "./skills/systems-architecture",
+    "./skills/people-process",
+    "./skills/mental-models"
+  ],
   "author": {
     "name": "Henrique Souza"
   }
