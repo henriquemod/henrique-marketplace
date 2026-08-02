@@ -3,5 +3,11 @@
   "owner": {
     "name": "Henrique Souza"
   },
-  "plugins": []
+  "plugins": [
+    {
+      "name": "knowledgebase",
+      "source": "./plugins/knowledgebase",
+      "description": "Book-derived knowledge skills for design and software craft"
+    }
+  ]
 }

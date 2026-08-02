@@ -11,20 +11,25 @@ A personal Claude Code plugin marketplace.
 ## Install a plugin
 
 ```
-/plugin install <plugin-name>@henrique-plugins
+/plugin install knowledgebase@henrique-plugins
 ```
 
 ## Plugins
 
-*(none yet)*
+- **[knowledgebase](./plugins/knowledgebase)** — Book-derived knowledge skills for design and software craft.
+  - `design-of-everyday-things` — Don Norman's design principles and frameworks.
+  - `fowler-refactoring` — Martin Fowler's refactoring catalog and smells.
+  - `philosophy-of-software-design` — John Ousterhout's complexity and deep modules.
 
 ## Layout
 
 ```
 .claude-plugin/marketplace.json         # marketplace manifest
 plugins/
-  <plugin-name>/
+  knowledgebase/
     .claude-plugin/plugin.json          # plugin manifest
     skills/
-      <skill-name>/SKILL.md             # skill definition
+      design-of-everyday-things/
+      fowler-refactoring/
+      philosophy-of-software-design/
 ```
