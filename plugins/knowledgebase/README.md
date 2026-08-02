@@ -8,13 +8,67 @@ Invoke a skill by name (e.g. `/design-of-everyday-things`) or ask for a topic/ch
 
 | Skill | Reach for it when… | Skip it when… |
 | --- | --- | --- |
+| [accelerate](#accelerate) | DevOps metrics, delivery performance, CI/CD adoption, DORA capabilities, transformation strategy | Code-level design (use Ousterhout/Fowler), team sociology without delivery focus (use DeMarco/Lister) |
+| [atomic-design](#atomic-design) | Design systems, pattern libraries, component hierarchy (atoms→pages), style guides, design-system workflow and governance | Usability/interaction diagnosis (use Norman), code-level design (use Ousterhout/Fowler), delivery metrics (use Accelerate) |
 | [design-of-everyday-things](#design-of-everyday-things) | Usability, interaction design, human error, discoverability | Pure code structure with no user-facing behavior |
+| [design-patterns](#design-patterns) | Choosing/naming GoF patterns: object creation, composition, wrapping, undo, notification, interchangeable algorithms, look-alike disambiguation | Refactoring mechanics toward a pattern (use Fowler), module-depth strategy (use Ousterhout), domain modeling (use Evans) |
+| [design-systems](#design-systems) | Design language foundations: functional/perceptual patterns, design principles, naming and shared language, pattern-library governance, strict/loose/modular/centralized trade-offs | Component hierarchy mechanics (use Frost's atomic-design), usability diagnosis (use Norman), code-level design (use Ousterhout/Fowler) |
+| [designing-data-intensive-applications](#designing-data-intensive-applications) | Databases, replication, partitioning, transactions, consistency, batch/stream pipelines | Code-level design (use Ousterhout/Fowler), UX (use Norman), or project management (use Brooks) |
+| [domain-driven-design](#domain-driven-design) | Domain modeling, ubiquitous language, aggregates/entities/value objects, bounded contexts, strategic design | Data infrastructure (use Kleppmann), refactoring mechanics (use Fowler), UX (use Norman) |
 | [fowler-refactoring](#fowler-refactoring) | Code smells, safe structural edits, smell→fix mechanics | Greenfield architecture, UX critique, or a rewrite you already chose |
 | [philosophy-of-software-design](#philosophy-of-software-design) | Module boundaries, complexity, interfaces, comments/naming strategy | Step-by-step refactoring moves (use Fowler) or product UX (use Norman) |
+| [pragmatic-programmer](#pragmatic-programmer) | Day-to-day craft judgment: DRY, decoupling, debugging, testing, estimating, team practice | Deep module/complexity theory (use Ousterhout) or named refactoring mechanics (use Fowler) |
+| [release-it](#release-it) | Production stability/capacity: circuit breakers, bulkheads, timeouts, outage diagnosis, SLAs, monitoring, zero-downtime releases | Code-level design (use Ousterhout/Fowler), data-store internals (use Kleppmann), delivery metrics/culture (use Accelerate) |
+| [mythical-man-month](#mythical-man-month) | Scheduling, estimating, team organization, project management, conceptual integrity | Code-level design or refactoring (use Ousterhout/Fowler), UX (use Norman) |
+| [peopleware](#peopleware) | Team jell, hiring, turnover, workspace/flow, schedule pressure, meetings, org change | Scheduling laws and architecture (use Brooks), code-level design (use Ousterhout/Fowler), UX (use Norman) |
+| [release-it](#release-it) | Production stability: timeouts, circuit breakers, bulkheads, capacity, outage diagnosis, zero-downtime deploys | Code-level design (use Ousterhout/Fowler), storage/replication internals (use Kleppmann), delivery metrics (use Accelerate) |
+| [thinking-in-systems](#thinking-in-systems) | Feedback loops, incentives, system archetypes/traps, leverage points, org and policy dynamics | Code-level design (use Ousterhout/Fowler), data infrastructure (use Kleppmann), UX (use Norman) |
 
 ---
 
 ## Books
+
+### accelerate
+
+**Book:** *Accelerate: The Science of Lean Software and DevOps* — Nicole Forsgren, Jez Humble, Gene Kim  
+**Skill:** [skills/accelerate](./skills/accelerate/SKILL.md)
+
+**About.** Four years of research on what drives software delivery performance: the four key metrics (lead time, deploy frequency, MTTR, change fail rate), 24 capabilities across continuous delivery, architecture, product/process, Lean management, and culture; Westrum's culture typology; the evidence against CABs and maturity models; burnout and deployment pain; transformational leadership; and the psychometric methods behind it all.
+
+**Consult when**
+- Measuring or benchmarking delivery performance, or choosing engineering KPIs
+- Making the evidence-based case for CI/CD, trunk-based development, or loose coupling
+- Someone proposes a CAB, a maturity model, or "we can't because mainframe/regulated"
+- Diagnosing deployment pain, burnout, or culture problems in a delivery organization
+- Planning or defending a DevOps/technology transformation to leadership
+
+**Skip when**
+- The question is code-level structure or refactoring mechanics (use Ousterhout or Fowler)
+- You need team sociology without a delivery-performance angle (use DeMarco/Lister)
+- You need post-2017 DORA report specifics (verify against current State of DevOps research)
+
+---
+
+### atomic-design
+
+**Book:** *Atomic Design* (2016) — Brad Frost  
+**Skill:** [skills/atomic-design](./skills/atomic-design/SKILL.md)
+
+**About.** Create design systems, not pages. The five-stage methodology (atoms, molecules, organisms, templates, pages) as a non-linear mental model; the style guide ecosystem and pattern library qualities (nested includes, dynamic data, pseudo-patterns, lineage, via Pattern Lab); the atomic workflow (time-and-money pitch, interface inventory, front-end prep chef, lo-fi→browser pipeline); and maintenance (makers/users, governance, the holy grail of library↔production sync, context-agnostic naming).
+
+**Consult when**
+- Building or structuring a design system, pattern library, or component hierarchy
+- Naming and classifying UI components, or drawing atom/molecule/organism boundaries
+- Selling a design system to stakeholders, or running an interface inventory
+- Setting up design↔development workflow for UI work, or in-browser iteration
+- Governing a live design system: pattern changes, deprecation, evangelism, documentation
+
+**Skip when**
+- The problem is usability or interaction behavior, not system structure (use Norman)
+- You need code-level design or refactoring mechanics (use Ousterhout/Fowler)
+- You need current tooling specifics (2016-era; Pattern Lab examples date, container queries have since shipped — principles transfer)
+
+---
 
 ### design-of-everyday-things
 
@@ -33,6 +87,88 @@ Invoke a skill by name (e.g. `/design-of-everyday-things`) or ask for a topic/ch
 - The question is about code structure, APIs, or refactoring mechanics
 - You need visual brand polish without interaction problems
 - The topic is outside Norman's interaction model (infra, algorithms, org process)
+
+---
+
+### design-patterns
+
+**Book:** *Design Patterns: Elements of Reusable Object-Oriented Software* (1994) — Erich Gamma, Richard Helm, Ralph Johnson, John Vlissides  
+**Skill:** [skills/design-patterns](./skills/design-patterns/SKILL.md)
+
+**About.** The Gang of Four catalog: 23 patterns across creational (Abstract Factory, Builder, Factory Method, Prototype, Singleton), structural (Adapter, Bridge, Composite, Decorator, Facade, Flyweight, Proxy), and behavioral (Chain of Responsibility, Command, Interpreter, Iterator, Mediator, Memento, Observer, State, Strategy, Template Method, Visitor) — plus the two principles (program to an interface; favor composition over inheritance), the causes-of-redesign diagnostic, the Lexi document-editor case study, and the comparisons that separate look-alike patterns.
+
+**Consult when**
+- Choosing or naming a pattern for a design problem — or judging whether one is needed at all
+- Distinguishing look-alikes: Adapter vs Bridge, Decorator vs Proxy vs Facade, Strategy vs State vs Template Method, Observer vs Mediator
+- Building undo/redo, product families, cross-platform layers, tree structures, notification, or interchangeable algorithms
+- Reading pattern-heavy code, or documenting a design by the patterns it uses
+
+**Skip when**
+- You need the behavior-preserving mechanics to get there (use Fowler) or module-depth strategy (use Ousterhout)
+- The domain model, not the object machinery, is the problem (use Evans)
+- Language features make the machinery moot — first-class functions, multimethods, and generics change many trade-offs (the book is C++/Smalltalk-era, 1994)
+
+---
+
+### design-systems
+
+**Book:** *Design Systems: A practical guide to creating design languages for digital products* (2017) — Alla Kholmatova  
+**Skill:** [skills/design-systems](./skills/design-systems/SKILL.md)
+
+**About.** A design system is patterns *plus* practices. Foundations: purpose → principles → functional/perceptual patterns → shared language (naming, collaborative vocabulary, immersion rituals). Process: the three system parameters (strict↔loose, modular↔integrated, centralized↔distributed, with Airbnb/TED/Atlassian case studies), the business case, purpose-directed inventories for functional and perceptual patterns (specificity scale, content structure, variants, base+increments), and pattern-library practice (organization, documentation, admission criteria, curator vs producer governance).
+
+**Consult when**
+- Establishing or diagnosing a design system's foundations: principles, pattern language, shared vocabulary
+- Deciding whether to merge, split, or make a variant of similar components (specificity scale, content structure)
+- Naming components, or fighting duplicate/fragmented patterns across teams
+- Choosing system strictness, modularity, or governance model — and managing the trade-offs
+- Making the stakeholder case, planning rollout, or setting pattern-library admission rules
+
+**Skip when**
+- You want the atoms→molecules→organisms hierarchy and workflow mechanics (use Frost's atomic-design)
+- The problem is usability or interaction behavior, not system language (use Norman)
+- You need current tooling specifics (2017-era; Sketch/Craft/Abstract examples date — the frameworks transfer)
+
+---
+
+### designing-data-intensive-applications
+
+**Book:** *Designing Data-Intensive Applications* — Martin Kleppmann  
+**Skill:** [skills/designing-data-intensive-applications](./skills/designing-data-intensive-applications/SKILL.md)
+
+**About.** The ideas behind reliable, scalable, maintainable data systems: storage engines (LSM vs B-tree), encoding and schema evolution, replication and quorums, partitioning, transaction isolation and write skew, the trouble with distributed systems (clocks, pauses, partial failure), linearizability and consensus, batch and stream processing, and the log-centric dataflow architecture.
+
+**Consult when**
+- Choosing or debating databases, brokers, caches, or search infrastructure
+- Designing replication, partitioning/sharding, or multi-datacenter topologies
+- Diagnosing concurrency anomalies (lost updates, write skew) or picking isolation levels
+- Building pipelines: CDC, event sourcing, exactly-once, batch/stream jobs
+- Reasoning about distributed-systems failure modes, consistency models, or consensus
+
+**Skip when**
+- The question is single-process code structure or refactoring (use Ousterhout/Fowler)
+- You need user-facing interaction design (use Norman)
+- You need vendor-specific operational detail newer than 2017 (verify against current docs)
+
+---
+
+### domain-driven-design
+
+**Book:** *Domain-Driven Design: Tackling Complexity in the Heart of Software* — Eric Evans  
+**Skill:** [skills/domain-driven-design](./skills/domain-driven-design/SKILL.md)
+
+**About.** How to tackle complexity by putting a model of the domain at the heart of the software. Tactical building blocks (ENTITIES, VALUE OBJECTS, SERVICES, AGGREGATES, FACTORIES, REPOSITORIES), the UBIQUITOUS LANGUAGE and MODEL-DRIVEN DESIGN, refactoring toward deeper insight and supple design, and strategic patterns: BOUNDED CONTEXT, CONTEXT MAP, ANTICORRUPTION LAYER, CORE DOMAIN distillation, and large-scale structure.
+
+**Consult when**
+- Modeling a complex business domain, or the code no longer matches how experts talk
+- Drawing aggregate boundaries, choosing entity vs value object, or placing domain logic
+- Multiple teams/models must integrate: context mapping, shared kernels, anticorruption layers
+- Deciding where your best design effort goes (core domain vs generic subdomains)
+
+**Skip when**
+- The domain is trivial CRUD — Evans himself says the machinery isn't worth it there
+- You need data-infrastructure trade-offs (use Kleppmann) or step-by-step refactoring mechanics (use Fowler)
+- The problem is user-facing interaction design (use Norman)
 
 ---
 
@@ -74,6 +210,108 @@ Invoke a skill by name (e.g. `/design-of-everyday-things`) or ask for a topic/ch
 - You need a specific refactoring recipe (use Fowler)
 - You are judging user-facing interaction design (use Norman)
 - The issue is performance tuning without a design question (measure first; this book is secondary)
+
+---
+
+### mythical-man-month
+
+**Book:** *The Mythical Man-Month: Essays on Software Engineering* (1975) — Frederick P. Brooks, Jr.  
+**Skill:** [skills/mythical-man-month](./skills/mythical-man-month/SKILL.md)
+
+**About.** Why large software projects run late and how to manage them anyway. Brooks's Law, the man-month myth, the 1/3–1/6–1/4–1/4 schedule, conceptual integrity and the architecture/implementation split, the surgical team, the second-system effect, plan-to-throw-one-away, knife-edge milestones, and system-test discipline.
+
+**Consult when**
+- Estimating, scheduling, or rescheduling a project — especially a late one
+- Someone proposes adding people to recover a slipped schedule
+- Organizing teams, splitting architecture from implementation, or defending conceptual integrity
+- Setting milestones, status reporting, integration/system-test process, or documentation policy
+
+**Skip when**
+- The question is code-level structure or refactoring mechanics (use Ousterhout or Fowler)
+- You need user-facing interaction design (use Norman)
+- You need era-specific technical detail (PL/I, batch machines) rather than the management laws
+
+---
+
+### peopleware
+
+**Book:** *Peopleware: Productive Projects and Teams* (3rd ed.) — Tom DeMarco & Timothy Lister  
+**Skill:** [skills/peopleware](./skills/peopleware/SKILL.md)
+
+**About.** The major problems of software work are sociological, not technological. The Coding War Games evidence on workspace and the 10:1 spread, flow and the E-Factor, overtime as fraud (Spanish Theory, undertime), quality as a productivity lever, hiring by portfolio and audition, turnover and human-capital math, jelled teams and the teamicide catalog, big-M Methodology vs self-healing systems, meetings as ceremony, the Satir change model, and constructive disorder.
+
+**Consult when**
+- Teams aren't jelling, or a proposal risks teamicide (fragmentation, phony deadlines, differential rewards)
+- Debating overtime, schedule pressure, estimates, or a "productivity" tool's claims
+- Making the case about office space, noise, interruptions, or remote/focus time
+- Hiring, retention, turnover cost, layoffs, or reorganizations
+- Running change programs, meeting hygiene, or e-mail/coordination norms
+
+**Skip when**
+- You need scheduling laws, conceptual integrity, or architecture/team structure mechanics (use Brooks)
+- The question is code-level design or refactoring (use Ousterhout/Fowler)
+- You want systems-dynamics modeling of the org rather than management practice (use Meadows)
+
+---
+
+### pragmatic-programmer
+
+**Book:** *The Pragmatic Programmer — Your Journey to Mastery* (20th Anniversary Edition) — David Thomas & Andrew Hunt  
+**Skill:** [skills/pragmatic-programmer](./skills/pragmatic-programmer/SKILL.md)
+
+**About.** The craft of programming as 100 tips across 53 topics: broken windows, DRY, orthogonality, tracer bullets, design by contract, crash early, decoupling, transformation pipelines, deliberate programming, ruthless testing, requirements as a feedback loop, and pragmatic teams — ending on the moral compass.
+
+**Consult when**
+- You want the pragmatic default for an everyday judgment call (duplicate or DRY? prototype or tracer bullet? assert or validate?)
+- Debugging, estimating, or naming needs a discipline, not just effort
+- You're setting up a project's foundations (version control, testing, automation) or team practices
+- You want the tip (by name or number) that captures a principle precisely
+
+**Skip when**
+- You need deep module/interface design theory (use Ousterhout)
+- You need a specific behavior-preserving refactoring recipe (use Fowler)
+- The problem is user-facing interaction design (use Norman)
+
+---
+
+### release-it
+
+**Book:** *Release It! Design and Deploy Production-Ready Software* (2007) — Michael T. Nygard  
+**Skill:** [skills/release-it](./skills/release-it/SKILL.md)
+
+**About.** Surviving production, not just passing QA: eleven stability antipatterns (integration points, cascading failures, blocked threads, unbalanced capacities, SLA inversion…) and eight stability patterns (Timeouts, Circuit Breaker, Bulkheads, Steady State, Fail Fast, Handshaking, Test Harness, Decoupling Middleware); capacity as constraint-plus-multiplier math; availability priced by the nine; transparency's four perspectives with an operations database; and zero-downtime releases via expansion → rollout → cleanup. Three anonymized outage post-mortems anchor the patterns.
+
+**Consult when**
+- Designing or reviewing anything that calls another system: timeouts, retries, breakers, backpressure
+- Diagnosing an outage, hang, or slowdown — thread dumps, blocked threads, connection pools, cascading failure chains
+- Capacity planning, load-test design, session/caching strategy, or "hardware is cheap" pushback
+- Negotiating SLAs/availability, choosing load balancing or clustering, or defining monitoring/dashboards
+- Planning deployments that can't take downtime, or resisting an integration-database proposal
+
+**Skip when**
+- The question is code-level structure or refactoring mechanics (use Ousterhout or Fowler)
+- You need storage-engine/replication internals (use Kleppmann) or delivery-performance metrics (use Accelerate)
+- You need current tooling specifics (2007 examples are JVM-era; principles transfer, tools have moved on)
+
+---
+
+### thinking-in-systems
+
+**Book:** *Thinking in Systems: A Primer* (2008) — Donella H. Meadows  
+**Skill:** [skills/thinking-in-systems](./skills/thinking-in-systems/SKILL.md)
+
+**About.** How structure produces behavior: stocks and flows, balancing and reinforcing feedback loops, delays and oscillation, resilience, self-organization, and hierarchy. The eight system traps (policy resistance, tragedy of the commons, eroding goals, escalation, success to the successful, addiction, rule beating, wrong goals) with their ways out, the twelve leverage points ranked by power, and fifteen guidelines for dancing with systems.
+
+**Consult when**
+- A problem keeps coming back despite energetic fixes, or a metric improves while the mission doesn't
+- Designing incentives, KPIs, rules, or feedback loops for a team, product, or organization
+- Diagnosing oscillations (inventory, hiring, capacity), runaway growth, or quiet decline
+- Choosing where to intervene — you want the leverage-point ladder instead of another parameter tweak
+
+**Skip when**
+- The question is code-level structure or refactoring mechanics (use Ousterhout or Fowler)
+- You need data-infrastructure specifics (use Kleppmann) or user-facing interaction design (use Norman)
+- You need quantitative system-dynamics modeling tooling; the book is conceptual (its model equations are indexed, not a modeling course)
 
 ---
 
