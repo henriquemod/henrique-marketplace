@@ -1,2 +1,0 @@
-- Fecha o stage implement-plan registrando IMPLEMENTATION.md (resumo de waves, inventário de 56 findings, range de commits, lista de artefatos) e transicionando state.json para implemented.
-- Nenhum desvio major registrado — o gate sentinela T-15 confirmou os três prongs do done criterion, então o próximo passo natural é /engineering:hspec-audit.

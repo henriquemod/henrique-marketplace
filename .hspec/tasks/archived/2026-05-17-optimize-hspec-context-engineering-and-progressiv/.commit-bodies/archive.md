@@ -1,2 +1,0 @@
-- task movida para .hspec/tasks/archived/ e active_task limpado em .hspec/state.json
-- audit commit pointer: 3c3ff859b3c5c8e22adfbc5356fe3d28efdd7312

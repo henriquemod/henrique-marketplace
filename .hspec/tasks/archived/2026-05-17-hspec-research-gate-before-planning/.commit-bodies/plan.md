@@ -1,3 +1,0 @@
-- O gate fica inline em `hspec-create-plan` porque qualquer skill separada introduziria um 4º comando obrigatório sem ganho real — quem precisa dos fatos é o planner, e é lá que o gate cola.
-- Codex é único e fixo no backend por intenção do usuário (plano Pro) e para preservar determinismo; multi-backend reentraria em "por que hoje rodou no Gemini?" sem motivo técnico que justifique.
-- Procedência obrigatória (`[VERIFIED]/[CITED]/[ASSUMED]`) com a regra dura do `gsd-phase-researcher` está dentro do RESEARCH-PROMPT.md justamente para blindar o planner contra especulação tratada como fato.

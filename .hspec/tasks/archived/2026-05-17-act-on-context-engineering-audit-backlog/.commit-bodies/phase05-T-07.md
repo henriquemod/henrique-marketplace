@@ -1,2 +1,0 @@
-- Reescreve description: do hspec-research diferenciando-o de hspec-ui-research e web-research via negative triggers explícitos.
-- Declara as dependências shared/ (incluindo o research-schema.json) que o gate assume.

@@ -1,2 +1,0 @@
-- raw intent: corrigir brecha em hspec-audit/ship onde transição pós-commit deixa state.json sujo e quebra assert-clean-tree
-- criados TASK.md e state.json inicial em .hspec/tasks/<slug>/

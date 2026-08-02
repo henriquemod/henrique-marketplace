@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "hspec plan extract emitted well-formed canonical JSON with 7 tasks (T-01..T-07). Every task has a valid T-NN id, non-empty name and description, non-empty files_to_touch array of strings, an array depends_on field with no dangling references, and a non-empty verification_criteria array. No duplicate ids, and the dependency graph is acyclic (T-01 has no deps; T-02 depends on T-01; T-03 has no deps; T-04, T-05, T-06 depend on T-01 and T-02; T-07 depends on T-03). All hard rules pass; the plan is mechanically executable by a wave-based dispatcher.",
-  "issues": []
-}

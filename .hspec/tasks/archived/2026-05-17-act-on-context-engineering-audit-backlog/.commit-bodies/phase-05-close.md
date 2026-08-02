@@ -1,2 +1,0 @@
-- Marca Phase 05 como closed na tabela de status, refletindo que os conflitos preservados de T-13 e T-17 já foram resolvidos pelos commits f88d4e5, 47c8f83 e 64389de.
-- Atualiza o range de Phase 05 para `1f1dd11..64389de` para que o pre-amble do hspec-implement-plan reflita o estado real antes de dispatch de Phase 06.

@@ -1,2 +1,0 @@
-- Reescreve description: do hspec-nuke explicitando o Abort gate e a recusa em estágios pós-planned.
-- Declara as referências shared/ (GATES.md pelo abort pattern, COMMIT-PROTOCOL pelo wipe commit) que o skill assume.

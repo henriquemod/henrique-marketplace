@@ -1,3 +1,0 @@
-- Extraímos o research gate como skill irmã antes de tocar no UI gate porque uniformizar arquitetura de uma vez evita conviver com duas filosofias (inline vs skill bloqueante) durante o resto do refactor.
-- Mantemos o schema atual do bloco `research` intocado nesta fase — o campo `required` só faz sentido junto com a heurística do grill e o `check-gates.sh`, que vivem na fase 03, então adiar evita migração morta.
-- `hspec-create-plan` perde a Step 1.5 inline e ganha um stub apontando para a skill nova; o bloqueio real do gate fica para a fase 03 para não embaralhar extração de funcionalidade com mudança de comportamento.

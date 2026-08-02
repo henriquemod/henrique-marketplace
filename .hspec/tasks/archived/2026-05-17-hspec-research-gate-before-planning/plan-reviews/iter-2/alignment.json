@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "Iter 2 closes the 3 iter-1 findings: T-07 valida empiricamente o sandbox/permissoes do codex exec --cd $PWD com remediacao locada (flag se necessario); T-08 redige RESEARCH-PROMPT.md espelhando literalmente as regras de procedencia do gsd-phase-researcher, incluindo a regra dura WebSearch+npm view -> [ASSUMED]; T-04 trava a escolha 'todos ADRs sob docs/adr/' com rationale explicito. Nenhuma contradicao com as 9 decisoes do grill nem com ADRs (nao ha docs/adr/ no repo). Goal coverage completa: gate inline, auto-deteccao via FINDINGS marker, Codex unico em medium, RESEARCH.md schema enxuto, fallback humano, state.json com 6 campos, smoke estendido. Out-of-scope respeitado (web-research intocada exceto nota informativa; sem fallback multi-backend; decisions.json imutavel). Suggested entry points cobertos: research-dispatch.sh (T-01/T-07), hspec-create-plan/SKILL.md (T-04), hspec-grill/FINDINGS-FORMAT.md (T-03), web-research/SKILL.md (T-05), hspec-state.sh (T-06), tests/research-dispatch-smoke.sh (T-02/T-07).",
-  "issues": []
-}

@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "extract-plan.sh exited 0 and produced a well-formed JSON with 4 tasks (T-01..T-04). All tasks have non-empty id (matching T-NN), name, description, files_to_touch (non-empty array of strings), depends_on (array; references T-01 and T-02 both exist), and verification_criteria (non-empty array of strings). No duplicate ids; dependency graph has no cycles (T-01 -> []; T-02 -> [T-01]; T-03 -> []; T-04 -> [T-02]). Plan is mechanically executable by the wave-based dispatcher.",
-  "issues": []
-}

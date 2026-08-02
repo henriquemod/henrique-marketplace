@@ -1,3 +1,0 @@
-- Fecha Phase 04 documentando lane sequential-on-main, as 12 tasks, três pequenos desvios (T-05 provenance shape, T-09 literal already absent, T-11 schema wiring via env var) e o status final dos dez F-DUP findings.
-- Mantém o estado da task em implementing porque Phases 05-06 ainda estão pendentes — mesma convenção das Phases 01-03.
-- Cross-phase coordination registra como shared/ vai alimentar required_reading em Phase 05 e como o shim research-dispatch.sh segue intocado até B-05.

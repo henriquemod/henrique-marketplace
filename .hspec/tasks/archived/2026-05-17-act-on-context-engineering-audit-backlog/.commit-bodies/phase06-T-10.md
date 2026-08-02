@@ -1,3 +1,0 @@
-- Particiona o `--help` monolítico do namespace `state` em 10 funções `<sub>_help()` em `lib/cmd-state.sh`, com interceptação por subcomando antes do forward para o impl legacy — cumpre F-PD-11 e permite lazy-load do schema relevante por subcomando.
-- Externaliza schemas e next-step hints em `scripts/lib/hspec-state-schemas.md` e `scripts/lib/next-step-hints.md`; o front-matter de 83 linhas de `hspec-state-impl.sh` vira pointer block de 24 linhas — autorizado pelo texto da task, registrado como decisão #15.
-- bats `cmd-state.bats` cresce de 12 para 22 testes (10 per-subcommand `--help`), todos verdes; runtime para callers não muda.

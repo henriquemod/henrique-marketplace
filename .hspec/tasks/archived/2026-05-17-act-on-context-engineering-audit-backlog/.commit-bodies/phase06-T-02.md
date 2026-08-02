@@ -1,3 +1,0 @@
-- Extrai o sub-procedimento Step 1.5 (Gatekeeper) de `hspec-create-plan/SKILL.md` para o companion co-localizado `GATEKEEPER.md`, atendendo F-PD-02.
-- Mantém a referência existente a `shared/COMMIT-FORBIDDEN.md` (já promovida em Phase 04) intacta — esta task é body-split puro.
-- Reduz o parent de 333 para 280 linhas, dentro do alvo de < 320 do plano.

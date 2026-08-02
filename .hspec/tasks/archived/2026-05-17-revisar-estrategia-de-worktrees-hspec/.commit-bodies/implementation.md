@@ -1,2 +1,0 @@
-- Fecha o stage implement-plan com IMPLEMENTATION.md sumarizando waves, commits e ausência de desvios major, dando ao audit um ponto de partida único em vez de obrigá-lo a remontar a história a partir de 10 commits.
-- Transição para `implemented` registrada antes do commit terminal (padrão consagrado em hspec-audit Step 3) para evitar state.json sujo após a transição.

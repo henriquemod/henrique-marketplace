@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "issues": [],
-  "summary": "All factual claims in the DEBRIEFING.md are supported by the diff. Exit codes and messages in assert-clean-tree.sh match exactly (exit 7 outside repo with both 'repositório git' and 'git work tree' wording, exit 30 dirty, exit 0 clean). Legacy -m/-F flags preserved with DEPRECATED warning in commit-task.sh. The --slug flag is confirmed absent. hspec-nuke and hspec-open-ticket are correctly identified as legacy-format committers; hspec-ship is correctly excluded (it does not commit). All six skill SKILL.md files are updated per the diff. No fabrications detected."
-}

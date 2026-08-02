@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "issues": [],
-  "summary": "DEBRIEFING covers 6 curated decisions from decisions.json with rationale faithful to source. Both AUDIT chain breaks (validation deferred, backfill) are surfaced. Voice is first-person plural with Slack-cadence paragraphs; no process telemetry or deny-list violations. 'O agente decidiu sozinho' correctly omitted since no phase=implementation decisions exist."
-}

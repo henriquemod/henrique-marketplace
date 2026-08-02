@@ -1,1 +1,0 @@
-- Closes the implement-plan stage with the canonical IMPLEMENTATION.md summary and flips the per-task state to `implemented`, mirroring the audit-stage pattern that pairs the terminal artifact with the state transition in a single dedicated commit.

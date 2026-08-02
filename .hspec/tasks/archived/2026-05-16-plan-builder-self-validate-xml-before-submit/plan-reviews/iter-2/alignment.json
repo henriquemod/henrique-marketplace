@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "Plan iter-2 honors all 5 grill decisions, covers every open-for-planner item, respects out-of-scope list, and uses all suggested entry points in files_to_touch. No contradictions with decisions.json or ADRs (none present).",
-  "issues": []
-}

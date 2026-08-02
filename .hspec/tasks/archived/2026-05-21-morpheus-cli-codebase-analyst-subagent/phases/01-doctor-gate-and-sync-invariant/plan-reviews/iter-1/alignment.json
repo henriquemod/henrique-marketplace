@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "issues": [],
-  "summary": "Phase 01 plan honors every locked decision (#9, #10, #11, #14) and ADR-0001: T-01/T-02 land the doctor namespace with explicit bootstrap refusal, T-03 wires best-effort morpheus sync into commit-task-impl.sh, T-04 advertises the dependency contract in PRECONDITIONS.md without touching SKILL.md, T-05 adds the ADR-mandated README callout, and T-06/T-07 cover the test surface. All Phase 02/03 work (codebase-analyst body, SKILL.md edits, narrow-agent injection) is explicitly deferred in the Summary and in T-04's notes, respecting the cross-phase scope discipline. Every Open-for-planner item that belongs to Phase 01 (sync failure-mode policy, cmd-doctor layout, test strategy) is resolved; Phase 02/03 items are correctly deferred."
-}

@@ -1,3 +1,0 @@
-- Absorve a prosa inline de HSPEC:FILL e a multi-template handling de `hspec-ship/SKILL.md` para `SENTINELS.md`, atendendo F-PD-10 sem criar arquivo novo (a companion já existia).
-- Migra também Hard Rule 1 (LLM only edits inside HSPEC:FILL regions) e dois anti-patterns sentinel-específicos para o companion — minor deviation registrada como decisão #14, conteúdo preservado verbatim.
-- Parent passa de 167 → 148 linhas; companion cresce de 39 → 61 linhas. Frontmatter intacta, F-DW-08 (sem Step 10 restatement) preservada.

@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "Canonical JSON from extract-plan.sh contains 4 well-formed tasks (T-01..T-04). Every task has a valid T-NN id, non-empty name, non-empty description, non-empty files_to_touch array, an array depends_on, and a non-empty verification_criteria array. Dependencies form a linear chain (T-01 -> T-02 -> T-03 -> T-04) with no cycles, no duplicate ids, and every depends_on reference resolves to an existing task id. The plan is mechanically executable by the wave-based dispatcher.",
-  "issues": []
-}

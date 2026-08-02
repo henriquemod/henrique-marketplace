@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "Plan honors all 11 locked decisions and resolves every Open-for-planner item from FINDINGS.md. Audit-only scope is preserved (no refactor tasks); 14 skills (T-01) and 8 critical scripts (T-02) covered; single AUDIT-REPORT.md deliverable with dual-location publish (T-05/T-13); 5 axes synthesized in T-06..T-10 with fill-or-justify; finding schema locked in T-05 with severity/effort/file:line/recommendation/quick-win; backlog of raw-intent TASKs (no stubs) in T-12; GSD inline (T-03) + web via research-dispatch.sh (T-04); three-prong done criterion verified in T-14. No contradictions with decisions.json or any ADR were identified.",
-  "issues": []
-}

@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "extract-plan.sh produced well-formed JSON with six tasks (T-01..T-06). All tasks have valid ids, non-empty name/description, non-empty files_to_touch arrays, non-empty verification_criteria arrays, and well-typed depends_on arrays. No duplicate ids, all dependency references resolve to existing tasks, and the dependency graph is acyclic (T-02->T-01, T-04->T-02, T-05->T-03, T-06->T-01). The plan is mechanically executable by the wave-based dispatcher.",
-  "issues": []
-}

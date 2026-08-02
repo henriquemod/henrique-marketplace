@@ -1,2 +1,0 @@
-- moved .hspec/tasks/2026-05-17-revisar-enforcement-de-commits-hspec/ para .hspec/tasks/archived/2026-05-17-revisar-enforcement-de-commits-hspec/ e limpou active_task
-- aponta para o audit commit 16c19ef3c013e6cc7338f66f228b87e583b204fa

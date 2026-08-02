@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "Canonical JSON extraction succeeded. All 10 tasks (T-01..T-10) have well-formed ids matching T-NN, unique and sequential, non-empty name/description, non-empty files_to_touch arrays, valid depends_on referencing existing ids with no cycles (T-01 root; T-02..T-05 depend on T-01; T-06 fans in T-02..T-05; T-07->T-06; T-08->T-07; T-09->T-02,T-03; T-10->T-06), and non-empty verification_criteria consisting of concrete shell/python/pytest/grep/test commands that are mechanically checkable. No task spans more than a small set of related files appropriate for a single executor. The plan is mechanically executable by the wave-based dispatcher.",
-  "issues": []
-}

@@ -1,2 +1,0 @@
-- Reescreve description: do hspec-implement-plan diferenciando-o de create-plan e audit via negative triggers.
-- Declara as referências shared/ (GATES.md pelas verification gates, COMMIT-PROTOCOL+FORBIDDEN pela atomicidade) que o orquestrador assume.

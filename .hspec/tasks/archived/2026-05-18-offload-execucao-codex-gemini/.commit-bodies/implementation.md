@@ -1,2 +1,0 @@
-- Fecha as três fases do offload (config foundation, codex-executor, codex-auditor) em 16 commits per-task na lane sequential-on-main, com 22/22 testes bats + 16/16 asserts shell verde.
-- IMPLEMENTATION.md consolida o range, os 5 desvios registrados (2 majors pré-aprovados de path bats; 2 minors de flag/critério; 1 planner-resolved de mecanismo codex exec vs review) e o caminho de ativação via `agents.implement_plan_executor` / `agents.audit`.

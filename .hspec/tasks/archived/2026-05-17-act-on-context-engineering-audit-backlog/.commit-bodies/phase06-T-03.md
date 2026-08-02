@@ -1,3 +1,0 @@
-- Extrai o synthesis-check de `hspec-grill/SKILL.md` para o companion `SYNTHESIS-CHECK.md` e promove o regex de UI-heuristics para `shared/UI-HEURISTICS.md`, justificado pelos dois consumidores (grill + ui-research) conforme F-PD-03 e o anchor F-PD-04.
-- Adiciona pointer em `hspec-ui-research/SKILL.md` apontando para o regex canônico em `shared/`, evitando duplicação inline.
-- Substitui o regex inline dentro do companion por referência a `shared/` para manter um único source-of-truth — comportamento previsto pelo plano.

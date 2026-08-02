@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "issues": [],
-  "summary": "All factual claims in the document are supported by the diff. The seven key files (codebase-analyst.md, MORPHEUS-DIRECT-CLI.md, cmd-doctor.sh, commit-task-impl.sh, PRECONDITIONS.md, plan-decomposer.md frontmatter, hspec-new-task/SKILL.md untouched) match their described state exactly, including the transitively-read PRECONDITIONS.md claim for hspec-new-task and the best-effort sync placement after git commit."
-}

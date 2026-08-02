@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "issues": [],
-  "summary": "Iteration 2 differs from iter-1 only in XML-escaping of angle brackets in task descriptions (e.g., &lt;agent&gt;, &lt;próximo&gt;). All 7 locked decisions are honored, all 5 open-for-planner items are explicitly resolved, no out-of-scope items are re-introduced, and all suggested entry points appear in the canonical files_to_touch lists."
-}

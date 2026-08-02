@@ -1,8 +1,0 @@
-{
-  "judge": "plan-alignment-judge",
-  "task_slug": "2026-05-17-enforce-en-us-language-policy-and-fix-grill-scope",
-  "iteration": 1,
-  "verdict": "PASS",
-  "issues": [],
-  "summary": "Plan aligns with all 8 locked grill decisions, covers both Goal items (language policy + grill scope-population bug), addresses every Open-for-planner item from FINDINGS, respects out-of-scope items, and uses suggested entry points. No ADRs present in repo; decision-by-decision and entry-point coverage all verified."
-}

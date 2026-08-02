@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "issues": [],
-  "summary": "All 7 locked decisions are addressed by at least one plan task. Every open-for-planner item from FINDINGS §3 is explicitly resolved (dispatch wrapper in T-04, frontmatter tier in T-06, archived artifact left as-is in T-07, DEBRIEFING contract split across T-08/T-09, next-step hint centralized in T-02). No out-of-scope items are re-introduced and all suggested entry points appear in relevant tasks' files_to_touch."
-}

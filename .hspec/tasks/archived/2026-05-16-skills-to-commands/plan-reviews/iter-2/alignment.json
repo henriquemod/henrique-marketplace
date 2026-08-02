@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "issues": [],
-  "summary": "Iter-2 holds the iter-1 PASS alignment with no drift. All five locked decisions are honored: skill-only target (decisions #2, #5) realized by T-01..T-05 absorbing assert/transition into a 'Pre-conditions and state transitions' section at the top of each SKILL.md; hspec-archive preserved as a command (decision #4) and explicitly excluded from deletion in T-06; GSD tie-breaker (decision #3) reflected in the auto-contained skill shape. Goal coverage is complete (5 absorb + 1 delete + 1 smoke/slash-resolution verification). Anti-scope items (hspec-archive, shared/VERDICT-FORMAT.md, scripts, agents, slash-string rewrites) remain untouched. Open-for-planner items from FINDINGS section 3 are resolved: migration ordering is fixed (one task per skill, deletion gated on T-01..T-05), acceptance criterion is T-07 running polir-flow-smoke.sh plus manual slash-resolution check, and the optional description cleanup is folded conditionally into each absorb task. No ADRs exist in docs/adr/."
-}

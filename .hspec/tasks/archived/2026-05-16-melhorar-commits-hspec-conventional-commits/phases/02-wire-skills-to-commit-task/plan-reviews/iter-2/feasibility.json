@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "extract-plan.sh emitted well-formed canonical JSON with 8 tasks (T-01..T-08). Every task has a unique T-NN id, non-empty name and description, a non-empty files_to_touch array, an array depends_on, and a non-empty verification_criteria array. All depends_on references (T-07 -> T-01..T-05; T-08 -> T-07) resolve to existing task ids, and the dependency graph is acyclic. No duplicate ids detected. The plan is mechanically executable by a wave-based dispatcher.",
-  "issues": []
-}

@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "All 7 tasks (T-01..T-07) in the canonical JSON pass every hard rule: each has a well-formed T-NN id, non-empty name, description, files_to_touch array, and verification_criteria array; depends_on is always an array; T-06 depends on T-01..T-05 and T-07 depends on T-06, all references resolve to existing ids; no duplicate ids and no dependency cycles. The plan is mechanically executable by the wave-based dispatcher.",
-  "issues": []
-}

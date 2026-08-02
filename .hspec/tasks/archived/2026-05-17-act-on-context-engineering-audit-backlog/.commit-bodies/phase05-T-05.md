@@ -1,2 +1,0 @@
-- Reescreve a description: do hspec-new-task em formato WHAT/WHEN/triggers bilíngue para corrigir over-trigger sem ferir o length budget.
-- Insere o bloco <required_reading> que Phase 06 lint vai exigir como contrato declarativo.

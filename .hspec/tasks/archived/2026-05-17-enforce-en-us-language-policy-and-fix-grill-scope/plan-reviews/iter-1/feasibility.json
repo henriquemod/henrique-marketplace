@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "extract-plan.sh emitted well-formed JSON with 9 tasks (T-01..T-09). Every task has a unique T-NN id, a non-empty name and description, a non-empty files_to_touch array of strings, a depends_on array (possibly empty) referencing only ids that exist within the plan, and a non-empty verification_criteria array of strings. The dependency graph is acyclic: T-01 and T-02 are roots; T-03 depends on T-01; T-04 on T-01/T-02/T-03; T-05 on T-02/T-04; T-06 on T-04; T-07 on T-04/T-05; T-08 on T-07; T-09 on T-02/T-04/T-05/T-06/T-07/T-08. All structural rules pass.",
-  "issues": []
-}

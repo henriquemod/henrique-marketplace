@@ -1,2 +1,0 @@
-- veredito PASS: cadeia causal de intent → 12 decisões do grill → 19 commits fecha sem chain breaks
-- judge narrativa apontou minor sobre âncoras de phase/task/hash em "O agente decidiu sozinho" flertando com telemetria de processo; mantido por ser âncora causal mínima

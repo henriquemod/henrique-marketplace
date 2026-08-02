@@ -1,4 +1,0 @@
-- Codex em background paralelo ao visual companion espelha literalmente a intenção do TASK.md — o ganho de throughput só sobrevive se a síntese final aguardar o stamp file em vez de bloquear o usuário no foreground.
-- Portamos os 5 scripts do brainstorming inteiros para dentro do plugin (em vez de symlink ou re-implementação) porque a skill precisa ser self-contained e publicável, e o RESEARCH apontou que separar `server.cjs` do `start-server.sh` quebra o `path.join(__dirname, ...)`.
-- O subset portado do brainstorming é cirúrgico (etapas 2-4 + visual-companion integral); design doc, spec review e handoff para writing-plans NÃO entram porque já são papel de hspec-create-plan e duplicar geraria conflito de fluxo terminal.
-- Inclui no commit os artefatos do gate de research (RESEARCH.md, bloco `research` em state.json e dump em `research/`) que pertencem à invocação atual de create-plan e ainda não tinham sido versionados.

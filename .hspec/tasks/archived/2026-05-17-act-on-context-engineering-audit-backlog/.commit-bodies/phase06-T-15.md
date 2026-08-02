@@ -1,3 +1,0 @@
-- Adiciona o harness regressivo de trigger-surface (D5 layer b): fixture YAML com 13 skills × {positive, negative} bilíngue, contrato do subagent `skill-router-tester` com 5 section headers exigidos pelo grep do plano, orquestrador two-mode e bats wrapper verde.
-- Static mode (default) valida schema, existência de cada skill citada e cobertura de 13 skills via python3+PyYAML; live mode (HSPEC_ROUTER_TESTER_AGENT=1) emite instrução pro operator invocar o subagent — sem acesso a LLM-as-router em CI, o full routing fica gated.
-- bats `trigger-diff.bats` verde com 3 testes; orquestrador exits 0 em ~150ms.

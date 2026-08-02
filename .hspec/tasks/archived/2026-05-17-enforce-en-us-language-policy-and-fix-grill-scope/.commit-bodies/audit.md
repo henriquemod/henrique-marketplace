@@ -1,2 +1,0 @@
-- veredito PASS em ambos os judges (code + narrative) na iter-1, cadeia causal fechada entre intent → 8 decisões do grill → 9 tasks executadas → diff de 22 arquivos tocados
-- único chain break é "decision unimplemented" deliberado: decisão #5 lockou que não haveria enforcement mecânico nesse task, então a ausência de regex em commit-task.sh / assert-clean-tree.sh é o comportamento esperado

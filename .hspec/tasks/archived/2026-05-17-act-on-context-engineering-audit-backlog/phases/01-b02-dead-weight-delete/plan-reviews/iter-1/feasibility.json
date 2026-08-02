@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "extract-plan.sh emitted well-formed canonical JSON for all 20 tasks (T-01..T-20). Every task satisfies the six hard rules: well-formed T-NN id, non-empty name, non-empty description, non-empty files_to_touch array of strings, depends_on as an array referencing only existing ids (T-03->T-02, T-19->T-13, T-20->[T-12,T-19]), and a non-empty verification_criteria array. No duplicate ids, and the dependency graph is acyclic, so a wave-based dispatcher can sequence it cleanly. The plan is mechanically executable as-is. The notes-only nature of T-19/T-20 (F-XS-07/F-XS-08 acknowledgements) is a scope/alignment concern outside this auditor's remit; from an executability standpoint both tasks are properly structured with file targets, dependencies, and verifiable criteria.",
-  "issues": []
-}

@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "issues": [],
-  "summary": "All factual claims in the DEBRIEFING.md are supported by the diff: hspec-research standalone skill extraction, hspec-ui-research skill with ported scripts, check-gates.sh creation, hspec-create-plan refactor to gatekeeper, hspec-grill synthesis-check addition, lazy jq migration, stamp-file polling with 60s timeout and 3-option AskUserQuestion, --skip-ui-phase/--skip-research flags, and schema flat state.json.{ui,research} approach all have direct code evidence in the diff."
-}

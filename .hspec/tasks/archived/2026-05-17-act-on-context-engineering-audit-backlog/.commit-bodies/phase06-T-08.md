@@ -1,3 +1,0 @@
-- Extrai Agent A/B prompt skeletons e a tabela de Verdict tiers de `hspec-pr-comments-review/SKILL.md` para os companions `AGENT-PROMPTS.md` e `TIERS.md`, fechando F-PD-08 que iter-1 do plano descartou indevidamente sob argumento de calibração — D2 não permite.
-- Pure extraction: -57 linhas no parent, dois pointer paragraphs net-new no lugar dos blocos; frontmatter intacta.
-- Parent fica em 249 linhas (alvo do plano era <240); minor deviation registrada como decisão #13 — pre-size real era 306 e não 297 como o plano assumia.

@@ -1,6 +1,1 @@
-{
-  "enabledPlugins": {
-    "engineering@henrique-plugins": true,
-    "hspec@henrique-plugins": true
-  }
-}
+{}

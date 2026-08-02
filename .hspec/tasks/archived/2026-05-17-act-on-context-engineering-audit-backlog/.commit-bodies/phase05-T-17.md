@@ -1,2 +1,0 @@
-- Reescreve description: do web-research deixando explícito que é um backend invocado por outras skills, não um trigger de usuário direto.
-- Declara as referências shared/ (research-schema.json é a contract dele) que o protocolo enforça.

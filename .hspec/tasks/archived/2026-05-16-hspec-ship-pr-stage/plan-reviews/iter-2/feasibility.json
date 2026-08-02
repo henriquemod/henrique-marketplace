@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "All 13 tasks in the extracted canonical JSON satisfy every hard rule: ids match T-NN with no duplicates, names/descriptions/files_to_touch/verification_criteria are non-empty, depends_on is always an array referencing only existing task ids, and the dependency graph is acyclic. The plan is mechanically dispatcher-ready.",
-  "issues": []
-}

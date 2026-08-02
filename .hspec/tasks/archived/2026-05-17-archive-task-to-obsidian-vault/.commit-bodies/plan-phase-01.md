@@ -1,3 +1,0 @@
-- A interceptação acontece no boundary do filesystem (PreToolUse sobre `mv`/`git mv`) porque é o único ponto que cobre tanto o script central quanto blocos inline de SKILLs e qualquer workaround ad-hoc do agente.
-- A sanitização é deny-list por princípio conservador: artefato novo do hspec entra no vault por default e a lista é editada quando algo for identificado como ruído, evitando que allow-list silenciosamente recorte material futuro irrecuperável.
-- Falhas de ambiente (env ausente, vault inacessível) caem em warn não-bloqueante para preservar a premissa do TASK de que arquivamento local segue intacto quando a feature não está em uso.

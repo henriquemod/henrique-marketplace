@@ -1,1 +1,0 @@
-Nova skill para se posicionar após hspec-ship (PR aberto), opcional e não-bloqueante para archive, partindo da skill existente em pr-review-resolver como base e integrando ações pós-review como artefatos da task para preservar a trilha de decisões no archive.

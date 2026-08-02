@@ -1,2 +1,0 @@
-- Comprime a description: mais longa do plugin (~870 chars) para dentro do hard cap de 600 sem perder a superfície bilíngue de triggers.
-- Declara as referências shared/ (GATES.md pela confirmação explícita por thread) que o skill assume.

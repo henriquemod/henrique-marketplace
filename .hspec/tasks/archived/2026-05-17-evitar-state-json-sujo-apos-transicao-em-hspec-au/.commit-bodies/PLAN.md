@@ -1,3 +1,0 @@
-- Mantemos `assert-clean-tree.sh` intocado e atacamos a ordem das chamadas no SKILL.md, porque o script é a evidência correta do bug — quem está em desordem é o fluxo.
-- Bundlar a transição dentro do commit terminal de cada stage (D1) torna a operação atômica e elimina a janela em que `state.json` fica sujo entre transition e commit.
-- Para o gap consciente de ship sem commit próprio (D2), responsabilizamos os stages downstream que têm commit (archive em particular, via D3) por absorver a dirt herdada.

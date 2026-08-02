@@ -1,2 +1,0 @@
-- Reescreve description: do hspec-ui-research segregando-o claramente de hspec-research e do flow de implementação UI.
-- Declara as dependências shared/ que o gate paralelo Codex+visual companion assume.

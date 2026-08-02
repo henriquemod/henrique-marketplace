@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "extract-plan.sh emitted well-formed canonical JSON with 12 tasks (T-01..T-12), each carrying a unique well-formed id, non-empty name and description, non-empty files_to_touch, an array depends_on (Wave 1 T-01..T-05 empty; Wave 2 T-06..T-12 referencing only existing Wave 1 ids), and a non-empty verification_criteria array composed exclusively of mechanically checkable shell predicates (test, grep -q/-c, python3 json.load + assert, awk/diff frontmatter equality, bats runner, git diff emptiness). No duplicates, no dangling references, no cycles. The plan is mechanically executable by a wave-based dispatcher.",
-  "issues": []
-}

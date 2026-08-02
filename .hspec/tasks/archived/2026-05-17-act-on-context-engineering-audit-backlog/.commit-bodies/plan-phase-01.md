@@ -1,3 +1,0 @@
-- Optamos por finding-level granularity (uma task por F-DW) porque B-02 é refactor reversível: cada delete vira um `git revert <sha>` isolado se algum descobre que era falso positivo durante execução, sem desfazer deletes vizinhos.
-- B-02 vem primeiro na ordem das 6 fases por dependência mecânica — reduzir a superfície antes que o SDK absorva os scripts evita migrar código morto pro novo dispatcher.
-- Aceitamos as duas tasks notes-only (T-19/T-20 para F-XS-07/08) com o trade-off conhecido: dois minor findings dos juízes em troca de preservar o rastreamento da intersecção dead-weight ↔ inconsistência cross-skill que já foi absorvida em T-12/T-13.

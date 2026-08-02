@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "Iter-3 adds sibling boolean jira.suggest_open_after_grill written when user picks option (b) 'Vou criar depois'. D8's jira.origin enum stays closed at {provided-at-new-task, created-by-open-ticket, null}; the sibling flag is documented explicitly as NOT a fourth enum value. This honors D8 (origin enum intact) and D9 (the 'criar depois' marker drives the post-grill suggestion line). Goal coverage, FINDINGS open-for-planner handling, scope respect, and entry-point usage all unchanged from iter-2 PASS.",
-  "issues": []
-}

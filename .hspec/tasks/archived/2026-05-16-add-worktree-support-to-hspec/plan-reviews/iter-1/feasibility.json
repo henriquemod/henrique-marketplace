@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "extract-plan.sh produced canonical JSON with 5 well-formed tasks (T-01..T-05). All required fields (id, name, description, files_to_touch, depends_on, verification_criteria) are present, correctly typed, and non-empty where required. Task ids match the T-NN pattern and are unique. The depends_on graph references only existing ids (T-04 depends on T-01/T-02/T-03; T-05 depends on T-04) and contains no cycles. The plan is mechanically executable by the wave-based dispatcher.",
-  "issues": []
-}

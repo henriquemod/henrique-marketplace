@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "issues": [],
-  "summary": "All factual claims in the revised DEBRIEFING.md are supported by the diff. The iter-1 correction on gemini behavior is accurate: hspec-config.sh accepts 'claude'|'codex'|'gemini' in its case whitelist but no dispatch branch for gemini exists. The --cd flag, high fixed effort for codex-auditor, 11/11 bats per suite, JSONL telemetry append, and orchestrator worktree ownership are all confirmed by the code."
-}

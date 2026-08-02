@@ -1,2 +1,0 @@
-- Materializa IMPLEMENTATION.md sintetizando os 19 commits da implementação em 3 fases (extração da skill de research, build da skill de UI research, wiring do gatekeeper + grill heuristics).
-- Documenta o switch de worktree-paralelo para sequential-on-main após bug de base stale do harness, e confirma que nenhum desvio major/minor entrou em `decisions.json`.

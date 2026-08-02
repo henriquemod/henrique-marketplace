@@ -1,2 +1,0 @@
-- moveu task para .hspec/tasks/archived/ e limpou active_task em .hspec/state.json
-- audit commit SHA b801ad17a45066f9ff4f8134ebdf5a2a4633e37f

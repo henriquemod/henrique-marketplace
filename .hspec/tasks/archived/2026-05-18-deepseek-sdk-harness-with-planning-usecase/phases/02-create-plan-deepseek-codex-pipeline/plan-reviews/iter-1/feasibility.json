@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "All 7 tasks have well-formed T-NN ids (sequential, unique), non-empty name/description/files_to_touch/verification_criteria, depends_on arrays reference only existing ids (T-01..T-06), no cycles detected, and verification criteria are mechanically checkable shell predicates. The JSON extracted by hspec plan extract is structurally complete and dispatcher-ready.",
-  "issues": []
-}

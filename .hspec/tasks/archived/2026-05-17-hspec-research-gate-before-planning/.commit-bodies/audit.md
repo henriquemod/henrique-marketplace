@@ -1,2 +1,0 @@
-- veredito PASS: cadeia causal de intent → decisões → código fechou sem chain breaks, com 8 mapeamentos código→task→decisão na seção 5 do AUDIT.md
-- judges code + narrative aprovaram a primeira iteração do DEBRIEFING.md; única ressalva minor da narrativa foi um trecho de verifier-telemetry que não invalida o veredito

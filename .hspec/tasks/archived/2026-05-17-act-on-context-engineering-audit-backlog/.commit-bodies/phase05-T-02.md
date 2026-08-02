@@ -1,2 +1,0 @@
-- Centraliza a taxonomia de gates (pre-flight / revision / escalation / abort) que cada skill hspec usava de forma ad-hoc.
-- Define a stall-detection rule citável que hspec-create-plan e hspec-audit já obedecem implicitamente — agora vira contrato compartilhado.

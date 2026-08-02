@@ -1,3 +1,0 @@
-- veredito PASS nos dois judges (code + narrative) na primeira iteração; cadeia causal fecha intent → decisões → código
-- chain break leve: 8 itens "open for planner" foram resolvidos inline no PLAN.md sem virar entries phase=planning em decisions.json — fica como aprendizado para próximas tasks
-- follow-up: se for criar subagents dedicados de codebase-analyzer/thoughts-locator no marketplace, atualizar a SKILL.md para usá-los em vez do general-purpose

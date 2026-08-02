@@ -1,2 +1,0 @@
-- Reescreve description: do hspec-create-plan no formato WHAT/WHEN/triggers e adiciona negative triggers contra retrigger pós-plan.
-- Declara as referências shared/ (GATES.md pelo 3-iteration loop, COMMIT-PROTOCOL.md pelos commits atômicos) que o skill assume.

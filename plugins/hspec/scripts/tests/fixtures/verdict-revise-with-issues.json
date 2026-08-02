@@ -1,9 +1,0 @@
-{
-  "verdict": "REVISE",
-  "summary": "Plano precisa de ajustes pontuais antes de seguir.",
-  "issues": [
-    { "severity": "minor", "problem": "Considere consolidar critérios de verificação duplicados em T-02." },
-    { "severity": "major", "problem": "T-03 referencia arquivo inexistente em files_to_touch." }
-  ],
-  "reviewer": "plan-feasibility-judge"
-}

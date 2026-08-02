@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "Canonical JSON extracted cleanly. All 6 tasks (T-01..T-06) have well-formed id (T-NN pattern, unique), non-empty name and description, non-empty files_to_touch arrays, valid depends_on arrays referencing only existing task ids, and non-empty verification_criteria arrays. Dependency graph is acyclic: T-01 is the root; T-02/T-03/T-04 depend on T-01; T-05 depends on T-02/T-03; T-06 depends on T-02/T-03/T-04/T-05. Plan is mechanically executable by the wave-based dispatcher.",
-  "issues": []
-}

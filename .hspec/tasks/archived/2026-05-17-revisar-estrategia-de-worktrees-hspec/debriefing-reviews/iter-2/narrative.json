@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "issues": [],
-  "summary": "DEBRIEFING covers all 7 grill decisions with rationale faithful to decisions.json; deferrals match FINDINGS §2/§3 and the agent-decided section captures the sequential-on-main bootstrap and the soft-guard stash chain break flagged in AUDIT §5. Voice on-brand (first-person plural, Slack cadence, mixed pt-BR/en for tech terms), no process telemetry leaks. Narrative judge returned PASS at iter-1; carried forward to iter-2 alongside code-judge PASS after env-var fix."
-}

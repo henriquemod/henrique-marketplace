@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "All 9 tasks satisfy the executability rules: unique well-formed T-NN ids, non-empty name/description, non-empty files_to_touch arrays, depends_on arrays referencing only existing ids (T-01, T-02, T-03, T-04, T-07, T-08), no cycles, and non-empty verification_criteria. The dependency graph is acyclic (T-01 -> T-02 -> {T-03 -> T-04 -> {T-07, T-08} -> T-06, T-05, T-09}; T-09 also depends on T-04). The JSON is well-formed and mechanically dispatchable.",
-  "issues": []
-}

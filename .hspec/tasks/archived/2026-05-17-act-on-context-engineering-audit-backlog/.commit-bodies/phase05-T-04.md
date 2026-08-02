@@ -1,2 +1,0 @@
-- Define a anatomia das description: frontmatter (WHAT/WHEN/positive/negative) que Wave 2 desta phase vai aplicar a 13 skills.
-- Fixa o length budget de 600 chars que CONTEXT-BUDGET.md já trava — TRIGGER-SURFACE.md é o spec de aplicação prática.

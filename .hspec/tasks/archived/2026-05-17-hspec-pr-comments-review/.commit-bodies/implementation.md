@@ -1,2 +1,0 @@
-- Fecha a fase de implementação consolidando IMPLEMENTATION.md, decisões #10–#12 e a transição de estado para `implemented`.
-- Marca o fim da migração do `pr-review-resolver/` para o stage hspec `pr-review`: validador, lib, script GraphQL, SKILL.md e shim de command estão integrados e cobertos por verificação estática.

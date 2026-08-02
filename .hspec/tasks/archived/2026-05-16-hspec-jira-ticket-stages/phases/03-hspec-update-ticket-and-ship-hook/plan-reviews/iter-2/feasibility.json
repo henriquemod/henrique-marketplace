@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "extract-plan.sh produced well-formed canonical JSON with 8 tasks. Every task satisfies all hard rules: id matches T-NN pattern and is unique, name and description are non-empty strings, files_to_touch is a non-empty string array, depends_on is an array with only valid intra-plan references (T-01..T-06 form a linear chain, T-07 is independent, T-08 depends on T-06), and verification_criteria is a non-empty string array. No duplicate ids, no circular dependencies. The plan is mechanically executable by the wave-based dispatcher.",
-  "issues": []
-}

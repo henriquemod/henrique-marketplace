@@ -1,3 +1,0 @@
-- entrega casa com o intent: bodies passam a ser Conventional Commits puro + 0-3 bullets, e o validator pegou um deslize do próprio orquestrador mid-migration
-- desvio recorrente foi perda de granularidade commit-por-task (3 bundles aceitos); todas as plan tasks foram cobertas mas a invariante implícita do implement-plan merece revisão futura
-- ambos judges (code + narrative) aprovaram DEBRIEFING.md em iter-1

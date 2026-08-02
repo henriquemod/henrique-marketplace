@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "Canonical JSON from extract-plan.sh is well-formed. All 7 tasks have valid T-NN ids (unique), non-empty name/description, non-empty files_to_touch arrays, valid depends_on arrays (T-07 references T-01..T-06 which all exist), and non-empty verification_criteria. No duplicate ids, no circular dependencies (T-01..T-06 have empty deps; T-07 depends on all six in a single sink). Plan is mechanically executable by the wave dispatcher.",
-  "issues": []
-}

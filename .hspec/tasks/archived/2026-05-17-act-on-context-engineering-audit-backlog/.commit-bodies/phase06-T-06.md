@@ -1,3 +1,0 @@
-- Quebra o `VISUAL-COMPANION.md` (287 linhas, maior que o SKILL.md parent) em três companions por brainstorming-step (`STEP-2`, `STEP-3`, `STEP-4`) com um índice de 9 linhas, atendendo F-PD-09 e habilitando lazy-load por step.
-- Conteúdo movido verbatim; única adição net-new é o H1 + blockquote de orientação por step file e o índice com links.
-- SKILL.md fica intacto — já referenciava `VISUAL-COMPANION.md` antes do split, e o índice agora resolve para essas mesmas referências.

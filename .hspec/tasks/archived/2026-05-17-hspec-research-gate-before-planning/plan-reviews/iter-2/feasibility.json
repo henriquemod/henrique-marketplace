@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "extract-plan.sh produziu JSON canonico bem-formado com 8 tasks (T-01..T-08). Todos os campos obrigatorios (id, name, description, files_to_touch, depends_on, verification_criteria) estao presentes, com tipos corretos e nao-vazios onde exigido. IDs unicos no padrao T-NN. O grafo de depends_on referencia apenas IDs existentes e nao contem ciclos: T-01 e T-03 e T-08 sao raizes; T-02 depende de T-01; T-07 depende de T-01,T-02; T-04 depende de T-01,T-03,T-07,T-08; T-05 e T-06 dependem de T-04. Plano e mecanicamente executavel pelo dispatcher wave-based.",
-  "issues": []
-}

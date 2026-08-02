@@ -1,1 +1,0 @@
-isto não é JSON: apenas texto solto para acionar o caminho de erro de parse.

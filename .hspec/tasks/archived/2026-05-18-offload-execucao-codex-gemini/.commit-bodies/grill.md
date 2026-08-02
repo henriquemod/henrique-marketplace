@@ -1,3 +1,0 @@
-- Travado escopo da migração em dois agents (codex-executor + codex-auditor) deixando os outros pontos caros do framework para follow-up.
-- Modelos e syntax de effort ancorados em research via Codex CLI (gpt-5.3-codex coding, gpt-5.5 audit, override -c model_reasoning_effort).
-- Config surface estende `.hspec/config.json` em vez de criar YAML novo na raiz; default fica `claude` para retrocompat.

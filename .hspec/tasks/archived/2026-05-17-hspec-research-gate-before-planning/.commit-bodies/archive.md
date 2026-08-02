@@ -1,3 +1,0 @@
-- movido de .hspec/tasks/2026-05-17-hspec-research-gate-before-planning/ para .hspec/tasks/archived/2026-05-17-hspec-research-gate-before-planning/
-- active_task em .hspec/state.json zerado para null
-- pointer: audit commit 157d33e7f9abc41be7814c34400d95e54f8db1e8

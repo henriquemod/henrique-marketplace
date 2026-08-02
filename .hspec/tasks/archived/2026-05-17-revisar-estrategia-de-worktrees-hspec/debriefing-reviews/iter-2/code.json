@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "issues": [],
-  "summary": "All factual claims in the DEBRIEFING are supported by the diff. The env var HSPEC_ALLOW_BULK_DELETE is correctly named, merge_worktree_branch uses git merge --no-ff as claimed, gc.auto=0 is set via apply_worktree_hygiene, print_manual_cleanup_cmd exists, the six guards correspond to real code/policy in worktree-helpers.sh and SKILL.md, git stash prohibition is correctly described as a soft-guard (comments + prompt, no programmatic enforcement), and sequential-on-main execution is documented in IMPLEMENTATION.md."
-}

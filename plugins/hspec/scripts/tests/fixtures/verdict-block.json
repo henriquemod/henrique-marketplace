@@ -1,7 +1,0 @@
-{
-  "verdict": "BLOCK",
-  "summary": "Plano apresenta inconsistências bloqueantes.",
-  "issues": [
-    { "severity": "major", "problem": "Ciclo de dependências entre T-01 e T-02." }
-  ]
-}

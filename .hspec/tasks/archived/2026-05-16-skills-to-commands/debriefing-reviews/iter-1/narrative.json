@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "issues": [],
-  "summary": "DEBRIEFING faithfully reflects all 5 grill decisions with matching rationale; voice is first-person plural and Slack-cadenced; no deny-list telemetry; 'Ficou em aberto' correctly omitted since all open-for-planner items were resolved per AUDIT §3; agent-decided item (case-by-case description migration) traces to a planning-phase judgment call delegated to executors."
-}

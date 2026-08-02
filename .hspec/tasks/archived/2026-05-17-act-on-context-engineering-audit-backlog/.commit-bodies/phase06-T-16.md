@@ -1,3 +1,0 @@
-- Fecha D5 layer (c) com smoke harness E2E que cobre as 13 skills do fixture de T-15 contra a archived task `2026-05-17-optimize-hspec-context-engineering-and-progressiv`, satisfazendo o gate de T-17.
-- Cada case usa invocação SDK `bin/hspec <ns> --help` por skill (per spec, `--help`-shaped legítimo quando o happy-path demanda Jira/gh push) com `expected_exit` e `stdout_regex` pinados; archive é copiada para `mktemp -d` antes de qualquer leitura — immutability garantida via `git status --porcelain` no post-run.
-- Bats `smoke-e2e.bats` adiciona 4 testes (executable bit, ≥13 cases, exit 0, archive untouched); suite full continua 83/83 verde, set equality vs trigger-surface fixture validada no orquestrador (exit 3 em mismatch).

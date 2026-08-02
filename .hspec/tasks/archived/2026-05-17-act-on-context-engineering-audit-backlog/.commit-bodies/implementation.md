@@ -1,3 +1,0 @@
-- Fecha Phase 03 (SDK hspec dispatcher) com 12 commits nesta invocação (T-04..T-15) + 3 commits T-01..T-03 herdados de invocação anterior. Total 15 tasks executadas, todas verificadas.
-- Status fica em `implementing` (mesma convenção das Phases 01/02): o state machine não distingue per-phase, e transicionar para `implemented` bloquearia o re-entry para Phases 04-06 (legal transition de `implemented` é só `auditing`). A transição final só vai acontecer no close commit da Phase 06.
-- IMPLEMENTATION.md reorganizado em formato multi-phase: header de status + apêndices por phase (02 e 03 fechadas), pronto para receber Phase 04 quando começar.

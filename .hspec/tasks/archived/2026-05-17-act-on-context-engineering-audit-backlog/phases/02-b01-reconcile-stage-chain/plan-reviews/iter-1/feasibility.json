@@ -1,5 +1,0 @@
-{
-  "verdict": "PASS",
-  "summary": "extract-plan.sh emitted well-formed canonical JSON with five tasks (T-01..T-05). Every task satisfies the executability contract: ids match T-NN and are unique, names and descriptions are non-empty strings, files_to_touch is a non-empty array of strings, depends_on is an array (T-01..T-04 empty; T-05 cites T-01, T-02, T-03 — all existing ids), and verification_criteria is a non-empty array of strings. The depends_on graph is acyclic (T-05 fans in from three independent leaves). The plan is mechanically executable by a wave-based dispatcher: wave 1 = {T-01, T-02, T-03, T-04}; wave 2 = {T-05}. The user's flagged concern — that T-01/T-02/T-03 all edit commit-task.sh:148-156 and might therefore need depends_on sequencing — is out of scope for this audit per the charter (path realism and merge-conflict risk fall under plan-alignment-judge, not feasibility). Structurally the dispatcher can fan these out; any textual conflict on the shared region is a downstream implementation/merge concern, and the planner has documented the union-resolution strategy in T-01's notes. No major or minor structural issues found.",
-  "issues": []
-}

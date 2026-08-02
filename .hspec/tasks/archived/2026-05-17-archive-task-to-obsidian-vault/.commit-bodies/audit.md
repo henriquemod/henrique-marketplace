@@ -1,2 +1,0 @@
-- veredito PASS nos dois judges: cadeia causal fecha do intent até o diff sem fabricações
-- chain breaks reconhecidos: validação de formato no transpile (rejeitada na decisão #9) e backfill de tasks já arquivadas (follow-up explícito)
