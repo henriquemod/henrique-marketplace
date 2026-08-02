@@ -20,6 +20,8 @@ A personal Claude Code plugin marketplace.
   - `design-of-everyday-things` — Don Norman's design principles and frameworks.
   - `fowler-refactoring` — Martin Fowler's refactoring catalog and smells.
   - `philosophy-of-software-design` — John Ousterhout's complexity and deep modules.
+- **[utils](./plugins/utils)** — Utility skills for day-to-day development workflows.
+  - `gh-communication` — Standard formats for PR reviews, PR descriptions, issues, and review replies.
 
 ## Layout
 
@@ -32,4 +34,8 @@ plugins/
       design-of-everyday-things/
       fowler-refactoring/
       philosophy-of-software-design/
+  utils/
+    .claude-plugin/plugin.json
+    skills/
+      gh-communication/
 ```

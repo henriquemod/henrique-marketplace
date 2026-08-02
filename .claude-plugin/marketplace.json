@@ -8,6 +8,11 @@
       "name": "knowledgebase",
       "source": "./plugins/knowledgebase",
       "description": "Book-derived knowledge skills for design and software craft"
+    },
+    {
+      "name": "utils",
+      "source": "./plugins/utils",
+      "description": "Utility skills for day-to-day development workflows"
     }
   ]
 }
