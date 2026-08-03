@@ -4,6 +4,8 @@ Book skills for design and software craft. Each skill is one book: core framewor
 
 Invoke a skill by name (e.g. `/design-of-everyday-things`) or ask for a topic/chapter it indexes. These skills teach and diagnose; they do not replace project-specific tools, tests, or domain docs.
 
+Don't know which book applies? Run `/oracle <what you're trying to do>`. It routes a goal to at most three books with the exact chapters, names the tensions between them, and says when the library has a gap. It reads the Quick chooser below as its index, so keeping that table honest keeps the routing honest. `/oracle` is manual-only — it never triggers on its own.
+
 ## Quick chooser
 
 | Category | Skill | Reach for it when… | Skip it when… |
@@ -325,3 +327,5 @@ Invoke a skill by name (e.g. `/design-of-everyday-things`) or ask for a topic/ch
 ## Adding a book later
 
 Put the new skill in the closest `skills/<category>/` folder. Create a new category only when at least three books would live in it — and add its path to the `skills` array in `.claude-plugin/plugin.json`. Then add one row to **Quick chooser** (under its category, alphabetical within it) and one `###` section under the category heading with the same four fields: book/author, about, consult when, skip when. Keep the chooser scannable; put nuance in the book section. A book that fits two categories goes in the primary one — the chooser rows are the real index.
+
+`/oracle` needs no update: it lists the library from disk and reads the chooser at runtime, so a new book becomes routable the moment its row exists. That row is the only place the routing knowledge lives — don't copy a catalog into the oracle skill.

@@ -1,8 +1,9 @@
 {
   "name": "knowledgebase",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Book-derived knowledge skills for design and software craft",
   "skills": [
+    "./skills/oracle",
     "./skills/product-design",
     "./skills/software-design",
     "./skills/systems-architecture",
