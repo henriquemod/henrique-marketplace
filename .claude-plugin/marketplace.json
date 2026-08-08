@@ -23,6 +23,11 @@
       "name": "engineer",
       "source": "./plugins/engineer",
       "description": "Engineering standards that hold regardless of stack — starting with the test standard, where a test that cannot fail is worthless and every new test must prove it fails against broken code"
+    },
+    {
+      "name": "spec-guard",
+      "source": "./plugins/spec-guard",
+      "description": "Keeps spec-driven scratch files out of the PR — commit them freely so a bad turn cannot lose the work, then have the agent's push blocked until they are untracked"
     }
   ]
 }
