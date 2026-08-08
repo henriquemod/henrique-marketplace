@@ -18,6 +18,11 @@
       "name": "comment-guardrails",
       "source": "./plugins/comment-guardrails",
       "description": "Keeps code comments earning their lines — a standard at session start, a forced review of every comment written, and no references that dangle after merge"
+    },
+    {
+      "name": "engineer",
+      "source": "./plugins/engineer",
+      "description": "Engineering standards that hold regardless of stack — starting with the test standard, where a test that cannot fail is worthless and every new test must prove it fails against broken code"
     }
   ]
 }
