@@ -13,6 +13,11 @@
       "name": "utils",
       "source": "./plugins/utils",
       "description": "Utility skills for day-to-day development workflows"
+    },
+    {
+      "name": "comment-guardrails",
+      "source": "./plugins/comment-guardrails",
+      "description": "Keeps code comments earning their lines — a standard at session start, a forced review of every comment written, and no references that dangle after merge"
     }
   ]
 }

@@ -22,6 +22,10 @@ A personal Claude Code plugin marketplace.
   - `philosophy-of-software-design` — John Ousterhout's complexity and deep modules.
 - **[utils](./plugins/utils)** — Utility skills for day-to-day development workflows.
   - `gh-communication` — Standard formats for PR reviews, PR descriptions, issues, and review replies.
+- **[comment-guardrails](./plugins/comment-guardrails)** — Keeps code comments earning their lines.
+  - Session-start hook injecting the comment standard, and a stop hook that reviews every comment written.
+  - `comment-review` — Judges the comments in a diff, branch, or PR.
+  - `comment-audit` — Repo-wide sweep for comment debt, ranked by cost to a future reader.
 
 ## Layout
 
@@ -38,4 +42,11 @@ plugins/
     .claude-plugin/plugin.json
     skills/
       gh-communication/
+  comment-guardrails/
+    .claude-plugin/plugin.json
+    hooks/                              # session-start + stop gate
+    standards/                          # the comment standard itself
+    skills/
+      comment-review/
+      comment-audit/
 ```

@@ -1,0 +1,32 @@
+{
+  "description": "Injects the comment standard at session start, and forces a comment review on any turn that added comments.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh"],
+            "timeout": 10,
+            "statusMessage": "Loading comment standard..."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/comment-gate.sh"],
+            "timeout": 10,
+            "statusMessage": "Checking comments..."
+          }
+        ]
+      }
+    ]
+  }
+}
