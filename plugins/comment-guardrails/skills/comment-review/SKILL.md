@@ -30,6 +30,8 @@ Exception: the user said "fix them" or "clean them up" in this conversation.
 
 Review only comment lines that the change **added or modified**. A pre-existing comment the diff merely moved is out of scope — that is `/comment-audit`'s job.
 
+Skip prose paths entirely: `*.md`, `*.mdx`, `*.markdown` (specs, plans, READMEs, skill docs). Their headings, lists, and HTML comments are not code comments; judging them against this standard is a false positive.
+
 ## Step 2 — one verdict per comment
 
 Read the standard's earning test first if it isn't already loaded. Then tag each added comment with exactly one label:

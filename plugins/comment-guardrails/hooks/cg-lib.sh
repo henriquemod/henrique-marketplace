@@ -6,6 +6,11 @@
 CG_MARKER="^[[:space:]]*(//|/\\*|\\*|--|<!--|\"\"\"|'''|#)"
 CG_EXCLUDE="^[[:space:]]*#(!|\\[|include|define|pragma|ifdef|ifndef|endif|if |else|region)"
 
+# Prose is not code comments. Markdown headings (#), lists (*), HTML comments
+# (<!--), and rules (---) all match CG_MARKER and would trip the gate on every
+# spec or README edit. Exclude those paths from the count.
+CG_DIFF_PATHSPECS=". :(exclude)*.md :(exclude)*.mdx :(exclude)*.markdown"
+
 # Forward slashes survive JSON escaping; backslashes do not.
 cg_path() {
   printf '%s' "$1" | sed 's|\\|/|g'
@@ -16,6 +21,14 @@ cg_state_file() {
   mkdir -p "$dir" 2>/dev/null
   key=$(printf '%s' "${CLAUDE_PROJECT_DIR:-$PWD}" | cksum | cut -d' ' -f1)
   printf '%s/%s' "$dir" "$key"
+}
+
+# Specs, READMEs, skill docs — prose, not source comments.
+cg_is_prose() {
+  case "$1" in
+    *.md|*.mdx|*.markdown|*.MD|*.MDX|*.Markdown) return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
 # The commit the session started from. Counting against a fixed base rather
@@ -33,17 +46,22 @@ cg_base() {
 # Comment lines present now but not at the session's base commit: tracked
 # modifications, work already committed this session, and whole new files.
 # The untracked scan is capped at 200 files so an unusual working tree cannot
-# stall the hook.
+# stall the hook. Markdown and other prose paths are skipped — see cg_is_prose.
 cg_count() {
   git rev-parse --git-dir >/dev/null 2>&1 || { echo 0; return; }
 
-  tracked=$(git diff "$(cg_base)" -U0 2>/dev/null \
+  # grep -c exits 1 on zero matches; keep the count and a zero status so
+  # callers under set -e (and this function itself) do not abort on a clean tree.
+  # shellcheck disable=SC2086 -- pathspecs must word-split
+  tracked=$(git diff "$(cg_base)" -U0 -- $CG_DIFF_PATHSPECS 2>/dev/null \
     | grep '^+' | grep -v '^+++' | cut -c2- \
-    | grep -E "$CG_MARKER" | grep -cvE "$CG_EXCLUDE")
+    | grep -E "$CG_MARKER" | grep -cvE "$CG_EXCLUDE" || true)
 
   untracked=$(git ls-files -o --exclude-standard 2>/dev/null | head -200 \
     | while IFS= read -r f; do
-        [ -f "$f" ] && grep -IhE "$CG_MARKER" "$f" 2>/dev/null | grep -cvE "$CG_EXCLUDE"
+        cg_is_prose "$f" && continue
+        [ -f "$f" ] || continue
+        grep -IhE "$CG_MARKER" "$f" 2>/dev/null | grep -cvE "$CG_EXCLUDE" || true
       done | awk '{s+=$1} END {print s+0}')
 
   echo $(( ${tracked:-0} + ${untracked:-0} ))

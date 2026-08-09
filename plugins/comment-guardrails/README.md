@@ -41,7 +41,7 @@ Requires `sh`, `git` and `grep`. The hooks no-op outside a git repository.
 
 ## How the Stop gate decides
 
-It counts comment lines present in the working tree but absent from `HEAD` — tracked modifications plus new files — and compares against a baseline recorded at session start. Only a net increase triggers a review, so uncommitted work that predates the session never fires it.
+It counts comment lines present in the working tree but absent from `HEAD` — tracked modifications plus new files — and compares against a baseline recorded at session start. Only a net increase triggers a review, so uncommitted work that predates the session never fires it. Prose paths (`*.md`, `*.mdx`, `*.markdown`) are excluded: markdown headings and lists match the same markers as real comments and would otherwise fire on every spec edit.
 
 Two independent loop guards, because a Stop hook that blocks forever burns a session: the `stop_hook_active` flag, and a marker file that makes every block self-clearing on the next `Stop`.
 

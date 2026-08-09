@@ -25,7 +25,7 @@ Rank by **cost to a future reader**, not by count. A hundred banner comments are
 git ls-files | wc -l
 ```
 
-Restrict to source files. Exclude vendored, generated, and dependency trees — `vendor/`, `node_modules/`, `dist/`, `build/`, `*.min.*`, lockfiles, migrations that are generated, and anything with a `DO NOT EDIT` marker. Say in the report what you excluded.
+Restrict to source files. Exclude prose (`*.md`, `*.mdx`, `*.markdown` — specs, READMEs, plans), vendored, generated, and dependency trees — `vendor/`, `node_modules/`, `dist/`, `build/`, `*.min.*`, lockfiles, migrations that are generated, and anything with a `DO NOT EDIT` marker. Markdown headings, lists, and HTML comments are not code comments; grepping them as debt is a false positive. Say in the report what you excluded.
 
 If a path argument was given, sweep only that.
 
@@ -34,26 +34,29 @@ If a path argument was given, sweep only that.
 These classes are detectable. Run them; count hits per class and per file.
 
 ```bash
+# Pathspecs: skip prose. Reuse on every grep below.
+EXCL=":(exclude)*.md :(exclude)*.mdx :(exclude)*.markdown"
+
 # dangling spec references — the highest-cost class
-git grep -nIiE '(^|[[:space:]])(//|#|\*|--)[[:space:]]*.*((task|phase|step|stage|req|ac)[[:space:]_-]?[0-9]+(\.[0-9]+)?|per the (plan|spec|design)|as requested|see the spec|plan\.md|spec\.md)'
+git grep -nIiE '(^|[[:space:]])(//|#|\*|--)[[:space:]]*.*((task|phase|step|stage|req|ac)[[:space:]_-]?[0-9]+(\.[0-9]+)?|per the (plan|spec|design)|as requested|see the spec|plan\.md|spec\.md)' -- . $EXCL
 
 # change narration — belongs in the commit message
-git grep -nIiE '^[[:space:]]*(//|#|\*|--)[[:space:]]*(changed|updated|now |previously|used to|was |renamed|refactored|moved|removed|added) '
+git grep -nIiE '^[[:space:]]*(//|#|\*|--)[[:space:]]*(changed|updated|now |previously|used to|was |renamed|refactored|moved|removed|added) ' -- . $EXCL
 
 # TODO/FIXME with no ticket and no link
-git grep -nIE '(TODO|FIXME|HACK|XXX)' | grep -viE '[A-Z]{2,}-[0-9]+|#[0-9]+|https?://'
+git grep -nIE '(TODO|FIXME|HACK|XXX)' -- . $EXCL | grep -viE '[A-Z]{2,}-[0-9]+|#[0-9]+|https?://'
 
 # commented-out code
-git grep -nIE '^[[:space:]]*(//|#|--)[[:space:]]*(if|for|while|return|function|def |class |const |let |var |public |private |echo |print|\$[a-zA-Z_]+[[:space:]]*=|[a-zA-Z_]+\()'
+git grep -nIE '^[[:space:]]*(//|#|--)[[:space:]]*(if|for|while|return|function|def |class |const |let |var |public |private |echo |print|\$[a-zA-Z_]+[[:space:]]*=|[a-zA-Z_]+\()' -- . $EXCL
 
 # attribution
-git grep -nIiE '@author|@date|@version|^[[:space:]]*(//|#|\*)[[:space:]]*(added|created|modified|written|generated) by'
+git grep -nIiE '@author|@date|@version|^[[:space:]]*(//|#|\*)[[:space:]]*(added|created|modified|written|generated) by' -- . $EXCL
 
 # banners and dividers
-git grep -nIE '^[[:space:]]*(//|#|\*|--)[[:space:]]*[=*#~_-]{6,}'
+git grep -nIE '^[[:space:]]*(//|#|\*|--)[[:space:]]*[=*#~_-]{6,}' -- . $EXCL
 
 # redundant docblock tags — a type restated in prose
-git grep -nIE '@param[[:space:]]+(string|int|integer|bool|boolean|float|array|number|object|void)[[:space:]]+\$?[a-zA-Z_]+[[:space:]]*$'
+git grep -nIE '@param[[:space:]]+(string|int|integer|bool|boolean|float|array|number|object|void)[[:space:]]+\$?[a-zA-Z_]+[[:space:]]*$' -- . $EXCL
 ```
 
 Adjust the comment markers to the languages actually present. Report counts, not hit dumps.
