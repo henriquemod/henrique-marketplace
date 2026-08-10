@@ -1,7 +1,7 @@
 {
   "name": "px-torre-core",
-  "version": "0.1.0",
-  "description": "Skills específicas do px-torre-core — o fluxo ponta a ponta de um ticket Jira numa tela já migrada para Inertia (V2), da decodificação do pedido de produto até o PR e a triagem do ticket.",
+  "version": "0.2.0",
+  "description": "Skills específicas do px-torre-core — o fluxo ponta a ponta de um ticket Jira numa tela já migrada para Inertia (V2), da decodificação do pedido de produto até a coleta de evidência de QA, o PR e a triagem do ticket.",
   "skills": [
     "./skills"
   ],

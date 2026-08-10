@@ -1,17 +1,17 @@
 ---
 name: inertia-parity-fix
-description: Resolve ponta a ponta um ticket Jira sobre problema ou melhoria numa tela já migrada para Inertia (V2) do px-torre-core, quando o objetivo é restaurar paridade com o Nova (V1) ou implementar o ajuste pedido — decodifica o jargão de produto, valida a intenção com evidências no código/git/banco, implementa o fix cirúrgico e abre PR + nota no Jira. Use quando o usuário passar um ticket (DEVX-123, link motoristapx.atlassian.net) e pedir para "resolver", "corrigir", "dar vazão", "implementar o ajuste", "fazer a paridade com o Nova", "restaurar botão/coluna/ação que existia no Nova", ou disser que algo "sumiu na V2". NÃO use quando o usuário só quer diagnóstico read-only (use torre-ticket-analysis) nem para migrar um resource Nova inteiro (use torre-nova-migration).
+description: Resolve ponta a ponta um ticket Jira sobre problema ou melhoria numa tela já migrada para Inertia (V2) do px-torre-core, quando o objetivo é restaurar paridade com o Nova (V1) ou implementar o ajuste pedido — decodifica o jargão de produto, valida a intenção com evidências no código/git/banco, implementa o fix cirúrgico, coleta evidência de QA (screenshot da tela, curl da API) e abre PR + nota no Jira com os anexos. Use quando o usuário passar um ticket (DEVX-123, link motoristapx.atlassian.net) e pedir para "resolver", "corrigir", "dar vazão", "implementar o ajuste", "fazer a paridade com o Nova", "restaurar botão/coluna/ação que existia no Nova", ou disser que algo "sumiu na V2". NÃO use quando o usuário só quer diagnóstico read-only (use torre-ticket-analysis) nem para migrar um resource Nova inteiro (use torre-nova-migration).
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza
-  version: 1.5.0
+  version: 1.6.0
 ---
 
 <!-- argument-hint: [a chave do ticket (DEVX-123) ou o link do Jira] -->
 
 # Inertia Parity Fix
 
-Fluxo ponta a ponta para resolver um ticket sobre uma tela **já migrada** para Inertia (V2) no px-torre-core: garantir a worktree certa, decodificar o que a pessoa de produto realmente pediu, provar com evidência qual é o comportamento correto de paridade com o Nova (V1), decidir se o escopo é pontual (fix inline) ou maior (rotear para `/tlc-spec-driven`), implementar, abrir o PR e fechar a triagem do ticket (atribuir, mover para Review, reportar em linguagem de produto). O Nova está sendo descontinuado; o objetivo é chegar num Inertia funcional em paridade sem introduzir regressão nem "melhorar" o que era decisão de negócio.
+Fluxo ponta a ponta para resolver um ticket sobre uma tela **já migrada** para Inertia (V2) no px-torre-core: garantir a worktree certa, decodificar o que a pessoa de produto realmente pediu, provar com evidência qual é o comportamento correto de paridade com o Nova (V1), decidir se o escopo é pontual (fix inline) ou maior (rotear para `/tlc-spec-driven`), implementar, provar com evidência de QA que a tela voltou a funcionar, abrir o PR e fechar a triagem do ticket (anexar a evidência, atribuir, mover para Review, reportar em linguagem de produto). O Nova está sendo descontinuado; o objetivo é chegar num Inertia funcional em paridade sem introduzir regressão nem "melhorar" o que era decisão de negócio.
 
 A regra que define esta skill: **você não conhece a regra de negócio — o código, o git e o banco conhecem.** O ticket é sintoma e vocabulário de produto, não especificação técnica. Nunca implemente com base na sua interpretação do que "deveria" acontecer; implemente com base no que a evidência mostra que o Nova fazia e por quê. O objetivo é um Inertia funcional em paridade, sem regressão nem "melhorar" o que era decisão de negócio — **mas nem todo ticket é paridade.** Sugestão de melhoria de quem opera a tela é legítima: quando a melhoria é cosmética/de eficiência e não toca regra de negócio nem acesso a dado, ela é bem-vinda e não deve ser tratada como desvio de escopo (Passo 3b).
 
@@ -32,8 +32,12 @@ A regra que define esta skill: **você não conhece a regra de negócio — o c�
 | Implementação de escopo maior | skill `/tlc-spec-driven` — ver o Gate de complexidade antes do Passo 4 |
 | Triagem do Jira (pós-PR) | `lookupJiraAccountId`, `editJiraIssue` (assignee), `getTransitionsForJiraIssue`, `transitionJiraIssue`, `addCommentToJiraIssue` — todos `cloudId: motoristapx.atlassian.net`, schemas deferred (`ToolSearch` primeiro) |
 | Dono do ticket | **Henrique Souza** (`henrique.souza@px.center`) — resolva o accountId com `lookupJiraAccountId` |
+| URL do app | **derive de `$ROOT/.env`**, nunca hardcode — cada worktree ganha porta própria (`worktree-setup.sh` aloca a partir de 8100); só o checkout principal é `:8080` |
+| Login local | `<APP_URL>/torrepx/login` com `admin@motoristapx.com.br` / `PX123456` (seed canônico, `database/seeds/CanonicalSeedConstants.php`) |
+| QA / captura de tela | `playwright-cli` (global) — protocolo em `references/evidence-collection.md`, ver Passo 5b |
+| Anexo no Jira | REST, não MCP: `POST https://$JIRA_HOST/rest/api/3/issue/<KEY>/attachments` com `$JIRA_EMAIL:$JIRA_API_TOKEN` (já no ambiente) |
 
-Regra do projeto: **não spawnar subagentes** a menos que o usuário peça (CLAUDE.local.md).
+Regra do projeto: **não spawnar subagentes** a menos que o usuário peça (CLAUDE.local.md). Exceção única e já autorizada: o coletor de evidências do Passo 5b — invocar esta skill *é* o pedido. Nenhum outro subagente sem o usuário mandar.
 
 ## Fluxo
 
@@ -142,6 +146,39 @@ Na dúvida entre os dois, ou se o gate te empurrar para `/tlc-spec-driven` num t
 - PHPStan **só nos arquivos alterados**: `bash scripts/run-phpstan.sh`.
 - Conferência de paridade final: a tela V2 agora faz o que o Nova faz, com os mesmos textos, sem regressão nos consumidores que você mapeou no Passo 3.
 
+### Passo 5b — Coletar evidência (subagente sonnet)
+
+Teste verde prova que o código faz o que o teste diz. Não prova para quem abriu o ticket que **a tela voltou a funcionar**. Quem reportou é gente de produto/operação: o que fecha o ticket para essa pessoa é ver o botão na tela, não um `PASS` no CI. Este passo produz essa prova e a anexa no Jira.
+
+O ambiente aqui é sempre funcional — app de pé, banco seedado, `playwright-cli` instalado. Não trate a coleta como opcional "se der".
+
+**Delegue, não colete você mesmo.** Abra um subagente (`Agent`, `subagent_type: "general-purpose"`, `model: "sonnet"`) com uma única missão: provar o comportamento. Ele recebe *o que provar* e *onde*, nunca o diff nem como o fix foi feito — quem escreveu o código é o pior juiz de que ele funciona, e a navegação de QA são dezenas de snapshots que não têm por que voltar para o seu contexto.
+
+Antes de delegar, o preflight. **A URL do app não é fixa**: `worktree-setup.sh` dá a cada worktree uma porta própria a partir de 8100 e grava o `APP_URL` no `.env` daquele worktree. Descubra, não presuma — printar a tela do worktree do vizinho é pior que não ter evidência.
+
+```bash
+BASE=$(grep -E '^APP_URL=' "$ROOT/.env" | tail -n1 | cut -d= -f2- | tr -d '"')
+command -v playwright-cli
+curl -sfo /dev/null -w '%{http_code}\n' "$BASE"
+```
+
+`$ROOT` é o do Passo 0 — é o que amarra a URL ao checkout onde o fix está. Passe `$BASE` já resolvido para o subagente.
+
+- Fix **só backend** (endpoint, schema, job, query, autorização de API) → playwright é irrelevante; o subagente coleta `curl -i`, saída de `artisan`, `\d+` da tabela, contagem de queries.
+- Fix toca **frontend** e `playwright-cli` não existe (ou o app não responde em `$BASE`) → **pare e pergunte** com `AskUserQuestion`: seguir sem evidência visual, ou parar para instalar/configurar. Não substitua por `curl` no HTML, que não é prova de tela. Se o usuário mandar seguir, registre a verificação visual pendente no comentário do Jira.
+
+A prova visual segue uma **cascata**, tentando sempre o degrau mais alto que for assertivo para *aquele* ticket:
+
+1. **Par V1 × V2** — o dual-run entrega o "esperado" de graça: print do Nova ao lado do print do Inertia. Padrão para ticket de paridade.
+2. **Estado final da V2** — quando a V1 não tem o equivalente (melhoria do Passo 3b), também está quebrada, ou nunca exerceu o caminho (bug nascido na V2). Comparar com uma tela que nunca teve o problema não prova nada.
+3. **Antes × depois via stash** — último recurso, quando o print final não se autoexplica (ordenação, formatação, um valor corrigido). Caro e arriscado: exige reverter, rebuildar assets e reaplicar.
+
+Desça um degrau só quando a condição de queda for verdadeira, e exija que o manifesto diga qual degrau foi usado e por quê.
+
+**Leia `references/evidence-collection.md` antes de montar a chamada** — de lá saem o prompt pronto do subagente, os roteiros de `playwright-cli`, a tabela de provas de backend e o formato do manifesto. O subagente devolve só o manifesto: degrau, veredito, arquivos em `.playwright-cli/evidence/<TICKET>/` com o que cada um prova, e o que ficou sem cobertura.
+
+`PARCIAL` ou `NÃO PROVADO` são desfechos legítimos e vão para o comentário do Jira como uma linha honesta. O que não pode é print vago vendido como prova.
+
 ### Passo 6 — PR + triagem do Jira
 
 Abra o PR com `Skill(engineer:pr-principles)`, que manda em título, nome de branch, prosa e abertura. Desta skill é só o que é do px-torre-core:
@@ -152,11 +189,14 @@ Abra o PR com `Skill(engineer:pr-principles)`, que manda em título, nome de bra
 
 **Evidência de staging (quando o fix é verificável em dados).** Você tem acesso ao banco de staging (`postgres://henriquemod@localhost:54926/staging`) — use-o para dar ao revisor **entidades reais que ele consiga abrir na tela V2 de staging e ver o comportamento novo**. A regra de paridade que você provou no Passo 2 vira uma consulta: se o ticket é "para usuário com característica X o acesso passa a ser Y", busque no staging alguns IDs que satisfazem X e liste em `## 📁 Evidências` os IDs com o link/rota `/admin/<slug>/<id>` de cada um — algo como *"Usuários 4821, 5093, 5110 em staging têm a característica X e evidenciam a mudança nesta tela"*. Escolha 2–3 casos que exercitam o fix (de preferência incluindo um caso de fronteira: um que passa a ter o comportamento e, se fizer sentido, um que continua sem — para o revisor ver que o gate discrimina certo). Só read-only, **nunca DML**. Se o fix não mapeia para nenhuma entidade consultável (mudança puramente visual/textual sem estado no banco), diga na seção que não há entidade para apontar e como validar na mão.
 
+Na mesma seção entra o **manifesto do Passo 5b em texto**: o que cada print/saída prova e qual degrau da cascata foi usado. Imagem não sobe para o GitHub — não existe API pública de upload de anexo em comentário —, então o PR carrega o texto e aponta que os arquivos estão anexados no ticket. Nunca invente URL de imagem nem prometa anexo que o PR não tem.
+
 Com o PR aberto, faça a triagem do ticket (esta é a nova rotina padrão; não precisa mais perguntar a cada passo):
 
-1. **Assignee.** Leia o ticket; se não estiver atribuído a **Henrique Souza**, atribua. Resolva o accountId com `lookupJiraAccountId(searchString: "Henrique Souza")` e grave via `editJiraIssue(fields: { assignee: { id: "<accountId>" } })`. Se já for dele, não mexa.
-2. **Transição para Review.** `getTransitionsForJiraIssue` para achar o id da transição que leva a *Review* (o nome/estado varia por board — pegue pelo destino, não por um id fixo), depois `transitionJiraIssue`. Se não houver transição disponível para Review a partir do estado atual, não force — relate ao usuário.
-3. **Comentário de report (para gente de produto).** `addCommentToJiraIssue`, `contentFormat: "markdown"`.
+1. **Anexar as evidências.** Suba os arquivos de `.playwright-cli/evidence/<TICKET>/` **antes** do comentário, para que ele já possa se referir a eles. O MCP do Atlassian não tem tool de attachment — use a REST API com as credenciais que já estão no ambiente; o comando está em `references/evidence-collection.md`.
+2. **Assignee.** Leia o ticket; se não estiver atribuído a **Henrique Souza**, atribua. Resolva o accountId com `lookupJiraAccountId(searchString: "Henrique Souza")` e grave via `editJiraIssue(fields: { assignee: { id: "<accountId>" } })`. Se já for dele, não mexa.
+3. **Transição para Review.** `getTransitionsForJiraIssue` para achar o id da transição que leva a *Review* (o nome/estado varia por board — pegue pelo destino, não por um id fixo), depois `transitionJiraIssue`. Se não houver transição disponível para Review a partir do estado atual, não force — relate ao usuário.
+4. **Comentário de report (para gente de produto).** `addCommentToJiraIssue`, `contentFormat: "markdown"`.
 
 **Como escrever o comentário.** É um **registro no histórico do ticket**, não uma resposta pessoal. Quem reportou em geral nem acompanha o Jira — não trate por nome, não abra com "Oi/Olá <fulano>", não escreva "conforme você pediu/reportou". Fale do ajuste, não de quem pediu: descreva o estado da tela ("o botão voltou a aparecer"), não a pessoa. O comentário conta **o que muda para quem usa a tela**, não como o código foi mexido — sem nome de classe, arquivo, coluna de banco ou termo de framework; a parte técnica já está no PR. Escreva em português, direto e impessoal, no tom de "resolvido, é isto que a tela faz agora". Inclua:
 
@@ -164,13 +204,14 @@ Com o PR aberto, faça a triagem do ticket (esta é a nova rotina padrão; não 
 - **O que esperar na V2** agora (o comportamento que a pessoa vai encontrar), se ajudar a validar.
 - **Divergência consciente**, se houver: quando a V2 ficou de propósito diferente do que o Nova fazia (ou do que o ticket pediu), explique em linguagem de produto *o que* muda e *por quê* — a defesa técnica fica no PR. Divergência sempre entra aqui, porque o PR é esquecido e o Jira é o histórico.
 - **Pedido deferido ou achado que não é nosso** (Passo 3c), se houver: quando você recusou parte do pedido por contrariar regra de negócio, diga em linguagem de produto *o que não foi feito* e *por que* (a tela já está correta / mudar quebraria a regra). Quando a causa é uma alteração recente de outro time, registre o achado — o que mudou, quando e por quem — e deixe claro que segue para o time certo. É o registro que fecha essa parte do ticket sem virar pergunta.
+- **Uma linha sobre os anexos**, dizendo o que cada um mostra em linguagem de produto ("print da tela em anexo com o botão de volta na linha"), nunca o caminho do arquivo. Se o Passo 5b voltou `PARCIAL` ou `NÃO PROVADO`, diga o que não deu para verificar e o motivo — é informação, não fracasso a esconder.
 - **Link do PR** para quem quiser o detalhe técnico.
 
 Exemplo de tom (não copie literalmente — adapte ao ticket):
 
-> Ajuste aplicado ✅ — o botão de remover desconto voltou a aparecer em cada linha da aba **Descontos** na V2, como já existia na versão antiga. Ao remover, o desconto sai do contrato na hora e o saldo é recalculado. Deixei em Review; PR técnico: <link>.
+> Ajuste aplicado ✅ — o botão de remover desconto voltou a aparecer em cada linha da aba **Descontos** na V2, como já existia na versão antiga. Ao remover, o desconto sai do contrato na hora e o saldo é recalculado. Em anexo, a tela antiga e a nova lado a lado mostrando o botão. Deixei em Review; PR técnico: <link>.
 
-Peça confirmação do usuário só quando algo sair do trilho no **processo** (sem transição para Review disponível, ticket de outra pessoa que talvez não deva ser reatribuído) ou numa dúvida de negócio genuína que a evidência não resolve (Passo 3c). Pedido deferido não é motivo de pergunta — é linha no comentário. No caminho feliz, execute os três passos e reporte o que foi feito.
+Peça confirmação do usuário só quando algo sair do trilho no **processo** (sem transição para Review disponível, ticket de outra pessoa que talvez não deva ser reatribuído), quando o Passo 5b não tiver ferramenta para coletar a evidência visual, ou numa dúvida de negócio genuína que a evidência não resolve (Passo 3c). Pedido deferido não é motivo de pergunta — é linha no comentário. No caminho feliz, execute os quatro passos e reporte o que foi feito.
 
 ## Exemplos
 
@@ -180,7 +221,9 @@ Peça confirmação do usuário só quando algo sair do trilho no **processo** (
 2. Paridade: no Nova a row-action de remover existe; no Inertia o registry genérico não expõe row-action opcional. Backend da remoção **já existe**.
 3. Protocolo de delete: remoção é lógica no domínio (não apaga arquivo) — mapear consumidores mesmo assim; confirmado que não há side-effect externo.
 4. Fix: expõe row-action opcional no registry genérico.
-5/6. Testes + `Skill(engineer:pr-principles)`; sem divergência a registrar.
+5. Testes + PHPStan nos arquivos alterados.
+5b. Evidência no degrau 1: o Nova tem a row-action e funciona, então o par V1 × V2 prova a paridade. O subagente loga, abre o contrato 348640 nas duas telas, printa as duas e mais o resultado do clique. Manifesto volta `PROVADO`.
+6. Anexa os três prints na DEVX-123, abre o PR com `Skill(engineer:pr-principles)`; sem divergência a registrar.
 
 ### Exemplo 2 — "Recibo/comprovante não abre na V2"
 
@@ -188,10 +231,15 @@ Peça confirmação do usuário só quando algo sair do trilho no **processo** (
 2. Evidência: no Nova a URL do S3 vinha assinada; na V2 o resource devolve URL não assinada → 403.
 3. Não é caso de delete; é diferença no caminho do dado (URL assinada). Causa raiz no resource, não na tela.
 4. Fix: assinar a URL no resource, como o Nova fazia.
+5b. Evidência mista: print da V2 com o comprovante abrindo (degrau 2 — a V1 nunca teve o problema, o par não provaria nada) e o `curl -i` da URL assinada devolvendo 200 onde antes vinha 403, salvo como `backend-url-assinada.txt`.
 
 ### Exemplo 3 — "Na V2 não consigo apagar a imagem antiga como no Nova"
 
 Aqui os **Passos 3 + 3c mandam**: antes de implementar o delete no S3, grep pelos consumidores do arquivo. Se algum módulo (ex.: análise de risco) lê aquela mídia depois, o Nova **de propósito** não apagava. Defira o delete no S3 sem perguntar (documente no Jira o porquê — o módulo de risco depende do arquivo) e entregue o fix correto: só soltar o vínculo, preservando a regra de negócio.
+
+### Exemplo 4 — "Operador de outra transportadora consegue puxar dado que não é dele pela API"
+
+Fix puramente backend: nenhuma tela muda, o gate do endpoint passa a espelhar a Policy do Nova. **Playwright não entra** — o Passo 5b pula o preflight visual e o subagente coleta o par de `curl -i` que é a prova real: um papel que **deve** passar devolvendo 200 com o dado, e um que **deve** barrar devolvendo 403. Um sozinho não prova; é o par que mostra que o gate discrimina. Salvo em `backend-autorizacao.txt` com os comandos no topo, anexado no ticket, e o comentário do Jira descreve em linguagem de produto quem passa a ver o quê.
 
 ## Anti-padrões
 
@@ -213,6 +261,13 @@ Aqui os **Passos 3 + 3c mandam**: antes de implementar o delete no S3, grep pelo
 - ❌ Comentário no Jira com jargão técnico (nome de classe/arquivo/coluna, termo de framework) — isso é da descrição do PR; no Jira, linguagem de produto.
 - ❌ Comentário no Jira tratando o reporter por nome ou como resposta pessoal ("Oi Fulano", "conforme você pediu") — é registro impessoal no histórico; fale do ajuste, não de quem pediu.
 - ❌ Abrir o PR sem apontar entidade de staging que evidencie a mudança, quando o fix é verificável em dados — o revisor fica sem caso concreto para abrir na tela V2.
+- ❌ Fechar o ticket com "testes passando" como prova. Teste verde não é evidência para quem abriu o chamado — o Passo 5b existe justamente porque o ambiente local é funcional e dá para mostrar a tela.
+- ❌ Coletar a evidência você mesmo em vez de delegar ao subagente, ou contar a ele como o fix foi feito — quem escreveu o código só sabe provar o caso feliz que já tinha em mente.
+- ❌ Cair para o degrau 2 ou 3 da cascata por preguiça, sem a condição de queda; ou o oposto, forçar o par V1 × V2 quando a V1 nunca exerceu aquele caminho — o par vira decoração, não prova.
+- ❌ Hardcodar `localhost:8080` na coleta de evidência — cada worktree tem porta própria (`worktree-setup.sh`, a partir de 8100). Derive de `$ROOT/.env`; a porta errada printa a tela de outro branch e a evidência falsa passa despercebida.
+- ❌ Improvisar `curl` no HTML da página quando falta `playwright-cli`. Se a ferramenta não está lá e o fix é de tela, pergunte ao usuário (seguir sem prova visual ou parar para instalar) — não finja evidência.
+- ❌ Vender print vago como `PROVADO`, ou esconder um `PARCIAL`/`NÃO PROVADO` — o desfecho honesto vira uma linha no Jira e vale mais que uma imagem que não mostra o comportamento.
+- ❌ Rodar DML para "criar o caso de teste" da evidência. Não existe entidade que exercite o fix? Isso é o achado, escreva no manifesto.
 
 ## Fronteira
 
