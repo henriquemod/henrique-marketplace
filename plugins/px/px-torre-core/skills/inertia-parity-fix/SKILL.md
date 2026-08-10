@@ -4,7 +4,7 @@ description: Resolve ponta a ponta um ticket Jira sobre problema ou melhoria num
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza
-  version: 1.6.0
+  version: 1.7.0
 ---
 
 <!-- argument-hint: [a chave do ticket (DEVX-123) ou o link do Jira] -->
@@ -30,12 +30,12 @@ A regra que define esta skill: **você não conhece a regra de negócio — o c�
 | Suite completa | ParaTest: `vendor/bin/sail artisan test --parallel --processes=8` (sequencial trava a VM) |
 | PR | `Skill(engineer:pr-principles)` — ele manda em título, branch, template e abertura |
 | Implementação de escopo maior | skill `/tlc-spec-driven` — ver o Gate de complexidade antes do Passo 4 |
-| Triagem do Jira (pós-PR) | `lookupJiraAccountId`, `editJiraIssue` (assignee), `getTransitionsForJiraIssue`, `transitionJiraIssue`, `addCommentToJiraIssue` — todos `cloudId: motoristapx.atlassian.net`, schemas deferred (`ToolSearch` primeiro) |
+| Triagem do Jira (pós-PR) | `lookupJiraAccountId`, `editJiraIssue` (assignee), `getTransitionsForJiraIssue`, `transitionJiraIssue` — todos `cloudId: motoristapx.atlassian.net`, schemas deferred (`ToolSearch` primeiro) |
+| Comentário com evidência | `scripts/jira_evidence_comment.py` — REST, não MCP: só ele embute a imagem **dentro** do comentário |
 | Dono do ticket | **Henrique Souza** (`henrique.souza@px.center`) — resolva o accountId com `lookupJiraAccountId` |
 | URL do app | **derive de `$ROOT/.env`**, nunca hardcode — cada worktree ganha porta própria (`worktree-setup.sh` aloca a partir de 8100); só o checkout principal é `:8080` |
 | Login local | `<APP_URL>/torrepx/login` com `admin@motoristapx.com.br` / `PX123456` (seed canônico, `database/seeds/CanonicalSeedConstants.php`) |
 | QA / captura de tela | `playwright-cli` (global) — protocolo em `references/evidence-collection.md`, ver Passo 5b |
-| Anexo no Jira | REST, não MCP: `POST https://$JIRA_HOST/rest/api/3/issue/<KEY>/attachments` com `$JIRA_EMAIL:$JIRA_API_TOKEN` (já no ambiente) |
 
 Regra do projeto: **não spawnar subagentes** a menos que o usuário peça (CLAUDE.local.md). Exceção única e já autorizada: o coletor de evidências do Passo 5b — invocar esta skill *é* o pedido. Nenhum outro subagente sem o usuário mandar.
 
@@ -193,10 +193,15 @@ Na mesma seção entra o **manifesto do Passo 5b em texto**: o que cada print/sa
 
 Com o PR aberto, faça a triagem do ticket (esta é a nova rotina padrão; não precisa mais perguntar a cada passo):
 
-1. **Anexar as evidências.** Suba os arquivos de `.playwright-cli/evidence/<TICKET>/` **antes** do comentário, para que ele já possa se referir a eles. O MCP do Atlassian não tem tool de attachment — use a REST API com as credenciais que já estão no ambiente; o comando está em `references/evidence-collection.md`.
-2. **Assignee.** Leia o ticket; se não estiver atribuído a **Henrique Souza**, atribua. Resolva o accountId com `lookupJiraAccountId(searchString: "Henrique Souza")` e grave via `editJiraIssue(fields: { assignee: { id: "<accountId>" } })`. Se já for dele, não mexa.
-3. **Transição para Review.** `getTransitionsForJiraIssue` para achar o id da transição que leva a *Review* (o nome/estado varia por board — pegue pelo destino, não por um id fixo), depois `transitionJiraIssue`. Se não houver transição disponível para Review a partir do estado atual, não force — relate ao usuário.
-4. **Comentário de report (para gente de produto).** `addCommentToJiraIssue`, `contentFormat: "markdown"`.
+1. **Assignee.** Leia o ticket; se não estiver atribuído a **Henrique Souza**, atribua. Resolva o accountId com `lookupJiraAccountId(searchString: "Henrique Souza")` e grave via `editJiraIssue(fields: { assignee: { id: "<accountId>" } })`. Se já for dele, não mexa.
+2. **Transição para Review.** `getTransitionsForJiraIssue` para achar o id da transição que leva a *Review* (o nome/estado varia por board — pegue pelo destino, não por um id fixo), depois `transitionJiraIssue`. Se não houver transição disponível para Review a partir do estado atual, não force — relate ao usuário.
+3. **Comentário de report com a evidência embutida.** Escreva o texto num `.md` e poste com o script — ele sobe os arquivos, embute as imagens **dentro** do comentário e devolve o link:
+
+   ```bash
+   scripts/jira_evidence_comment.py <TICKET> comentario.md .playwright-cli/evidence/<TICKET>/*
+   ```
+
+   **Não** use `addCommentToJiraIssue` do MCP quando houver evidência: ele posta markdown mas não embute mídia, e a prova acaba órfã no painel de Anexos, longe do report que ela sustenta. O MCP só serve para comentário sem evidência. Detalhes e armadilhas da API em `references/evidence-collection.md`.
 
 **Como escrever o comentário.** É um **registro no histórico do ticket**, não uma resposta pessoal. Quem reportou em geral nem acompanha o Jira — não trate por nome, não abra com "Oi/Olá <fulano>", não escreva "conforme você pediu/reportou". Fale do ajuste, não de quem pediu: descreva o estado da tela ("o botão voltou a aparecer"), não a pessoa. O comentário conta **o que muda para quem usa a tela**, não como o código foi mexido — sem nome de classe, arquivo, coluna de banco ou termo de framework; a parte técnica já está no PR. Escreva em português, direto e impessoal, no tom de "resolvido, é isto que a tela faz agora". Inclua:
 
@@ -211,7 +216,7 @@ Exemplo de tom (não copie literalmente — adapte ao ticket):
 
 > Ajuste aplicado ✅ — o botão de remover desconto voltou a aparecer em cada linha da aba **Descontos** na V2, como já existia na versão antiga. Ao remover, o desconto sai do contrato na hora e o saldo é recalculado. Em anexo, a tela antiga e a nova lado a lado mostrando o botão. Deixei em Review; PR técnico: <link>.
 
-Peça confirmação do usuário só quando algo sair do trilho no **processo** (sem transição para Review disponível, ticket de outra pessoa que talvez não deva ser reatribuído), quando o Passo 5b não tiver ferramenta para coletar a evidência visual, ou numa dúvida de negócio genuína que a evidência não resolve (Passo 3c). Pedido deferido não é motivo de pergunta — é linha no comentário. No caminho feliz, execute os quatro passos e reporte o que foi feito.
+Peça confirmação do usuário só quando algo sair do trilho no **processo** (sem transição para Review disponível, ticket de outra pessoa que talvez não deva ser reatribuído), quando o Passo 5b não tiver ferramenta para coletar a evidência visual, ou numa dúvida de negócio genuína que a evidência não resolve (Passo 3c). Pedido deferido não é motivo de pergunta — é linha no comentário. No caminho feliz, execute os três passos e reporte o que foi feito.
 
 ## Exemplos
 

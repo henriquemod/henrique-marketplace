@@ -201,29 +201,34 @@ NÃO COBERTO
 
 `PARCIAL` e `NÃO PROVADO` são desfechos válidos e **não** devem ser escondidos: viram uma linha no comentário do Jira. Um manifesto que diz "não consegui reproduzir o caso porque não há contrato local com desconto pendente" é informação de verdade; um print genérico da tela não é.
 
-## Anexar no Jira
+## Postar o comentário com as evidências embutidas
 
-O MCP do Atlassian **não** tem tool de attachment — use a REST API. As credenciais já estão no ambiente (`JIRA_HOST`, `JIRA_EMAIL`, `JIRA_API_TOKEN`).
+Anexo solto no painel de Anexos é arquivo perdido: quem lê o ticket vê o report num lugar e a prova em outro. A evidência vale quando está **dentro do comentário**, logo abaixo do texto que ela sustenta. É isso que o script faz.
 
 ```bash
-for f in .playwright-cli/evidence/<TICKET>/*; do
-  code=$(curl -s -o /dev/null -w '%{http_code}' -u "$JIRA_EMAIL:$JIRA_API_TOKEN" \
-    -X POST -H "X-Atlassian-Token: no-check" \
-    -F "file=@$f" \
-    "https://$JIRA_HOST/rest/api/3/issue/<TICKET>/attachments")
-  [ "$code" = "200" ] || echo "FALHOU ($code): $f"
-done
+scripts/jira_evidence_comment.py <TICKET> comentario.md .playwright-cli/evidence/<TICKET>/*
+scripts/jira_evidence_comment.py --dry-run <TICKET> comentario.md ...   # imprime o ADF, não posta
 ```
 
-Comportamento verificado contra a API (um `.png` e um `.txt` reais):
+Escreva o texto do comentário num `.md` (regras de tom no Passo 6 da skill), passe os arquivos, e ele sobe tudo, embute as imagens no corpo e posta. Imagem entra inline no fim do comentário; `.txt` e afins vão para o painel, que é o certo para eles. Ele imprime o link direto do comentário criado.
 
-- Sucesso é **HTTP 200** com um array JSON de um elemento: `id`, `filename`, `size`, `mimeType`, `content` e — só para imagem — `thumbnail`. Guarde o `id` se precisar remover depois (`DELETE /rest/api/3/attachment/<id>`).
-- **Esquecer `X-Atlassian-Token: no-check` devolve 404, não 403.** Parece "ticket não existe" e manda você caçar o erro na chave do ticket ou na credencial. Se der 404 num ticket que você sabe que existe, o header é o primeiro suspeito.
-- Nome de arquivo com acento passa intacto (`backend-autorizacao-válida.txt`) — não precisa transliterar.
-- Um `curl` por arquivo. Não existe upload em lote; o loop acima é a forma.
-- **Cheque o status de cada upload.** Com `-o /dev/null` sem `-w`, uma falha passa silenciosa e você posta um comentário citando anexo que não existe.
+### Por que precisa de script
 
-Anexe **antes** de postar o comentário, para que o comentário já possa se referir aos arquivos. No comentário, cite em linguagem de produto ("print da tela em anexo mostrando o botão"), nunca o caminho do arquivo local.
+Três armadilhas, todas verificadas contra a API real:
+
+1. **Comentário v3 só aceita ADF.** Não existe `contentFormat: markdown` aqui — esse é o MCP, que por sua vez não sabe embutir mídia. Por isso o script fala REST direto e converte um markdown mínimo (parágrafo, `**negrito**`, lista `- `, link) para ADF.
+2. **O nó `media` exige o UUID do media store, não o id do anexo.** Mandar o id numérico dá `ATTACHMENT_VALIDATION_ERROR`; omitir `collection` dá `INVALID_INPUT`. O UUID só aparece no `Location` do **303** de `/rest/api/3/attachment/content/<id>` — é de lá que o script extrai. O valor de `collection` não é validado (o Jira normaliza para `""`), mas o atributo precisa existir.
+3. **`media` do tipo `external` é uma armadilha:** apontar a URL do anexo devolve **201** e depois renderiza "Can only create thumbnail". Aceito não é o mesmo que renderizado — não use.
+
+### Verificação
+
+- Upload: **HTTP 200**, array JSON de um elemento com `id`, `mimeType` e, para imagem, `thumbnail`. Comentário: **201**. O script aborta em qualquer coisa diferente, porque upload perdido em silêncio vira comentário citando prova que não está lá.
+- **Não use `expand=renderedBody` para conferir se a imagem apareceu.** É o renderizador legado e ele devolve zero imagem para anexo recém-subido, mesmo com o comentário perfeito — a UI do Jira renderiza o ADF nativamente e mostra certo. Conferir por ali gera falso negativo e faz você "consertar" o que não está quebrado. Para conferir de verdade, abra o link que o script imprime.
+- Sem `X-Atlassian-Token: no-check` o upload devolve **404, não 403** — parece "ticket não existe" e manda você caçar o erro na chave ou na credencial. O script já manda o header; a nota fica para quando você depurar na mão.
+- Nome com acento passa intacto (`backend-autorizacao-válida.txt`), não precisa transliterar.
+- Para remover algo depois: `DELETE /rest/api/3/attachment/<id>` e `DELETE /rest/api/3/issue/<TICKET>/comment/<id>`.
+
+No texto do comentário, cite a prova em linguagem de produto ("a tela antiga e a nova, lado a lado, com o botão de volta"), nunca o caminho do arquivo local.
 
 **Sobre o PR:** não dá para subir imagem para o GitHub via `gh` — a API de upload de imagem de comentário não é pública. Então em `## 📁 Evidências` do PR vai o **texto**: os IDs de staging (como o Passo 6 já manda), o que cada print prova, e a nota de que as imagens estão anexadas no ticket. Não invente URL de imagem nem prometa anexo que não existe no PR.
 
@@ -240,3 +245,5 @@ Anexe **antes** de postar o comentário, para que o comentário já possa se ref
 - ❌ Sobrescrever `auth.json` da raiz com `state-save` — é o http-basic do composer, não sessão de browser.
 - ❌ Hardcodar `localhost:8080`. Cada worktree tem porta própria a partir de 8100; a do checkout principal é 8080. Printar a porta errada dá evidência de outro branch — parece certa e não é.
 - ❌ Anexar sem checar o HTTP de cada upload e depois citar o anexo no comentário. Upload que falhou em silêncio vira comentário mentindo sobre prova que não está lá.
+- ❌ Deixar a evidência só no painel de Anexos. O report é o comentário; prova que não está embutida nele é prova que ninguém vai abrir.
+- ❌ Usar `expand=renderedBody` como prova de que a imagem apareceu — dá falso negativo em anexo recente. Abra o link do comentário.
