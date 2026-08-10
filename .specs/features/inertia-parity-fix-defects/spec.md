@@ -114,7 +114,7 @@ Toda ambiguidade está resolvida ou registrada aqui.
 | IPFIX-02 | P1: Postar em uma chamada (B2) | T1 | Implementing |
 | IPFIX-03 | P1: Postar em uma chamada (B3) | T1 | Implementing |
 | IPFIX-04 | P1: Postar em uma chamada (B4) | T1 | Implementing |
-| IPFIX-05 | P1: Preflight capaz (B5) | Tasks | Pending |
+| IPFIX-05 | P1: Preflight capaz (B5) | T3 | Implementing |
 | IPFIX-06 | P1: Preflight capaz (B7) | Tasks | Pending |
 | IPFIX-07 | P2: Documentação (B6) | Tasks | Pending |
 | IPFIX-08 | P2: Documentação (B8) | Tasks | Pending |

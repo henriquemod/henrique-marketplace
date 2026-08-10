@@ -56,7 +56,7 @@ Dependências entre fases apontam sempre para trás. Dentro de cada fase as task
 **Tests**: none — markdown; a verificação é o grep do Gate.
 **Gate**: `! grep -rnE '(^|[^>/])scripts/jira_evidence_comment\.py' plugins/px/px-torre-core/skills/inertia-parity-fix` e `grep -c 'JIRA_URL' plugins/px/px-torre-core/skills/inertia-parity-fix/SKILL.md` ≥ 1.
 
-#### T3: `playwright-cli` documentado; preflight instala e segue
+#### T3: `playwright-cli` documentado; preflight instala e segue ✅
 
 **Requirement**: IPFIX-05
 **Where**: `SKILL.md` e `references/evidence-collection.md` (a linha da tabela de Recursos fixos e a linha correspondente da tabela de desfechos do preflight)

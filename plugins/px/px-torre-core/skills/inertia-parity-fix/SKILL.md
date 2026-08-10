@@ -36,7 +36,7 @@ A regra que define esta skill: **você não conhece a regra de negócio — o c�
 | Dono do ticket | **Henrique Souza** (`henrique.souza@px.center`) — resolva o accountId com `lookupJiraAccountId` |
 | URL do app | **derive de `$ROOT/.env`**, nunca hardcode — cada worktree ganha porta própria (`worktree-setup.sh` aloca a partir de 8100); só o checkout principal é `:8080` |
 | Login local | `<APP_URL>/torrepx/login` com `admin@motoristapx.com.br` / `PX123456` (seed canônico, `database/seeds/CanonicalSeedConstants.php`) |
-| QA / captura de tela | `playwright-cli` (global) — protocolo em `references/evidence-collection.md`, ver Passo 5b |
+| QA / captura de tela | `playwright-cli` — é o pacote npm `@playwright/cli` (Microsoft); se faltar, `npm i -g @playwright/cli`. Protocolo em `references/evidence-collection.md`, ver Passo 5b |
 
 `<skill-dir>` acima é o diretório **desta skill** — o harness o injeta no prompt como `Base directory for this skill:`. Use-o em todo caminho de script que veio com a skill: `scripts/…` sozinho resolve contra o repositório de trabalho, onde esses arquivos não existem, e `${CLAUDE_PLUGIN_ROOT}` não existe no ambiente do Bash (expandiria para vazio). Script **do projeto** é o contrário: `scripts/run-phpstan.sh` e `scripts/worktree-setup.sh` são relativos ao repo e ficam como estão.
 
@@ -153,7 +153,7 @@ Na dúvida entre os dois, ou se o gate te empurrar para `/tlc-spec-driven` num t
 
 Teste verde prova que o código faz o que o teste diz. Não prova para quem abriu o ticket que **a tela voltou a funcionar**. Quem reportou é gente de produto/operação: o que fecha o ticket para essa pessoa é ver o botão na tela, não um `PASS` no CI. Este passo produz essa prova e a anexa no Jira.
 
-O ambiente aqui é sempre funcional — app de pé, banco seedado, `playwright-cli` instalado. Não trate a coleta como opcional "se der".
+O ambiente aqui é funcional — app de pé, banco seedado — e a ferramenta de captura está a um `npm i -g` de distância. Não trate a coleta como opcional "se der".
 
 **Delegue, não colete você mesmo.** Abra um subagente (`Agent`, `subagent_type: "general-purpose"`, `model: "sonnet"`) com uma única missão: provar o comportamento. Ele recebe *o que provar* e *onde*, nunca o diff nem como o fix foi feito — quem escreveu o código é o pior juiz de que ele funciona, e a navegação de QA são dezenas de snapshots que não têm por que voltar para o seu contexto.
 
@@ -168,7 +168,8 @@ curl -sfo /dev/null -w '%{http_code}\n' "$BASE"
 `$ROOT` é o do Passo 0 — é o que amarra a URL ao checkout onde o fix está. Passe `$BASE` já resolvido para o subagente.
 
 - Fix **só backend** (endpoint, schema, job, query, autorização de API) → playwright é irrelevante; o subagente coleta `curl -i`, saída de `artisan`, `\d+` da tabela, contagem de queries.
-- Fix toca **frontend** e `playwright-cli` não existe (ou o app não responde em `$BASE`) → **pare e pergunte** com `AskUserQuestion`: seguir sem evidência visual, ou parar para instalar/configurar. Não substitua por `curl` no HTML, que não é prova de tela. Se o usuário mandar seguir, registre a verificação visual pendente no comentário do Jira.
+- Fix toca **frontend** e `playwright-cli` não existe → **instale e siga**: `npm i -g @playwright/cli`. Perguntar ao usuário é para quando *nenhum* caminho de captura existe — não para uma instalação de um comando num ambiente que printa a tela. Se a instalação falhar, aí sim `AskUserQuestion`.
+- Fix toca **frontend** e o app não responde na URL do preflight → provisione/suba o app (Passo 0) e repita. Se nem assim subir, pergunte. Em nenhum dos dois casos substitua por `curl` no HTML, que não é prova de tela; se o usuário mandar seguir sem prova visual, registre a verificação pendente no comentário do Jira.
 
 A prova visual segue uma **cascata**, tentando sempre o degrau mais alto que for assertivo para *aquele* ticket:
 
@@ -273,7 +274,7 @@ Fix puramente backend: nenhuma tela muda, o gate do endpoint passa a espelhar a 
 - ❌ Coletar a evidência você mesmo em vez de delegar ao subagente, ou contar a ele como o fix foi feito — quem escreveu o código só sabe provar o caso feliz que já tinha em mente.
 - ❌ Cair para o degrau 2 ou 3 da cascata por preguiça, sem a condição de queda; ou o oposto, forçar o par V1 × V2 quando a V1 nunca exerceu aquele caminho — o par vira decoração, não prova.
 - ❌ Hardcodar `localhost:8080` na coleta de evidência — cada worktree tem porta própria (`worktree-setup.sh`, a partir de 8100). Derive de `$ROOT/.env`; a porta errada printa a tela de outro branch e a evidência falsa passa despercebida.
-- ❌ Improvisar `curl` no HTML da página quando falta `playwright-cli`. Se a ferramenta não está lá e o fix é de tela, pergunte ao usuário (seguir sem prova visual ou parar para instalar) — não finja evidência.
+- ❌ Improvisar `curl` no HTML da página quando falta `playwright-cli` — não é prova de tela, não finja evidência. E o oposto: parar o ticket para perguntar porque a ferramenta não está instalada. Ela é `npm i -g @playwright/cli`; a pergunta é para quando **nenhum** caminho de captura existe.
 - ❌ Vender print vago como `PROVADO`, ou esconder um `PARCIAL`/`NÃO PROVADO` — o desfecho honesto vira uma linha no Jira e vale mais que uma imagem que não mostra o comportamento.
 - ❌ Rodar DML para "criar o caso de teste" da evidência. Não existe entidade que exercite o fix? Isso é o achado, escreva no manifesto.
 

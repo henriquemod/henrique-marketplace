@@ -36,7 +36,7 @@ curl -sfo /dev/null -w '%{http_code}\n' "$BASE"  # app de pé
 | Situação | O que fazer |
 | --- | --- |
 | Fix é **só backend** (API, schema, job, query) e não muda nada que se veja na tela | Pule o playwright — vá direto para [Evidência backend](#evidência-backend) |
-| `playwright-cli` **não** encontrado e o fix toca frontend | **Pare e pergunte** (`AskUserQuestion`): seguir sem evidência visual, ou parar para instalar/configurar. Não improvise com `curl` no HTML — não é prova de tela. |
+| `playwright-cli` **não** encontrado e o fix toca frontend | Instale e siga: `npm i -g @playwright/cli` (é o pacote oficial, da Microsoft). `AskUserQuestion` só se a instalação falhar — não gaste um turno do usuário com um comando. Não improvise com `curl` no HTML, que não é prova de tela. |
 | `$BASE` vazio ou sem `APP_URL` no `.env` | O worktree não foi provisionado. Rode `./scripts/worktree-setup.sh` — é ele que aloca a porta e escreve o `APP_URL`. |
 | App não responde em `$BASE` | No worktree: `./scripts/worktree-setup.sh` (idempotente, sobe o container e o Vite). No checkout principal: `vendor/bin/sail up -d`. Se não subir, mesmo tratamento do item acima. |
 | Worktree sem app próprio | O Passo 0 já decidiu isso. Se o fix precisa de tela e você está no checkout principal sem app, provisione antes — não colete de um app que não tem o fix. |
