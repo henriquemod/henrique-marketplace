@@ -26,6 +26,8 @@ A personal Claude Code plugin marketplace.
   - `test-principles` — The standard for writing and judging tests; a test that cannot fail is worthless.
   - `pr-principles` — The standard for opening a PR: title convention, branch name, and a description a reviewer can act on.
   - Session-start hook injecting a one-line pointer to the test standard.
+- **[px-torre-core](./plugins/px/px-torre-core)** — Company-specific skills for the `px-torre-core` repo. Depends on `engineer`.
+  - `inertia-parity-fix` — End-to-end flow for a Jira ticket on a screen already migrated to Inertia (V2), from decoding the product request to the PR and ticket triage.
 - **[comment-guardrails](./plugins/comment-guardrails)** — Keeps code comments earning their lines.
   - Session-start hook injecting the comment standard, and a stop hook that reviews every comment written.
   - `comment-review` — Judges the comments in a diff, branch, or PR.
@@ -55,6 +57,11 @@ plugins/
     skills/
       test-principles/
       pr-principles/
+  px/                                   # company-specific plugins
+    px-torre-core/
+      .claude-plugin/plugin.json        # depends on engineer
+      skills/
+        inertia-parity-fix/
   comment-guardrails/
     .claude-plugin/plugin.json
     hooks/                              # session-start + stop gate
