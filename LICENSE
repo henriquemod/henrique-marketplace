@@ -2,6 +2,13 @@ MIT License
 
 Copyright (c) 2026 Henrique Souza
 
+This license covers the contents of this repository EXCEPT for
+`plugins/tlc/skills/`, which holds third-party work vendored from
+https://github.com/tech-leads-club/agent-skills and remains under its own
+license. Each vendored skill's license and author are recorded in
+`plugins/tlc/vendored.json`. `tlc-spec-driven` is CC-BY-4.0 by Felipe
+Rodrigues (https://github.com/felipfr).
+
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights

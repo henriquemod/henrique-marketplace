@@ -5,13 +5,14 @@ A personal Claude Code plugin marketplace.
 ## Add this marketplace
 
 ```
-/plugin marketplace add henrique-souza/henrique-marketplace
+/plugin marketplace add henriquemod/henrique-marketplace
 ```
 
 ## Install a plugin
 
 ```
 /plugin install knowledgebase@henrique-plugins
+/plugin install tlc@henrique-plugins
 ```
 
 ## Plugins
@@ -33,6 +34,9 @@ A personal Claude Code plugin marketplace.
   - Session-start hook injecting the comment standard, and a stop hook that reviews every comment written.
   - `comment-review` — Judges the comments in a diff, branch, or PR.
   - `comment-audit` — Repo-wide sweep for comment debt, ranked by cost to a future reader.
+- **[tlc](./plugins/tlc)** — Skills vendored from [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills). Third-party, not MIT — see [LICENSE](./LICENSE).
+  - `tlc-spec-driven` — Spec → Design → Tasks → Execute (pinned via `vendored.json`).
+  - Add/update with `python3 scripts/vendor-tlc.py`, which bumps the plugin's PATCH itself so syncs actually reach other machines.
 
 ## Layout
 
@@ -71,4 +75,21 @@ plugins/
     skills/
       comment-review/
       comment-audit/
+  tlc/
+    .claude-plugin/plugin.json
+    vendored.json                       # pins (version + contentHash)
+    skills/
+      tlc-spec-driven/                  # vendored from TLC upstream
+scripts/
+  vendor-tlc.py                         # add / update / status vs TLC registry
 ```
+
+## Vendoring TLC skills
+
+```bash
+python3 scripts/vendor-tlc.py add <skill-name>
+python3 scripts/vendor-tlc.py update
+python3 scripts/vendor-tlc.py status
+```
+
+Commit the result, push, then on each machine: `/plugin update tlc@henrique-plugins`.

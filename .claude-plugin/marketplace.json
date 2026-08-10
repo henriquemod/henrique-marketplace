@@ -34,6 +34,11 @@
       "name": "spec-guard",
       "source": "./plugins/spec-guard",
       "description": "Keeps spec-driven scratch files out of the PR — commit them freely so a bad turn cannot lose the work, then have the agent's push blocked until they are untracked"
+    },
+    {
+      "name": "tlc",
+      "source": "./plugins/tlc",
+      "description": "Skills vendored from Tech Leads Club agent-skills — sync once here, every machine with this marketplace gets the same set"
     }
   ]
 }

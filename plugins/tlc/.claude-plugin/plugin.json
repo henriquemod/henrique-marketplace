@@ -1,0 +1,12 @@
+{
+  "name": "tlc",
+  "version": "1.0.0",
+  "description": "Skills vendored from tech-leads-club/agent-skills. Upstream versions and checksums are pinned in vendored.json.",
+  "license": "CC-BY-4.0",
+  "skills": [
+    "./skills"
+  ],
+  "author": {
+    "name": "Henrique Souza"
+  }
+}
