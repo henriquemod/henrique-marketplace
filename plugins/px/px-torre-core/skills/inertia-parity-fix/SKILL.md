@@ -4,7 +4,7 @@ description: Resolve ponta a ponta um ticket Jira sobre problema ou melhoria num
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza
-  version: 1.7.0
+  version: 1.8.0
 ---
 
 <!-- argument-hint: [a chave do ticket (DEVX-123) ou o link do Jira] -->
