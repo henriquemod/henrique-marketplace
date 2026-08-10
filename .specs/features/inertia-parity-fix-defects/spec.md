@@ -16,8 +16,8 @@ Explicitamente excluído. Documentado para evitar escopo crescente.
 
 | Feature | Reason |
 | --- | --- |
-| Reclassificar o banco `.../px` de "cópia" para "primário de produção ao vivo" | O dono do repo confirmou que a skill está correta: é cópia. O erro está no `CLAUDE.local.md` dele, que ele mesmo corrige. |
-| Corrigir o `CLAUDE.local.md` do px-torre-core | Outro repositório, e o dono já assumiu a correção. |
+| Reclassificar o banco `.../px` de "cópia" para "primário de produção ao vivo" | O dono do repo confirmou que a skill está correta: é cópia. O erro está no contexto local dele, que ele mesmo corrige. |
+| Corrigir o contexto local do px-torre-core | Outro repositório, e o dono já assumiu a correção. |
 | Reescrever os ~30 roteiros de captura para o `playwright` oficial | `playwright-cli` é o pacote npm `@playwright/cli` (Microsoft, v0.1.15) e está instalado nesta máquina; reescrever o protocolo troca uma linha de instalação por 30 edições sem ganho de comportamento. |
 | Flags `--host` / `--email` no script | O fallback de variável de ambiente já resolve os dois nomes usados na prática; flag é superfície de API sem demanda. |
 | Mover o script para o `bin/` do plugin (invocável por nome puro) | Funcionaria — o harness põe `<plugin>/bin` no PATH —, mas nenhum plugin do marketplace usa esse mecanismo, e o padrão `<skill-dir>/scripts/...` já está estabelecido pelo `tlc-spec-driven`. Reusar o padrão existente é o degrau mais baixo. |
@@ -32,7 +32,8 @@ Toda ambiguidade está resolvida ou registrada aqui.
 | Assumption / decision | Chosen default | Rationale | Confirmed? |
 | --- | --- | --- | --- |
 | `${CLAUDE_PLUGIN_ROOT}` não serve para o snippet de Bash | Instruir a resolver o diretório da skill (o harness injeta `Base directory for this skill:` no prompt) e escrever `<skill-dir>/scripts/...`, igual ao `tlc-spec-driven` | Verificado nesta sessão: `env` não tem `CLAUDE_PLUGIN_ROOT`, então `${CLAUDE_PLUGIN_ROOT}` expandiria para string vazia e o caminho ficaria pior que o atual | y |
-| As portas de banco divergem entre máquinas (51571/54926 aqui, 15432/15433 na Linux do relatório) | Remover **qualquer** número de porta de banco da skill e apontar o `CLAUDE.local.md` do repo, que o Claude Code já carrega automaticamente naquele projeto | Confirmado pelo dono: são túneis Teleport e a porta troca a cada conexão nova. Nenhum número escrito na skill sobrevive à próxima conexão; a skill já cita `CLAUDE.local.md` como autoridade em dois pontos | y |
+| As portas de banco divergem entre máquinas (51571/54926 aqui, 15432/15433 na Linux do relatório) | Remover **qualquer** número de porta de banco da skill e deixar a URL vir do contexto que o projeto já carrega na sessão, sem nomear de onde | Confirmado pelo dono: são túneis Teleport e a porta troca a cada conexão nova, então nenhum número escrito na skill sobrevive à próxima conexão. O contexto do projeto já chega na sessão sem a skill pedir | y |
+| O marketplace pode citar o arquivo de contexto particular do px-torre-core como fonte | Não pode: nenhum arquivo particular do repo é nomeado em nenhum lugar do marketplace, inclusive nas 2 menções que já existem hoje | Restrição do dono — para todos os efeitos este marketplace desconhece a existência daquele arquivo. A regra que a menção carregava (não spawnar subagente sem pedido) fica; a citação sai | y |
 | Porta do app (não é Teleport) | Manter a regra que já existe — derivar do `APP_URL` do `.env` da worktree — e mantê-la explícita, inclusive o anti-padrão de hardcodar a porta | Pedido do dono: "instrua o agente a utilizar a porta provisionada na worktree". A alocação a partir de 8100 é comportamento do `worktree-setup.sh`, não valor rotativo, e é o que justifica a regra | y |
 | Qual dos três desfechos de B5 adotar | (a) documentar a origem (`npm i -g @playwright/cli`) e trocar o desfecho do preflight de "pare e pergunte" para "instale e siga" | A evidência decidiu: o binário existe e é um pacote npm público. Perguntar ao usuário sobre uma instalação de um comando é o mesmo defeito que B5 aponta | y |
 | `--dry-run` hoje funciona sem credencial | Preservar: a validação de credencial roda em `main()` apenas no caminho que vai à rede | Regressão silenciosa em quem usa `--dry-run` para revisar o ADF antes de postar | y |
@@ -87,10 +88,11 @@ Toda ambiguidade está resolvida ou registrada aqui.
 
 **Acceptance Criteria**:
 
-1. The skill SHALL apontar o `CLAUDE.local.md` do repositório como fonte das URLs de banco prod e staging, sem repetir host, porta ou nome de base, e SHALL registrar que a porta é túnel Teleport e troca a cada conexão nova.
-2. WHERE a skill precisa da URL do app, ela SHALL mandar usar a porta provisionada da worktree (`APP_URL` do `.env`), mantendo o anti-padrão de hardcodar porta.
-3. WHEN um snippet da skill precisa de um valor derivado (raiz do repo, URL do app) THEN a skill SHALL escrevê-lo como um comando por linha cuja saída o agente lê e substitui, sem depender de variável de shell entre chamadas de ferramenta.
-4. The skill SHALL declarar explicitamente que cada chamada de Bash abre um shell novo, para que ninguém escreva um snippet que dependa de `export` da chamada anterior.
+1. The skill SHALL descrever prod e staging só pelo que não é local da máquina (prod é cópia read-only, staging é read-only, nunca DML), sem host, porta ou nome de base, e SHALL registrar que a porta é túnel Teleport e troca a cada conexão nova.
+2. The skill SHALL omitir o nome de qualquer arquivo de contexto particular do px-torre-core, inclusive nas duas menções que existem hoje, preservando a regra que elas carregavam.
+3. WHERE a skill precisa da URL do app, ela SHALL mandar usar a porta provisionada da worktree (`APP_URL` do `.env`), mantendo o anti-padrão de hardcodar porta.
+4. WHEN um snippet da skill precisa de um valor derivado (raiz do repo, URL do app) THEN a skill SHALL escrevê-lo como um comando por linha cuja saída o agente lê e substitui, sem depender de variável de shell entre chamadas de ferramenta.
+5. The skill SHALL declarar explicitamente que cada chamada de Bash abre um shell novo, para que ninguém escreva um snippet que dependa de `export` da chamada anterior.
 
 **Independent Test**: `grep` por `51571`, `54926` e por `$ROOT`/`$BASE` usados fora do comando que os define não retorna nada nos três arquivos da skill.
 
@@ -130,4 +132,5 @@ Toda ambiguidade está resolvida ou registrada aqui.
 - [ ] `python3 <skill-dir>/scripts/jira_evidence_comment.py --selfcheck` passa, cobrindo a derivação de host a partir de `JIRA_URL` e a mensagem de credencial faltante.
 - [ ] `grep -rn 'scripts/jira_evidence_comment.py'` na skill não retorna nenhuma ocorrência relativa ao repo.
 - [ ] `grep -rn '51571\|54926'` na skill não retorna nada.
+- [ ] Nenhum arquivo de contexto particular do px-torre-core é nomeado em nenhum arquivo deste marketplace (`grep -rniE 'local\.md'` vazio).
 - [ ] Nenhum desfecho do preflight manda perguntar ao usuário quando existe caminho de captura instalável.

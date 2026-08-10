@@ -22,6 +22,7 @@ Rodar a partir da raiz do repo (`$ROOT` = `henrique-marketplace`). `SK` abaixo �
 | Origem do playwright documentada | `grep -rn '@playwright/cli' $SK` |
 | Nenhuma pergunta por ferramenta instalável | `! grep -rniE 'pare e pergunte.*playwright'` no `$SK` |
 | Nenhuma porta de banco duplicada | `! grep -rnE '51571\|54926' $SK` |
+| Nenhum arquivo particular do repo nomeado | `! grep -rniE 'local\.md' plugins/px/px-torre-core` |
 | Nenhum estado de shell atravessando chamada | inspeção do diff: nenhum `$ROOT`/`$BASE` usado fora do comando que o define |
 
 ## Execution Plan
@@ -75,14 +76,14 @@ Dependências entre fases apontam sempre para trás. Dentro de cada fase as task
 **Tests**: none — markdown; a verificação é a inspeção do diff descrita no Gate.
 **Gate**: nenhum `$ROOT`/`$BASE`/`$COMMON` usado num comando diferente do que o define, e `grep -n 'worktree-setup.sh' references/evidence-collection.md` aparece antes da leitura do `APP_URL`.
 
-#### T5: Banco de dados pelo `CLAUDE.local.md`, não pela skill
+#### T5: Nada de valor local de máquina nem de arquivo particular do repo
 
 **Requirement**: IPFIX-07
-**Where**: `SKILL.md` e `references/evidence-collection.md` (tabela de Recursos fixos, prosa do Passo 6 e tabela do ambiente local)
+**Where**: `SKILL.md` e `references/evidence-collection.md` (tabela de Recursos fixos, prosa do Passo 6, tabela do ambiente local e as 2 linhas da regra de subagentes)
 **Depends on**: none
-**What**: remover host, porta e nome de base das URLs de prod e staging nos três pontos e apontar o `CLAUDE.local.md` do px-torre-core como fonte — o Claude Code já o carrega naquele projeto, e a porta é túnel Teleport que troca a cada conexão nova (confirmado pelo dono do repo). Preservar o que **não** é local da máquina e importa: prod é cópia read-only, staging é read-only, nunca DML. A porta do **app** não entra aqui: continua sendo a provisionada na worktree (`APP_URL` do `.env`), com o anti-padrão de hardcodar preservado.
+**What**: remover host, porta e nome de base das URLs de prod e staging nos três pontos — a porta é túnel Teleport e troca a cada conexão nova (confirmado pelo dono), então nenhum número escrito aqui sobrevive. Preservar o que **não** é local da máquina e importa: prod é cópia read-only, staging é read-only, nunca DML. Remover também o nome do arquivo de contexto particular do px-torre-core nas 2 linhas onde ele é citado hoje, **preservando a regra** que elas carregam (não spawnar subagente sem pedido; a coleta do Passo 5b é a exceção autorizada) — para este marketplace aquele arquivo não existe. A porta do **app** não entra aqui: continua sendo a provisionada na worktree (`APP_URL` do `.env`), com o anti-padrão de hardcodar preservado.
 **Tests**: none — markdown; a verificação é o grep do Gate.
-**Gate**: `! grep -rnE '51571|54926' plugins/px/px-torre-core/skills/inertia-parity-fix` e `grep -rn 'CLAUDE.local.md' plugins/px/px-torre-core/skills/inertia-parity-fix/SKILL.md` ≥ 1.
+**Gate**: `! grep -rnE '51571|54926' plugins/px/px-torre-core/skills/inertia-parity-fix` e `! grep -rniE 'local\.md' plugins/px/px-torre-core` (o padrão evita escrever o nome do arquivo aqui) e a regra de subagentes segue legível nos 2 pontos.
 
 ## Task Breakdown
 
