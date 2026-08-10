@@ -235,6 +235,15 @@ def _selfcheck():
         else:
             raise AssertionError("_creds() passou com o ambiente vazio")
 
+        # o .md não existe: se a credencial for checada antes, sai SystemExit; se for
+        # checada depois, sai FileNotFoundError e este selfcheck estoura — que é o ponto
+        try:
+            main(["prog", "DEVX-1", "/nao/existe/comentario.md"])
+        except SystemExit as e:
+            assert "falta no ambiente" in str(e), str(e)
+        else:
+            raise AssertionError("main() seguiu sem credencial")
+
         os.environ.update(JIRA_URL="https://motoristapx.atlassian.net/",
                           JIRA_USERNAME="a@b.c", JIRA_API_TOKEN="t")
         host, auth = _creds()
