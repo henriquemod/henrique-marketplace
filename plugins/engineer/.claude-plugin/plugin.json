@@ -1,6 +1,6 @@
 {
   "name": "engineer",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Engineering standards that hold regardless of stack. Injects a one-line test-principles reminder at session start; a test that cannot fail is worthless, and every new test must prove it fails against broken code.",
   "skills": [
     "./skills"
