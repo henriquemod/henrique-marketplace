@@ -9,6 +9,94 @@
       "author": "Felipe Rodrigues - github.com/felipfr",
       "license": "CC-BY-4.0",
       "vendoredAt": "2026-08-10"
+    },
+    "domain-analysis": {
+      "version": "unknown",
+      "contentHash": "5914beeaf1aa1fe57cd95cf0afb60ee1cccc58eedaddd123a43cad32d6a70077",
+      "path": "(architecture)/domain-analysis",
+      "author": "unknown",
+      "license": null,
+      "vendoredAt": "2026-08-10"
+    },
+    "legacy-migration-planner": {
+      "version": "1.0.0",
+      "contentHash": "e73e55256768767436943c8948da0d6a0667282c7195a47119841b5e76263d02",
+      "path": "(architecture)/legacy-migration-planner",
+      "author": "Felipe Rodrigues - github.com/felipfr",
+      "license": "CC-BY-4.0",
+      "vendoredAt": "2026-08-10"
+    },
+    "mermaid-studio": {
+      "version": "1.0.1",
+      "contentHash": "8a240b980cee9287a20ec6ea1e4837c5d6e43c756ab17fcebbf6b1087a609815",
+      "path": "(tooling)/mermaid-studio",
+      "author": "Felipe Rodrigues - github.com/felipfr",
+      "license": "CC-BY-4.0",
+      "vendoredAt": "2026-08-10"
+    },
+    "modular-decomposition": {
+      "version": "unknown",
+      "contentHash": "b536c1851c862516e5fc111502311343b952073a992ea07c9f8f9b42fbbc2a44",
+      "path": "(architecture)/modular-decomposition",
+      "author": "unknown",
+      "license": null,
+      "vendoredAt": "2026-08-10"
+    },
+    "modular-design-principles": {
+      "version": "unknown",
+      "contentHash": "d53fdca7ae18205376956c39a3a1729edfae843f63e5f2a6c5dd2c64ccd8a576",
+      "path": "(architecture)/modular-design-principles",
+      "author": "unknown",
+      "license": null,
+      "vendoredAt": "2026-08-10"
+    },
+    "perf-web-optimization": {
+      "version": "unknown",
+      "contentHash": "864bb35d6ec7e7755181886b57709b76d8b5da5181a6d8480cd412dd772f1ffb",
+      "path": "(performance)/perf-web-optimization",
+      "author": "unknown",
+      "license": null,
+      "vendoredAt": "2026-08-10"
+    },
+    "playwright-skill": {
+      "version": "unknown",
+      "contentHash": "9c45020d33af9ac2d44c89721f154c94bd73b9d8590117597b9a26920ff9cecc",
+      "path": "(web-automation)/playwright-skill",
+      "author": "unknown",
+      "license": null,
+      "vendoredAt": "2026-08-10"
+    },
+    "pr-review": {
+      "version": "1.0.0",
+      "contentHash": "c816839b2d787a3edfe6e7efe5604978218add52e570476b6df8d4242d8c127c",
+      "path": "(quality)/pr-review",
+      "author": "github.com/augusto-dmh",
+      "license": "CC-BY-4.0",
+      "vendoredAt": "2026-08-10"
+    },
+    "react-composition-patterns": {
+      "version": "1.0.0",
+      "contentHash": "171c6a35a0a74a6b37facf2a6e3883a02f53e3f2d429e6aa5834412c65d38dc7",
+      "path": "(architecture)/react-composition-patterns",
+      "author": "vercel",
+      "license": "MIT",
+      "vendoredAt": "2026-08-10"
+    },
+    "skill-architect": {
+      "version": "1.0.0",
+      "contentHash": "349b256153447631c3ed356996c3a62fec52493d07ba75e37b12c458f9fbf6bb",
+      "path": "(creation)/skill-architect",
+      "author": "Felipe Rodrigues - github.com/felipfr",
+      "license": "CC-BY-4.0",
+      "vendoredAt": "2026-08-10"
+    },
+    "web-quality-audit": {
+      "version": "1.0",
+      "contentHash": "8af5bd3453984bdcef903709b6ef0606b12ae1badb6dd5b5b382b930d2594d7c",
+      "path": "(quality)/web-quality-audit",
+      "author": "web-quality-skills",
+      "license": "MIT",
+      "vendoredAt": "2026-08-10"
     }
   }
 }

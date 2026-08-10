@@ -257,7 +257,7 @@ def cmd_status(_: argparse.Namespace) -> None:
         mark = "ok" if same else "UPDATE AVAILABLE"
         print(
             f"{name}: local {meta.get('version')} "
-            f"→ upstream {remote.get('version')} [{mark}]"
+            f"→ upstream {remote.get('version') or 'unknown'} [{mark}]"
         )
 
     problems = [
