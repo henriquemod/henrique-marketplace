@@ -1,10 +1,10 @@
 ---
 name: gh-communication
-description: Standard formats for writing GitHub communication — pull request review comments, PR descriptions, issue reports, and replies to review feedback. Use when posting a PR review, commenting on a diff, writing a PR body, filing a bug or feature request, or responding to reviewer feedback, including requests like "post this review", "comment on the PR", "write the PR description", "open an issue for this", or "reply to the review". Applies Conventional Comments labels, GitHub alerts, and committable suggestion blocks, and batches inline comments into a single submitted review. Not for performing the code review itself — use a review skill to find the issues, then this skill to write and post them.
+description: Standard formats for writing GitHub communication — pull request review comments, PR descriptions, issue reports, replies to review feedback — plus the API mechanics for fetching, reacting to, replying in and resolving review threads. Use when posting a PR review, commenting on a diff, writing a PR body, filing a bug or feature request, or responding to reviewer feedback, including requests like "post this review", "comment on the PR", "write the PR description", "open an issue for this", or "reply to the review". Applies Conventional Comments labels, GitHub alerts, and committable suggestion blocks, and batches inline comments into a single submitted review. Not for performing the code review itself, and not for judging which review findings deserve action — that is engineer pr-review-principles.
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza
-  version: 1.0.0
+  version: 1.1.0
 ---
 
 # GitHub Communication
@@ -29,9 +29,12 @@ A single exception: the user explicitly said to post without asking in this conv
 | Write the body of a PR being opened | `references/templates.md` → PR descriptions |
 | File a bug or a feature request | `references/templates.md` → Issues |
 | Reply to reviewer feedback, resolve a thread, report what changed | `references/templates.md` → Review replies |
+| Fetch the review on a PR, react, reply in a thread, resolve it | `references/review-threads.md` — the API mechanics |
 | Unsure whether a markdown construct renders on GitHub | `references/github-markdown.md` |
 
-Read `references/templates.md` only when the request is one of the last three rows. The PR review path below is self-contained.
+Read a reference file only when the request matches its row. The PR review path below is self-contained.
+
+Deciding *which* review findings are real and what to do about each one is `engineer:pr-review-principles`, not this skill. This one covers the wording and the API calls.
 
 ---
 

@@ -21,10 +21,11 @@ A personal Claude Code plugin marketplace.
   - Books are grouped under product design, software design, systems architecture, people and process, and mental models.
   - See the [complete knowledgebase catalog](./plugins/knowledgebase/README.md).
 - **[utils](./plugins/utils)** — Utility skills for day-to-day development workflows.
-  - `gh-communication` — Standard formats for PR reviews, PR descriptions, issues, and review replies.
+  - `gh-communication` — Standard formats for PR reviews, PR descriptions, issues, and review replies, plus the API mechanics for review threads.
 - **[engineer](./plugins/engineer)** — Engineering standards that hold regardless of stack. Depends on `utils`.
   - `test-principles` — The standard for writing and judging tests; a test that cannot fail is worthless.
   - `pr-principles` — The standard for opening a PR: title convention, branch name, and a description a reviewer can act on.
+  - `pr-review-principles` — The standard for triaging the review on your own PR: discard the automation noise, judge every finding on the code, answer before the push.
   - Session-start hook injecting a one-line pointer to the test standard.
 - **[px-torre-core](./plugins/px/px-torre-core)** — Company-specific skills for the `px-torre-core` repo. Depends on `engineer`.
   - `inertia-parity-fix` — End-to-end flow for a Jira ticket on a screen already migrated to Inertia (V2), from decoding the product request to the PR and ticket triage.
@@ -57,6 +58,7 @@ plugins/
     skills/
       test-principles/
       pr-principles/
+      pr-review-principles/
   px/                                   # company-specific plugins
     px-torre-core/
       .claude-plugin/plugin.json        # depends on engineer

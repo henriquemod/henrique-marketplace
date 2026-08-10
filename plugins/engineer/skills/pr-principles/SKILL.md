@@ -160,7 +160,7 @@ What the user reads afterwards, and nothing more:
 
 ## Out of scope
 
-Not this skill's job, and not to be done uninvited: squashing, rebasing or any history rewrite; rewriting commit messages; critiquing the size of the diff; replying to review comments or resolving threads (that is `pr-review-triage` and `utils:gh-communication`); keeping spec scratch files out of the push (`spec-guard` already gates that).
+Not this skill's job, and not to be done uninvited: squashing, rebasing or any history rewrite; rewriting commit messages; critiquing the size of the diff; replying to review comments or resolving threads (that is `Skill(engineer:pr-review-principles)`); keeping spec scratch files out of the push (`spec-guard` already gates that).
 
 ## Anti-patterns
 
