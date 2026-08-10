@@ -35,8 +35,8 @@ def _creds():
 
     Aceita tanto os nomes originais quanto os que o ambiente do px expõe de fato:
     JIRA_URL no lugar de JIRA_HOST (esquema e barra final saem) e JIRA_USERNAME no
-    lugar de JIRA_EMAIL. Falha aqui é legível de propósito — quem chama isto no topo
-    de main() troca um KeyError no meio do upload por uma linha que diz o que falta.
+    lugar de JIRA_EMAIL. Chame no topo de main(): a saída legível só vale se vier
+    antes de abrir arquivo ou montar multipart.
     """
     host = os.environ.get("JIRA_HOST") or re.sub(
         r"^https?://|/+$", "", os.environ.get("JIRA_URL", ""))
@@ -235,8 +235,8 @@ def _selfcheck():
         else:
             raise AssertionError("_creds() passou com o ambiente vazio")
 
-        # o .md não existe: se a credencial for checada antes, sai SystemExit; se for
-        # checada depois, sai FileNotFoundError e este selfcheck estoura — que é o ponto
+        # o .md não existe de propósito: credencial checada antes sai SystemExit;
+        # checada depois sai FileNotFoundError e derruba o selfcheck
         try:
             main(["prog", "DEVX-1", "/nao/existe/comentario.md"])
         except SystemExit as e:
