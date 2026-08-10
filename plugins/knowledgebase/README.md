@@ -11,18 +11,24 @@ Don't know which book applies? Run `/oracle <what you're trying to do>`. It rout
 | Category | Skill | Reach for it when… | Skip it when… |
 | --- | --- | --- | --- |
 | product-design | [atomic-design](#atomic-design) | Design systems, pattern libraries, component hierarchy (atoms→pages), style guides, design-system workflow and governance | Usability/interaction diagnosis (use Norman), code-level design (use Ousterhout/Fowler), delivery metrics (use Accelerate) |
+| product-design | [building-design-systems](#building-design-systems) | Design-system buy-in, ROI, design language, implementation, measurement, maintenance, and UX debt | Component taxonomy (use Frost), interaction usability (use Norman), or screen-level visual polish (use Refactoring UI) |
 | product-design | [design-of-everyday-things](#design-of-everyday-things) | Usability, interaction design, human error, discoverability | Pure code structure with no user-facing behavior |
 | product-design | [design-systems](#design-systems) | Design language foundations: functional/perceptual patterns, design principles, naming and shared language, pattern-library governance, strict/loose/modular/centralized trade-offs | Component hierarchy mechanics (use Frost's atomic-design), usability diagnosis (use Norman), code-level design (use Ousterhout/Fowler) |
+| product-design | [refactoring-ui](#refactoring-ui) | Hands-on visual hierarchy, spacing, typography, color, depth, imagery, and UI polish | Interaction behavior (use Norman), design-system governance (use Kholmatova/Vesselov), or non-visual product decisions |
 | software-design | [design-patterns](#design-patterns) | Choosing/naming GoF patterns: object creation, composition, wrapping, undo, notification, interchangeable algorithms, look-alike disambiguation | Refactoring mechanics toward a pattern (use Fowler), module-depth strategy (use Ousterhout), domain modeling (use Evans) |
 | software-design | [domain-driven-design](#domain-driven-design) | Domain modeling, ubiquitous language, aggregates/entities/value objects, bounded contexts, strategic design | Data infrastructure (use Kleppmann), refactoring mechanics (use Fowler), UX (use Norman) |
+| software-design | [enterprise-application-patterns](#enterprise-application-patterns) | Enterprise layering, domain-logic organization, ORM mapping, web presentation, distribution, concurrency, and session state | Domain discovery (use Evans), safe structural change (use Fowler/Feathers), or distributed data-system internals (use Kleppmann) |
 | software-design | [fowler-refactoring](#fowler-refactoring) | Code smells, safe structural edits, smell→fix mechanics | Greenfield architecture, UX critique, or a rewrite you already chose |
 | software-design | [philosophy-of-software-design](#philosophy-of-software-design) | Module boundaries, complexity, interfaces, comments/naming strategy | Step-by-step refactoring moves (use Fowler) or product UX (use Norman) |
 | software-design | [pragmatic-programmer](#pragmatic-programmer) | Day-to-day craft judgment: DRY, decoupling, debugging, testing, estimating, team practice | Deep module/complexity theory (use Ousterhout) or named refactoring mechanics (use Fowler) |
+| software-design | [working-with-legacy-code](#working-with-legacy-code) | Changing untested code safely: seams, characterization tests, dependency breaking, sprout/wrap techniques, and monster methods | Code already protected by tests (use Fowler), greenfield design, or a rewrite you have already justified |
 | systems-architecture | [designing-data-intensive-applications](#designing-data-intensive-applications) | Databases, replication, partitioning, transactions, consistency, batch/stream pipelines | Code-level design (use Ousterhout/Fowler), UX (use Norman), or project management (use Brooks) |
 | systems-architecture | [release-it](#release-it) | Production stability/capacity: circuit breakers, bulkheads, timeouts, outage diagnosis, SLAs, monitoring, zero-downtime releases | Code-level design (use Ousterhout/Fowler), data-store internals (use Kleppmann), delivery metrics/culture (use Accelerate) |
 | people-process | [accelerate](#accelerate) | DevOps metrics, delivery performance, CI/CD adoption, DORA capabilities, transformation strategy | Code-level design (use Ousterhout/Fowler), team sociology without delivery focus (use DeMarco/Lister) |
 | people-process | [mythical-man-month](#mythical-man-month) | Scheduling, estimating, team organization, project management, conceptual integrity | Code-level design or refactoring (use Ousterhout/Fowler), UX (use Norman) |
 | people-process | [peopleware](#peopleware) | Team jell, hiring, turnover, workspace/flow, schedule pressure, meetings, org change | Scheduling laws and architecture (use Brooks), code-level design (use Ousterhout/Fowler), UX (use Norman) |
+| people-process | [shape-up](#shape-up) | Shaping work, appetites, pitches, betting tables, six-week cycles, scopes, hill charts, and scope hammering | Delivery-performance measurement (use Accelerate), conventional backlog planning, or code-level design |
+| people-process | [software-engineering-at-google](#software-engineering-at-google) | Long-lived software practices at scale: culture, leadership, code review, testing, deprecation, monorepos, CI/CD, and large changes | Small-project tactics with no scaling pressure, product discovery, or implementation-specific API guidance |
 | mental-models | [thinking-in-systems](#thinking-in-systems) | Feedback loops, incentives, system archetypes/traps, leverage points, org and policy dynamics | Code-level design (use Ousterhout/Fowler), data infrastructure (use Kleppmann), UX (use Norman) |
 
 ---
@@ -47,6 +53,27 @@ Don't know which book applies? Run `/oracle <what you're trying to do>`. It rout
 - The problem is usability or interaction behavior, not system structure (use Norman)
 - You need code-level design or refactoring mechanics (use Ousterhout/Fowler)
 - You need current tooling specifics (2016-era; Pattern Lab examples date, container queries have since shipped — principles transfer)
+
+---
+
+### building-design-systems
+
+**Book:** *Building Design Systems: Unify User Experiences through a Shared Design Language* — Sarrah Vesselov & Taurie Davis
+
+**Skill:** [skills/product-design/building-design-systems](./skills/product-design/building-design-systems/SKILL.md)
+
+**About.** Treat a design system as a product spanning layout, styles, components, regions, content, and usability. Covers stakeholder buy-in and ROI, design language as lexicon plus grammar, interface inventories, incremental implementation, measurement, maintenance, and UX debt.
+
+**Consult when**
+- Making the business case for a design system or measuring its return
+- Defining a shared design language, principles, guidelines, and contextual rules
+- Planning an interface inventory, initial component library, or incremental rollout
+- Establishing ownership, maintenance, adoption, and UX-debt practices
+
+**Skip when**
+- You need component hierarchy and pattern-library workflow mechanics (use Frost)
+- The problem is interaction usability rather than system consistency (use Norman)
+- You need screen-level visual hierarchy and polish (use Refactoring UI)
 
 ---
 
@@ -91,6 +118,27 @@ Don't know which book applies? Run `/oracle <what you're trying to do>`. It rout
 
 ---
 
+### refactoring-ui
+
+**Book:** *Refactoring UI* — Adam Wathan & Steve Schoger
+
+**Skill:** [skills/product-design/refactoring-ui](./skills/product-design/refactoring-ui/SKILL.md)
+
+**About.** Practical visual-design decisions for developers: feature-first design, constrained scales, hierarchy, spacing, typography, color, depth, imagery, and finishing details. Turns vague polish work into concrete choices.
+
+**Consult when**
+- A UI looks weak, cramped, flat, inconsistent, or visually unclear
+- Building reusable scales for spacing, type, color, shadows, and radius
+- Improving hierarchy, action emphasis, text alignment, or responsive widths
+- Polishing empty states, images, borders, depth, and finishing details
+
+**Skip when**
+- The issue is interaction behavior or conceptual models (use Norman)
+- You need design-system governance and adoption (use Kholmatova or Vesselov)
+- You need product discovery or code architecture
+
+---
+
 ## software-design
 
 ### design-patterns
@@ -130,6 +178,27 @@ Don't know which book applies? Run `/oracle <what you're trying to do>`. It rout
 - The domain is trivial CRUD — Evans himself says the machinery isn't worth it there
 - You need data-infrastructure trade-offs (use Kleppmann) or step-by-step refactoring mechanics (use Fowler)
 - The problem is user-facing interaction design (use Norman)
+
+---
+
+### enterprise-application-patterns
+
+**Book:** *Patterns of Enterprise Application Architecture* — Martin Fowler
+
+**Skill:** [skills/software-design/enterprise-application-patterns](./skills/software-design/enterprise-application-patterns/SKILL.md)
+
+**About.** A catalog and decision framework for enterprise applications: presentation, domain, and data-source layers; domain-logic organization; object-relational mapping; web presentation; distribution; offline concurrency; session state; and supporting base patterns.
+
+**Consult when**
+- Choosing Transaction Script, Domain Model, Table Module, or Service Layer
+- Designing persistence with gateways, Active Record, Data Mapper, Unit of Work, or repositories
+- Selecting web-controller, view, session-state, or offline-locking patterns
+- Crossing process boundaries with Remote Facades and Data Transfer Objects
+
+**Skip when**
+- You need to discover domain boundaries and language (use Evans)
+- You need behavior-preserving refactoring or seams around untested code (use Fowler or Feathers)
+- You need distributed database internals and consistency models (use Kleppmann)
 
 ---
 
@@ -191,6 +260,27 @@ Don't know which book applies? Run `/oracle <what you're trying to do>`. It rout
 - You need deep module/interface design theory (use Ousterhout)
 - You need a specific behavior-preserving refactoring recipe (use Fowler)
 - The problem is user-facing interaction design (use Norman)
+
+---
+
+### working-with-legacy-code
+
+**Book:** *Working Effectively with Legacy Code* — Michael C. Feathers
+
+**Skill:** [skills/software-design/working-with-legacy-code](./skills/software-design/working-with-legacy-code/SKILL.md)
+
+**About.** Change code without tests by first creating feedback. Covers seams, dependency breaking, characterization tests, sensing and separation, sprout and wrap techniques, effect sketches, and conservative strategies for large classes and monster methods.
+
+**Consult when**
+- You must change untested code safely
+- Dependencies prevent a class or method from entering a test harness
+- You need characterization tests, seams, or an interception point
+- A large class, monster method, or slow build makes every change risky
+
+**Skip when**
+- Tests already protect the behavior and you need a named structural move (use Fowler)
+- You are designing a greenfield system
+- You have already justified and funded a full rewrite
 
 ---
 
@@ -299,6 +389,48 @@ Don't know which book applies? Run `/oracle <what you're trying to do>`. It rout
 - You need scheduling laws, conceptual integrity, or architecture/team structure mechanics (use Brooks)
 - The question is code-level design or refactoring (use Ousterhout/Fowler)
 - You want systems-dynamics modeling of the org rather than management practice (use Meadows)
+
+---
+
+### shape-up
+
+**Book:** *Shape Up: Stop Running in Circles and Ship Work that Matters* — Ryan Singer
+
+**Skill:** [skills/people-process/shape-up](./skills/people-process/shape-up/SKILL.md)
+
+**About.** A fixed-time, variable-scope product-development method. Shape rough, solved, and bounded pitches; bet instead of maintaining a backlog; give small teams whole projects; track unknowns with hill charts; and hammer scope to ship within six-week cycles.
+
+**Consult when**
+- Turning a raw idea into a bounded pitch with an explicit appetite
+- Replacing estimates and backlogs with bets and fixed cycles
+- Helping autonomous teams discover scopes and vertical slices
+- Diagnosing stalled work with hill charts or cutting scope without moving the deadline
+
+**Skip when**
+- You need delivery-performance metrics and organizational research (use Accelerate)
+- Your organization requires a conventional backlog and fixed scope
+- The problem is code architecture or implementation detail
+
+---
+
+### software-engineering-at-google
+
+**Book:** *Software Engineering at Google* — Titus Winters, Tom Manshreck & Hyrum Wright
+
+**Skill:** [skills/people-process/software-engineering-at-google](./skills/people-process/software-engineering-at-google/SKILL.md)
+
+**About.** Software engineering as programming integrated over time and scale. Covers team culture, knowledge sharing, leadership, productivity measurement, code review, documentation, testing, deprecation, version control, build systems, static analysis, dependency management, large-scale changes, CI, and delivery.
+
+**Consult when**
+- Designing practices for long-lived code or a growing engineering organization
+- Improving code review, documentation, testing strategy, or knowledge sharing
+- Managing deprecation, dependency upgrades, monorepos, or large-scale changes
+- Reasoning about CI/CD, build reproducibility, leadership, or engineering metrics
+
+**Skip when**
+- The project is short-lived and has no scaling pressure
+- You need product discovery or interaction design
+- You need current tool-specific setup instructions rather than durable principles
 
 ---
 

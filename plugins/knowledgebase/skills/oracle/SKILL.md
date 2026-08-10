@@ -29,7 +29,9 @@ KB="<skill base directory>/../.."          # e.g. .../plugins/knowledgebase
 ls -d "$KB"/skills/*/*/ | sed "s|.*/skills/||"
 ```
 
-If no base directory was stated, find it: `find ~/.claude/plugins ~/Development -path "*knowledgebase/skills/oracle" -type d 2>/dev/null | head -1`, then take its parent's parent.
+If no base directory was stated, stop and ask the host to expose the loaded skill's
+base directory. Do not search guessed home-directory paths or silently select one
+of multiple plugin copies.
 
 That `ls` is the authoritative book set. **Never route from a remembered list of titles** — books get added, and a stale mental catalog is exactly the failure this skill exists to prevent. The `*/*/` glob returns books only; the oracle's own directory sits one level shallower and is excluded for free.
 
@@ -113,7 +115,7 @@ ls "$KB"/skills/systems-architecture/release-it/chapters/ch05*
 
 ## Step 5 — rank, and say the uncomfortable parts
 
-**Rank.** Exactly one primary: the book that reframes the problem, not the one with the most hits. Support books get an explicit condition ("read only if the seam turns out to be a domain boundary"). List a **Skip** only for a candidate the user would plausibly have reached for themselves, with the one clause that rules it out.
+**Rank.** When recommending books, choose exactly one primary: the book that reframes the problem, not the one with the most hits. Support books get an explicit condition ("read only if the seam turns out to be a domain boundary"). A non-book skill may be primary only when it beats every book; it does not need a chapter citation. List a **Skip** only for a candidate the user would plausibly have reached for themselves, with the one clause that rules it out.
 
 **Name conflicts.** When two picks disagree, surface the tension and say which wins here. Real examples: Ousterhout's design-it-twice vs the YAGNI reflex; Evans's own "trivial CRUD isn't worth the machinery"; Fowler's small behavior-preserving steps vs Brooks's plan-to-throw-one-away; Frost's component hierarchy vs Kholmatova's merge-or-split-by-purpose. A tension named is worth more than a third book.
 
@@ -148,12 +150,12 @@ Load these and work the problem? Or re-run `/oracle <narrower goal>`.
 
 Rules:
 
-- **Primary** — exactly one, always with a chapter or cheatsheet section. Never a bare book name.
+- **Primary** — exactly one recommendation unless the verdict is "no book at all." A book always includes a chapter or cheatsheet section; a non-book skill does not.
 - **Because lines** — one sentence, about *their* situation. "Nothing in the call path bounds time" routes; "covers stability patterns and capacity" is the README blurb read back at them.
 - **Support** — zero to two, each with the condition that makes it worth reading.
 - **Skip** — zero to two, only for plausible wrong guesses. Omit the row entirely when there are none.
 - **Tension**, **Gap** — only when real. Both are noise when manufactured.
-- Display names as `/<book>`; the last line is always the ask.
+- Display book and skill names as `/<name>`; the last line is always the ask.
 
 ## Step 7 — after the go-ahead
 
@@ -193,10 +195,10 @@ Result: honest gap. Norman's ch06 as support only, for the constraints-and-feedb
 
 - **Five books.** The ranking is the product. Three is the ceiling; two is usually better.
 - **Bare book names.** "Read Kleppmann" is what the user could already do. Chapter or cheatsheet section, always.
-- **Routing from memory.** Fourteen titles are guessable today and wrong in a month. `ls` first, every time.
+- **Routing from memory.** Today's titles are guessable and wrong after the next addition. `ls` first, every time.
 - **Invented citations.** A chapter title or cheatsheet heading that was inferred rather than read. Plausible and wrong is worse here than vague and right.
 - **Blurb as rationale.** Reading the README's *About* line back is not a reason; it's the thing they'd have read anyway.
-- **The full sweep.** Reading all 14 `SKILL.md` files to decide costs more than the answer is worth and gets worse as the library grows. Chooser first, then grep, then read only what was picked.
+- **The full sweep.** Reading every `SKILL.md` file to decide costs more than the answer is worth and gets worse as the library grows. Chooser first, then grep, then read only what was picked.
 - **Loading before the ask.** Rule 0. The card is the turn.
 - **Forcing a match.** A 60%-relevant book with a confident rationale is the most expensive output this skill can produce.
 - **Routing to a book when the answer is in the repo.** If two greps settle it, say that instead.
