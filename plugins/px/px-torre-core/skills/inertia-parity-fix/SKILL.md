@@ -31,11 +31,14 @@ A regra que define esta skill: **você não conhece a regra de negócio — o c�
 | PR | `Skill(engineer:pr-principles)` — ele manda em título, branch, template e abertura |
 | Implementação de escopo maior | skill `/tlc-spec-driven` — ver o Gate de complexidade antes do Passo 4 |
 | Triagem do Jira (pós-PR) | `lookupJiraAccountId`, `editJiraIssue` (assignee), `getTransitionsForJiraIssue`, `transitionJiraIssue` — todos `cloudId: motoristapx.atlassian.net`, schemas deferred (`ToolSearch` primeiro) |
-| Comentário com evidência | `scripts/jira_evidence_comment.py` — REST, não MCP: só ele embute a imagem **dentro** do comentário |
+| Comentário com evidência | `<skill-dir>/scripts/jira_evidence_comment.py` — REST, não MCP: só ele embute a imagem **dentro** do comentário |
+| Credenciais do Jira | `JIRA_API_TOKEN` + host (`JIRA_HOST` **ou** `JIRA_URL`) + e-mail (`JIRA_EMAIL` **ou** `JIRA_USERNAME`) — o script aceita os dois nomes de cada e já encontra tudo no ambiente |
 | Dono do ticket | **Henrique Souza** (`henrique.souza@px.center`) — resolva o accountId com `lookupJiraAccountId` |
 | URL do app | **derive de `$ROOT/.env`**, nunca hardcode — cada worktree ganha porta própria (`worktree-setup.sh` aloca a partir de 8100); só o checkout principal é `:8080` |
 | Login local | `<APP_URL>/torrepx/login` com `admin@motoristapx.com.br` / `PX123456` (seed canônico, `database/seeds/CanonicalSeedConstants.php`) |
 | QA / captura de tela | `playwright-cli` (global) — protocolo em `references/evidence-collection.md`, ver Passo 5b |
+
+`<skill-dir>` acima é o diretório **desta skill** — o harness o injeta no prompt como `Base directory for this skill:`. Use-o em todo caminho de script que veio com a skill: `scripts/…` sozinho resolve contra o repositório de trabalho, onde esses arquivos não existem, e `${CLAUDE_PLUGIN_ROOT}` não existe no ambiente do Bash (expandiria para vazio). Script **do projeto** é o contrário: `scripts/run-phpstan.sh` e `scripts/worktree-setup.sh` são relativos ao repo e ficam como estão.
 
 Regra do projeto: **não spawnar subagentes** a menos que o usuário peça (CLAUDE.local.md). Exceção única e já autorizada: o coletor de evidências do Passo 5b — invocar esta skill *é* o pedido. Nenhum outro subagente sem o usuário mandar.
 
@@ -198,7 +201,7 @@ Com o PR aberto, faça a triagem do ticket (esta é a nova rotina padrão; não 
 3. **Comentário de report com a evidência embutida.** Escreva o texto num `.md` e poste com o script — ele sobe os arquivos, embute as imagens **dentro** do comentário e devolve o link:
 
    ```bash
-   scripts/jira_evidence_comment.py <TICKET> comentario.md .playwright-cli/evidence/<TICKET>/*
+   python3 <skill-dir>/scripts/jira_evidence_comment.py <TICKET> comentario.md .playwright-cli/evidence/<TICKET>/*
    ```
 
    **Não** use `addCommentToJiraIssue` do MCP quando houver evidência: ele posta markdown mas não embute mídia, e a prova acaba órfã no painel de Anexos, longe do report que ela sustenta. O MCP só serve para comentário sem evidência. Detalhes e armadilhas da API em `references/evidence-collection.md`.

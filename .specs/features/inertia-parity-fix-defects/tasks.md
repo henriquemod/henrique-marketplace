@@ -47,7 +47,7 @@ Dependências entre fases apontam sempre para trás. Dentro de cada fase as task
 
 ### Phase 2 — Como a skill manda invocar
 
-#### T2: Caminho do script resolvido pelo diretório da skill
+#### T2: Caminho do script resolvido pelo diretório da skill ✅
 
 **Requirement**: IPFIX-01
 **Where**: `SKILL.md` e `references/evidence-collection.md` (mesma edição espelhada nos 2 arquivos — separar em dois commits deixaria a documentação incoerente no meio)

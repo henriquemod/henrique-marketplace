@@ -110,7 +110,7 @@ Toda ambiguidade está resolvida ou registrada aqui.
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| IPFIX-01 | P1: Postar em uma chamada (B1) | Tasks | Pending |
+| IPFIX-01 | P1: Postar em uma chamada (B1) | T2 | Implementing |
 | IPFIX-02 | P1: Postar em uma chamada (B2) | T1 | Implementing |
 | IPFIX-03 | P1: Postar em uma chamada (B3) | T1 | Implementing |
 | IPFIX-04 | P1: Postar em uma chamada (B4) | T1 | Implementing |

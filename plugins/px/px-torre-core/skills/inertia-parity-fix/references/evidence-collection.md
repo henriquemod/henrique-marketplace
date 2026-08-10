@@ -206,9 +206,11 @@ NÃO COBERTO
 Anexo solto no painel de Anexos é arquivo perdido: quem lê o ticket vê o report num lugar e a prova em outro. A evidência vale quando está **dentro do comentário**, logo abaixo do texto que ela sustenta. É isso que o script faz.
 
 ```bash
-scripts/jira_evidence_comment.py <TICKET> comentario.md .playwright-cli/evidence/<TICKET>/*
-scripts/jira_evidence_comment.py --dry-run <TICKET> comentario.md ...   # imprime o ADF, não posta
+python3 <skill-dir>/scripts/jira_evidence_comment.py <TICKET> comentario.md .playwright-cli/evidence/<TICKET>/*
+python3 <skill-dir>/scripts/jira_evidence_comment.py --dry-run <TICKET> comentario.md ...   # imprime o ADF, não posta
 ```
+
+`<skill-dir>` é o diretório desta skill (o harness o injeta no prompt como `Base directory for this skill:`); `scripts/…` sozinho procuraria no repositório de trabalho, onde o script não existe. As credenciais já estão no ambiente e o script aceita os dois nomes de cada uma: host em `JIRA_HOST` ou `JIRA_URL`, e-mail em `JIRA_EMAIL` ou `JIRA_USERNAME`, mais `JIRA_API_TOKEN` — então isto é **uma** chamada, sem `export` antes e sem wrapper em arquivo temporário.
 
 Escreva o texto do comentário num `.md` (regras de tom no Passo 6 da skill), passe os arquivos, e ele sobe tudo, embute as imagens no corpo e posta. Imagem entra inline no fim do comentário; `.txt` e afins vão para o painel, que é o certo para eles. Ele imprime o link direto do comentário criado.
 
