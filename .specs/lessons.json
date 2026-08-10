@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "promote_threshold": 2,
+  "window_days": 45,
+  "quarantine_threshold": 2,
+  "next_id": 3,
+  "lessons": [
+    {
+      "id": "L-001",
+      "key": "surviving_mutant::quando um ac exige ordem validar antes de abrir arquivo checar antes de gravar escreva uma assertion que exercite o caminho na ordem errada uma execucao manual bem sucedida nao distingue as duas ordens e o mutante sobrevive",
+      "text": "Quando um AC exige ORDEM (validar antes de abrir arquivo, checar antes de gravar), escreva uma assertion que exercite o caminho na ordem errada — uma execução manual bem-sucedida não distingue as duas ordens e o mutante sobrevive.",
+      "signal": "surviving_mutant",
+      "scope": "scripts",
+      "status": "candidate",
+      "features": [
+        "inertia-parity-fix-defects"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "M3 jira_evidence_comment.py:180 (scripts)"
+      ],
+      "created": "2026-08-10T23:29:40Z",
+      "last_seen": "2026-08-10T23:29:40Z"
+    },
+    {
+      "id": "L-002",
+      "key": "spec_precision_gap::ac sobre um modo de execucao dry run check flag que desliga rede precisa de assertion propria provar por execucao manual deixa o modo livre para regredir sem que nenhum gate perceba",
+      "text": "AC sobre um modo de execução (--dry-run, --check, flag que desliga rede) precisa de assertion própria: provar por execução manual deixa o modo livre para regredir sem que nenhum gate perceba.",
+      "signal": "spec_precision_gap",
+      "scope": "scripts",
+      "status": "candidate",
+      "features": [
+        "inertia-parity-fix-defects"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "IPFIX-04 (scripts)"
+      ],
+      "created": "2026-08-10T23:29:46Z",
+      "last_seen": "2026-08-10T23:29:46Z"
+    }
+  ]
+}

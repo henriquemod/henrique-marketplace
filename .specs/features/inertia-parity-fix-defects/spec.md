@@ -110,14 +110,14 @@ Toda ambiguidade está resolvida ou registrada aqui.
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| IPFIX-01 | P1: Postar em uma chamada (B1) | T2 | Implementing |
-| IPFIX-02 | P1: Postar em uma chamada (B2) | T1 | Implementing |
-| IPFIX-03 | P1: Postar em uma chamada (B3) | T1 | Implementing |
-| IPFIX-04 | P1: Postar em uma chamada (B4) | T1 | Implementing |
-| IPFIX-05 | P1: Preflight capaz (B5) | T3 | Implementing |
-| IPFIX-06 | P1: Preflight capaz (B7) | T4 | Implementing |
-| IPFIX-07 | P2: Documentação (B6) | T5 | Implementing |
-| IPFIX-08 | P2: Documentação (B8) | T4 | Implementing |
+| IPFIX-01 | P1: Postar em uma chamada (B1) | T2 | ✅ Verified |
+| IPFIX-02 | P1: Postar em uma chamada (B2) | T1 | ✅ Verified |
+| IPFIX-03 | P1: Postar em uma chamada (B3) | T1 | ✅ Verified |
+| IPFIX-04 | P1: Postar em uma chamada (B4) | T1 | ✅ Verified |
+| IPFIX-05 | P1: Preflight capaz (B5) | T3 | ✅ Verified |
+| IPFIX-06 | P1: Preflight capaz (B7) | T4 | ✅ Verified |
+| IPFIX-07 | P2: Documentação (B6) | T5 | ✅ Verified |
+| IPFIX-08 | P2: Documentação (B8) | T4 | ✅ Verified |
 
 **ID format:** `IPFIX-[NUMBER]`
 
