@@ -34,10 +34,12 @@ A personal Claude Code plugin marketplace.
   - Session-start hook injecting the comment standard, and a stop hook that reviews every comment written.
   - `comment-review` — Judges the comments in a diff, branch, or PR.
   - `comment-audit` — Repo-wide sweep for comment debt, ranked by cost to a future reader.
-- **[tlc](./plugins/tlc)** — 12 skills vendored from [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills). Third-party, mixed licenses, not MIT — see [LICENSE](./LICENSE).
-  - `tlc-spec-driven` — Spec → Design → Tasks → Execute, with Python validation gates.
-  - Architecture — `domain-analysis`, `modular-decomposition`, `modular-design-principles`, `legacy-migration-planner`, `react-composition-patterns`.
-  - Quality and tooling — `pr-review`, `web-quality-audit`, `perf-web-optimization`, `playwright-skill`, `mermaid-studio`, `skill-architect`.
+- **[tlc](./plugins/tlc)** — 12 skills vendored from [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills), grouped under their upstream category. Third-party, mixed licenses, not MIT — see [LICENSE](./LICENSE).
+  - `architecture` — `domain-analysis`, `modular-decomposition`, `modular-design-principles`, `legacy-migration-planner`, `react-composition-patterns`.
+  - `development` — `tlc-spec-driven`, Spec → Design → Tasks → Execute with Python validation gates.
+  - `quality`, `performance` — `pr-review`, `web-quality-audit`, `perf-web-optimization`.
+  - `creation`, `tooling`, `web-automation` — `skill-architect`, `mermaid-studio`, `playwright-skill`.
+  - The category is a folder, not a namespace — skills are still invoked as `/tlc:<skill>`.
   - Note the overlap: TLC's `pr-review` posts inline comments via `gh`, while `engineer`'s `pr-review-principles` is the standard for triaging your own PR. Different jobs, similar trigger.
   - See the [plugin README](./plugins/tlc/README.md) for per-skill notes and caveats.
   - Add/update with `python3 scripts/vendor-tlc.py`, which bumps the plugin's PATCH itself so syncs actually reach other machines.
@@ -80,9 +82,16 @@ plugins/
       comment-review/
       comment-audit/
   tlc/
-    .claude-plugin/plugin.json
+    .claude-plugin/plugin.json          # names each category; a path is scanned one level deep
     vendored.json                       # pins (version + contentHash + license)
-    skills/                             # 12 skills vendored from TLC upstream
+    skills/                             # 12 skills, grouped by upstream category
+      architecture/
+      creation/
+      development/
+      performance/
+      quality/
+      tooling/
+      web-automation/
 scripts/
   vendor-tlc.py                         # add / update / status vs TLC registry
 ```

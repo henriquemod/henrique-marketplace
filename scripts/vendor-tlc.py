@@ -97,8 +97,14 @@ def download_skill(skill: dict) -> dict[str, bytes]:
     return files
 
 
-def write_skill(name: str, files: dict[str, bytes]) -> Path:
-    dest = SKILLS_DIR / name
+def skill_dir(entry: dict, name: str) -> Path:
+    """Upstream lays its catalog out as '(category)/skill'. Mirror that here without
+    the parens, so the vendored tree reads like the tree it was copied from. Registry
+    entries and vendored.json entries both carry 'path', so this works on either."""
+    return SKILLS_DIR / entry["path"].split("/")[0].strip("()") / name
+
+
+def write_skill(dest: Path, files: dict[str, bytes]) -> Path:
     if dest.exists():
         shutil.rmtree(dest)
     for rel, content in files.items():
@@ -141,18 +147,19 @@ def vendor_one(
     name: str, registry: dict, manifest: dict, *, force: bool
 ) -> tuple[str, bool]:
     skill = find_skill(registry, name)
+    dest = skill_dir(skill, name)
     current = manifest.get("skills", {}).get(name)
     if (
         current
         and current.get("contentHash") == skill["contentHash"]
-        and (SKILLS_DIR / name / "SKILL.md").exists()
+        and (dest / "SKILL.md").exists()
         and not force
     ):
         return f"{name}: up to date ({skill.get('version', '?')})", False
 
-    before = local_content_hash(name)
+    before = local_content_hash(dest)
     files = download_skill(skill)
-    write_skill(name, files)
+    write_skill(dest, files)
     skill_md = files.get("SKILL.md", b"")
     manifest.setdefault("skills", {})[name] = {
         "version": skill.get("version", "unknown"),
@@ -166,8 +173,33 @@ def vendor_one(
     return msg, before != skill["contentHash"]
 
 
+def declared_skill_paths(manifest: dict) -> list[str]:
+    return sorted(
+        {
+            f"./skills/{meta['path'].split('/')[0].strip('()')}"
+            for meta in manifest.get("skills", {}).values()
+        }
+    )
+
+
+def sync_skill_paths(manifest: dict) -> bool:
+    """Claude Code scans a declared skills path exactly one level deep, so a category
+    directory only loads once plugin.json names it. Regenerate the list instead of
+    trusting whoever vendors the first skill of a new category to remember."""
+    plugin = json.loads(PLUGIN_MANIFEST.read_text())
+    wanted = declared_skill_paths(manifest)
+    if plugin.get("skills") == wanted:
+        return False
+    plugin["skills"] = wanted
+    PLUGIN_MANIFEST.write_text(json.dumps(plugin, indent=2, ensure_ascii=False) + "\n")
+    return True
+
+
 def finish(manifest: dict, changed: bool) -> None:
     save_manifest(manifest)
+    if sync_skill_paths(manifest):
+        print("plugin.json: skills paths resynced (category set changed)")
+        changed = True
     if changed:
         print(f"plugin.json: version → {bump_plugin_patch()} (vendored content changed)")
     else:
@@ -201,9 +233,8 @@ def cmd_update(args: argparse.Namespace) -> None:
     finish(manifest, changed)
 
 
-def local_content_hash(name: str) -> str | None:
+def local_content_hash(dest: Path) -> str | None:
     """Hash the vendored tree on disk, the same way download_skill hashes upstream."""
-    dest = SKILLS_DIR / name
     if not dest.is_dir():
         return None
     files = {
@@ -212,7 +243,7 @@ def local_content_hash(name: str) -> str | None:
     return compute_content_hash(files)
 
 
-def manifest_problems() -> list[str]:
+def manifest_problems(manifest: dict) -> list[str]:
     """Everything that would silently stop a sync from reaching another machine."""
     problems = []
     plugin = json.loads(PLUGIN_MANIFEST.read_text())
@@ -222,6 +253,26 @@ def manifest_problems() -> list[str]:
             f"plugin.json version {raw!r} is missing or not MAJOR.MINOR.PATCH — "
             "vendor-tlc.py cannot bump it, so a sync would never reach other machines"
         )
+    wanted = declared_skill_paths(manifest)
+    if plugin.get("skills") != wanted:
+        problems.append(
+            f"plugin.json skills is {plugin.get('skills')!r}, expected {wanted!r} — "
+            "Claude Code scans each entry one level deep, so an undeclared category "
+            "loads none of its skills; re-run: vendor-tlc.py update"
+        )
+
+    expected = {skill_dir(meta, name) for name, meta in manifest.get("skills", {}).items()}
+    strays = sorted(
+        str(p.parent.relative_to(SKILLS_DIR))
+        for p in SKILLS_DIR.rglob("SKILL.md")
+        if p.parent not in expected
+    )
+    if strays:
+        problems.append(
+            f"unpinned skill directories under skills/: {', '.join(strays)} — "
+            "left over from a rename or category move upstream; delete them"
+        )
+
     entries = json.loads(MARKETPLACE_MANIFEST.read_text()).get("plugins", [])
     entry = next((p for p in entries if p.get("name") == "tlc"), None)
     if entry is None:
@@ -246,17 +297,18 @@ def cmd_status(_: argparse.Namespace) -> None:
     print(f"plugin tlc: {plugin_version}")
     tampered = []
     for name, meta in sorted(local.items()):
-        on_disk = local_content_hash(name)
+        on_disk = local_content_hash(skill_dir(meta, name))
         if on_disk != meta.get("contentHash"):
             tampered.append(name)
+        category = meta["path"].split("/")[0].strip("()")
         remote = upstream.get(name)
         if remote is None:
-            print(f"{name}: local {meta.get('version')} — missing upstream")
+            print(f"{category}/{name}: local {meta.get('version')} — missing upstream")
             continue
         same = meta.get("contentHash") == remote.get("contentHash")
         mark = "ok" if same else "UPDATE AVAILABLE"
         print(
-            f"{name}: local {meta.get('version')} "
+            f"{category}/{name}: local {meta.get('version')} "
             f"→ upstream {remote.get('version') or 'unknown'} [{mark}]"
         )
 
@@ -264,7 +316,7 @@ def cmd_status(_: argparse.Namespace) -> None:
         f"{name}: vendored tree does not match its pin — hand-edited? "
         f"re-run: vendor-tlc.py add {name}"
         for name in tampered
-    ] + manifest_problems()
+    ] + manifest_problems(manifest)
     if problems:
         print()
         for p in problems:

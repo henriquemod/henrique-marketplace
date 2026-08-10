@@ -6,22 +6,41 @@ Upstream remains the source of truth. This plugin is the copy that ships with `h
 
 ## Skills
 
-| Skill | What it does |
-| --- | --- |
-| `tlc-spec-driven` | Specify → Design → Tasks → Execute, auto-sized by complexity. Ships Python gates for spec/tasks/commit/state validation. |
-| `domain-analysis` | Maps business domains and proposes service boundaries with DDD strategic design. |
-| `modular-decomposition` | Monolith-to-modular pipeline: inventories components, finds duplicated domains, analyzes coupling, groups the result into candidate units. |
-| `modular-design-principles` | Technology-agnostic guidance on module boundaries, explicit contracts, and split/merge criteria. |
-| `legacy-migration-planner` | Modernization roadmaps — strangler fig, incremental extraction, cross-language rewrites, framework upgrades. |
-| `react-composition-patterns` | Compound components, render props, and context APIs for component libraries that scale. React 19. |
-| `skill-architect` | Structured conversation for designing a new skill from scratch. |
-| `pr-review` | Reviews a GitHub PR with six parallel agents, posts inline comments plus one summary via `gh`. |
-| `web-quality-audit` | Performance, accessibility, SEO, and best practices in one Lighthouse-shaped review. |
-| `perf-web-optimization` | Bundle size, images, caching, lazy loading, Time to Interactive. |
-| `playwright-skill` | Browser automation — dev-server detection, forms, screenshots, responsive and login flows. |
-| `mermaid-studio` | Mermaid authoring, validation, and SVG/PNG/ASCII rendering across 20+ diagram types. |
+| Category | Skill | What it does |
+| --- | --- | --- |
+| `architecture` | `domain-analysis` | Maps business domains and proposes service boundaries with DDD strategic design. |
+| `architecture` | `legacy-migration-planner` | Modernization roadmaps — strangler fig, incremental extraction, cross-language rewrites, framework upgrades. |
+| `architecture` | `modular-decomposition` | Monolith-to-modular pipeline: inventories components, finds duplicated domains, analyzes coupling, groups the result into candidate units. |
+| `architecture` | `modular-design-principles` | Technology-agnostic guidance on module boundaries, explicit contracts, and split/merge criteria. |
+| `architecture` | `react-composition-patterns` | Compound components, render props, and context APIs for component libraries that scale. React 19. |
+| `creation` | `skill-architect` | Structured conversation for designing a new skill from scratch. |
+| `development` | `tlc-spec-driven` | Specify → Design → Tasks → Execute, auto-sized by complexity. Ships Python gates for spec/tasks/commit/state validation. |
+| `performance` | `perf-web-optimization` | Bundle size, images, caching, lazy loading, Time to Interactive. |
+| `quality` | `pr-review` | Reviews a GitHub PR with six parallel agents, posts inline comments plus one summary via `gh`. |
+| `quality` | `web-quality-audit` | Performance, accessibility, SEO, and best practices in one Lighthouse-shaped review. |
+| `tooling` | `mermaid-studio` | Mermaid authoring, validation, and SVG/PNG/ASCII rendering across 20+ diagram types. |
+| `web-automation` | `playwright-skill` | Browser automation — dev-server detection, forms, screenshots, responsive and login flows. |
 
 Versions, checksums, authors, and licenses live in [`vendored.json`](./vendored.json) — the only place they are recorded. Run `python3 scripts/vendor-tlc.py status` from the marketplace root to compare against upstream.
+
+## The category is a folder, not a namespace
+
+Skills sit under their upstream category so the vendored tree reads like the
+tree it was copied from, and a sync is a directory-to-directory comparison.
+
+It changes nothing at the call site. Claude Code builds a skill's name as
+`<plugin>:<directory>` — always two segments — so it stays
+`/tlc:tlc-spec-driven`, never `/tlc:development:tlc-spec-driven`. The grouping
+is free.
+
+**`plugin.json` has to name every category.** A declared skills path is scanned
+exactly one level deep, so a bare `"./skills"` would look for
+`skills/<category>/SKILL.md`, find none, and load nothing at all. The manifest
+lists each category directory instead, and `vendor-tlc.py` regenerates that list
+on every `add` and `update` — otherwise the first skill of a new category
+vendors cleanly, commits cleanly, and silently never loads. `status` fails if
+the list drifts, and fails on any skill directory no pin claims, which is what a
+category move upstream leaves behind.
 
 ## Two versions, two owners
 
@@ -41,7 +60,7 @@ Do not add a `version` to the `tlc` entry in `marketplace.json`. `plugin.json` w
 ## Caveat: anything written into the skill directory
 
 The plugin cache path is keyed by the version in `plugin.json` —
-`~/.claude/plugins/cache/henrique-plugins/tlc/1.1.0/…`. Every bump is a new
+`~/.claude/plugins/cache/henrique-plugins/tlc/1.2.0/…`. Every bump is a new
 directory, so anything a skill installs *next to itself* is left behind by the
 next update, silently. Two skills here do that:
 
