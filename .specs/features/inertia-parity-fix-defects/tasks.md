@@ -67,7 +67,7 @@ Dependências entre fases apontam sempre para trás. Dentro de cada fase as task
 
 ### Phase 3 — Snippets e valores que são locais da máquina
 
-#### T4: Snippets que sobrevivem a um shell novo e a uma worktree nova
+#### T4: Snippets que sobrevivem a um shell novo e a uma worktree nova ✅
 
 **Requirement**: IPFIX-06, IPFIX-08
 **Where**: `SKILL.md` e `references/evidence-collection.md` (os blocos do Passo 0 e do preflight do Passo 5b, espelhados nos 2 arquivos)

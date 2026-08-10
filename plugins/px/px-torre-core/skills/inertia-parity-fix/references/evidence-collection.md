@@ -27,33 +27,37 @@ Modelo: **sonnet**. A tarefa é mecânica e verificável; o julgamento difícil 
 Rode antes de delegar. Cada item que falhar tem desfecho definido.
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel)
-BASE=$(grep -E '^APP_URL=' "$ROOT/.env" | tail -n1 | cut -d= -f2- | tr -d '"')
-command -v playwright-cli                       # ferramenta
-curl -sfo /dev/null -w '%{http_code}\n' "$BASE"  # app de pé
+git rev-parse --show-toplevel                    # -> <ROOT>
+ls <ROOT>/.env                                   # existe? worktree provisionada?
+grep -hE '^APP_URL=' <ROOT>/.env                 # -> <BASE> (se vier mais de uma linha, vale a última)
+command -v playwright-cli                        # ferramenta
+curl -sfo /dev/null -w '%{http_code}\n' <BASE>   # app de pé
 ```
+
+**Um comando por chamada.** Cada chamada de Bash abre um shell novo — variável atribuída numa não existe na seguinte, e `export` não atravessa. Por isso nada de `ROOT=$(...)`: leia a saída e substitua o valor literal, como você já faz com `<TICKET>` e `<slug>`.
 
 | Situação | O que fazer |
 | --- | --- |
 | Fix é **só backend** (API, schema, job, query) e não muda nada que se veja na tela | Pule o playwright — vá direto para [Evidência backend](#evidência-backend) |
 | `playwright-cli` **não** encontrado e o fix toca frontend | Instale e siga: `npm i -g @playwright/cli` (é o pacote oficial, da Microsoft). `AskUserQuestion` só se a instalação falhar — não gaste um turno do usuário com um comando. Não improvise com `curl` no HTML, que não é prova de tela. |
-| `$BASE` vazio ou sem `APP_URL` no `.env` | O worktree não foi provisionado. Rode `./scripts/worktree-setup.sh` — é ele que aloca a porta e escreve o `APP_URL`. |
-| App não responde em `$BASE` | No worktree: `./scripts/worktree-setup.sh` (idempotente, sobe o container e o Vite). No checkout principal: `vendor/bin/sail up -d`. Se não subir, mesmo tratamento do item acima. |
+| `<ROOT>/.env` **não existe** (o `ls` falha) | Worktree recém-criada, nunca provisionada — é o caso mais comum e ele estoura *antes* do `grep`. Rode `./scripts/worktree-setup.sh` e repita o preflight do começo. |
+| `.env` existe mas sem `APP_URL` (o `grep` não devolve nada) | Provisionamento pela metade. Mesmo tratamento: `./scripts/worktree-setup.sh` — é ele que aloca a porta e escreve o `APP_URL`. |
+| App não responde em `<BASE>` | No worktree: `./scripts/worktree-setup.sh` (idempotente, sobe o container e o Vite). No checkout principal: `vendor/bin/sail up -d`. Se não subir, mesmo tratamento do item acima. |
 | Worktree sem app próprio | O Passo 0 já decidiu isso. Se o fix precisa de tela e você está no checkout principal sem app, provisione antes — não colete de um app que não tem o fix. |
 
 Se o usuário optar por seguir sem evidência, registre isso no comentário do Jira (uma linha: verificação visual pendente) em vez de silenciar.
 
 ## Recursos fixos do ambiente local
 
-**A porta não é fixa.** `scripts/worktree-setup.sh` aloca `APP_PORT` a partir de **8100**, incrementando por worktree, e escreve `APP_URL=http://localhost:<porta>` no `.env` daquele worktree (linhas 174 e 195 do script). `:8080` é só o checkout principal. Sempre derive `$BASE` do `.env` do `$ROOT` em que você está — apontar para a porta errada printa a tela de **outro branch** e produz evidência falsa, o pior desfecho possível deste passo.
+**A porta não é fixa.** `scripts/worktree-setup.sh` aloca `APP_PORT` a partir de **8100**, incrementando por worktree, e escreve `APP_URL=http://localhost:<porta>` no `.env` daquele worktree (linhas 174 e 195 do script). `:8080` é só o checkout principal. Sempre derive `<BASE>` do `.env` do `<ROOT>` em que você está — apontar para a porta errada printa a tela de **outro branch** e produz evidência falsa, o pior desfecho possível deste passo.
 
 | Recurso | Valor |
 | --- | --- |
-| App | `$BASE` — derivado de `$ROOT/.env` no preflight |
-| Login | `$BASE/torrepx/login` — em `APP_ENV=local` o form é **email + senha** (`LoginController::usesPasswordLogin()`); em prod é magic link, aqui não |
+| App | `<BASE>` — derivado de `<ROOT>/.env` no preflight |
+| Login | `<BASE>/torrepx/login` — em `APP_ENV=local` o form é **email + senha** (`LoginController::usesPasswordLogin()`); em prod é magic link, aqui não |
 | Admin seedado | `admin@motoristapx.com.br` / `PX123456` — constantes de seed em `database/seeds/CanonicalSeedConstants.php`, user id 1 |
-| Tela V1 (Nova) | `$BASE/torrepx/resources/<uriKey>` — o prefixo vem de `config/nova.php` (`'path' => '/torrepx'`) |
-| Tela V2 (Inertia) | `$BASE/admin/<slug>` |
+| Tela V1 (Nova) | `<BASE>/torrepx/resources/<uriKey>` — o prefixo vem de `config/nova.php` (`'path' => '/torrepx'`) |
+| Tela V2 (Inertia) | `<BASE>/admin/<slug>` |
 | Sessão salva | `.playwright-cli/torre-session.json` — **nunca** `auth.json` na raiz, que é outra coisa (http-basic do composer) |
 | Saída das evidências | `.playwright-cli/evidence/<TICKET>/` — `.playwright-cli` já é gitignored |
 | Banco staging (read-only) | `postgres://henriquemod@localhost:54926/staging` |
@@ -61,13 +65,13 @@ Se o usuário optar por seguir sem evidência, registre isso no comentário do J
 Cheque o alvo antes de printar. Um worktree provisionado põe o branch no `APP_NAME` (`APP_NAME="PX · <branch>"`), então dá para confirmar que a tela aberta é a do seu fix:
 
 ```bash
-grep -E '^APP_NAME=' "$ROOT/.env"    # deve casar com o branch do $ROOT
+grep -hE '^APP_NAME=' <ROOT>/.env    # deve casar com o branch de <ROOT>
 ```
 
 Login pelo `playwright-cli` (uma vez por sessão; depois reaproveite o state):
 
 ```bash
-playwright-cli open "$BASE/torrepx/login"
+playwright-cli open "<BASE>/torrepx/login"
 playwright-cli snapshot                                    # pegue os refs dos campos
 playwright-cli fill e<email> "admin@motoristapx.com.br"
 playwright-cli fill e<senha> "PX123456" --submit
@@ -83,9 +87,9 @@ Tente o degrau 1. Só desça quando a condição de queda for verdadeira — e *
 Print da tela Nova e print da tela Inertia, mesmo recurso, mesma entidade. O dual-run entrega o "esperado" de graça: a V1 é a referência viva de paridade, sem stash nem rebuild.
 
 ```bash
-playwright-cli goto "$BASE/torrepx/resources/<uriKey>/<id>"
+playwright-cli goto "<BASE>/torrepx/resources/<uriKey>/<id>"
 playwright-cli screenshot --hires --filename=.playwright-cli/evidence/<TICKET>/v1-<contexto>.png
-playwright-cli goto "$BASE/admin/<slug>/<id>"
+playwright-cli goto "<BASE>/admin/<slug>/<id>"
 playwright-cli screenshot --hires --filename=.playwright-cli/evidence/<TICKET>/v2-<contexto>.png
 ```
 
@@ -96,7 +100,7 @@ playwright-cli screenshot --hires --filename=.playwright-cli/evidence/<TICKET>/v
 Print da tela Inertia mostrando o elemento presente / o comportamento correto. Enquadre a **prova**, não a página inteira: se voltou um botão, o print tem que mostrar o botão legível, de preferência em `screenshot e<ref>` do container, não um full-page onde ele vira 4 pixels.
 
 ```bash
-playwright-cli goto "$BASE/admin/<slug>/<id>"
+playwright-cli goto "<BASE>/admin/<slug>/<id>"
 playwright-cli snapshot                                    # localize o elemento, confirme que existe
 playwright-cli screenshot e<ref> --filename=.playwright-cli/evidence/<TICKET>/v2-<contexto>.png
 ```
@@ -139,7 +143,7 @@ Para chamar endpoint autenticado, reaproveite o cookie de sessão do login já f
 
 ```bash
 playwright-cli cookie-list --domain=localhost      # pegue o cookie de sessão
-curl -i -H "Cookie: <nome>=<valor>" "$BASE/admin/<slug>/<id>"
+curl -i -H "Cookie: <nome>=<valor>" "<BASE>/admin/<slug>/<id>"
 ```
 
 ## Prompt do subagente
@@ -154,16 +158,16 @@ NÃO commita. Se algo estiver quebrado, isso é o seu achado — reporte, não c
 TICKET: <DEVX-123>
 O QUE PROVAR: <uma frase, em termos observáveis: "o botão Remover aparece em cada linha da
   aba Descontos e, ao clicar, o desconto some da lista">
-ONDE: V2 <$BASE/admin/<slug>/<id>> | V1 <$BASE/torrepx/resources/<uriKey>/<id> ou "não existe">
+ONDE: V2 <<BASE>/admin/<slug>/<id>> | V1 <<BASE>/torrepx/resources/<uriKey>/<id> ou "não existe">
 ENTIDADE DE TESTE: <id real que exercita o caso, e por que ele exercita>
 TIPO: <frontend | backend | ambos>
 
 AMBIENTE
-- App: <$BASE já resolvido, ex. http://localhost:8103> — já de pé, confirmado no preflight.
+- App: <a URL já resolvida no preflight, ex. http://localhost:8103> — já de pé, confirmado.
   Esta URL veio do APP_URL do .env DESTE worktree. Não a troque, não tente outra porta:
   cada worktree roda um branch diferente na sua própria porta, e printar a porta errada
   produz evidência de outro código. Se ela parar de responder, aborte e reporte.
-- Login: <$BASE>/torrepx/login — email admin@motoristapx.com.br, senha PX123456
+- Login: <BASE>/torrepx/login — email admin@motoristapx.com.br, senha PX123456
 - Salve a sessão em .playwright-cli/torre-session.json e reaproveite
 - Saída: .playwright-cli/evidence/<DEVX-123>/ (crie o diretório)
 

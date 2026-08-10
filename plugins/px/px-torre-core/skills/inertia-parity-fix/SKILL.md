@@ -34,7 +34,7 @@ A regra que define esta skill: **você não conhece a regra de negócio — o c�
 | Comentário com evidência | `<skill-dir>/scripts/jira_evidence_comment.py` — REST, não MCP: só ele embute a imagem **dentro** do comentário |
 | Credenciais do Jira | `JIRA_API_TOKEN` + host (`JIRA_HOST` **ou** `JIRA_URL`) + e-mail (`JIRA_EMAIL` **ou** `JIRA_USERNAME`) — o script aceita os dois nomes de cada e já encontra tudo no ambiente |
 | Dono do ticket | **Henrique Souza** (`henrique.souza@px.center`) — resolva o accountId com `lookupJiraAccountId` |
-| URL do app | **derive de `$ROOT/.env`**, nunca hardcode — cada worktree ganha porta própria (`worktree-setup.sh` aloca a partir de 8100); só o checkout principal é `:8080` |
+| URL do app | **derive de `<ROOT>/.env`**, nunca hardcode — cada worktree ganha porta própria (`worktree-setup.sh` aloca a partir de 8100); só o checkout principal é `:8080` |
 | Login local | `<APP_URL>/torrepx/login` com `admin@motoristapx.com.br` / `PX123456` (seed canônico, `database/seeds/CanonicalSeedConstants.php`) |
 | QA / captura de tela | `playwright-cli` — é o pacote npm `@playwright/cli` (Microsoft); se faltar, `npm i -g @playwright/cli`. Protocolo em `references/evidence-collection.md`, ver Passo 5b |
 
@@ -51,15 +51,17 @@ Estes tickets quase sempre são resolvidos numa git worktree isolada (a memória
 Rode uma vez, no início:
 
 ```bash
-ROOT=$(git rev-parse --show-toplevel)
-COMMON=$(git rev-parse --path-format=absolute --git-common-dir)
+git rev-parse --show-toplevel
+git rev-parse --path-format=absolute --git-common-dir
 ```
 
-- `$ROOT` é o **único** diretório gravável. Toda edição, commit e caminho de PR fica sob ele.
-- Se `$ROOT` ≠ `dirname "$COMMON"`, você já está numa worktree linkada (`claude -w`) — ótimo, siga nela; **nunca** escreva em `dirname "$COMMON"` (o checkout principal).
+**Um comando por chamada, e nada de variável de shell.** Cada chamada de Bash abre um shell novo: o que você atribuir numa não existe na seguinte, e `export` não atravessa. Leia as duas saídas e substitua o valor literal nos comandos seguintes — daqui pra frente `<ROOT>` é a primeira saída e `<COMMON>` a segunda, do mesmo jeito que `<TICKET>` ou `<slug>`.
+
+- `<ROOT>` é o **único** diretório gravável. Toda edição, commit e caminho de PR fica sob ele.
+- Se `<ROOT>` ≠ o diretório-pai de `<COMMON>`, você já está numa worktree linkada (`claude -w`) — ótimo, siga nela; **nunca** escreva no diretório-pai de `<COMMON>` (o checkout principal).
 - Se você está no checkout principal e o fix precisa rodar app/testes, provisione a worktree com `./scripts/worktree-setup.sh` **antes da primeira edição** — provisionar no meio da sessão dessincroniza o Edit/Read do que está no disco. Se já editou e precisou provisionar depois, trate `rtk proxy sed/grep` ou `sail exec` como ground truth e aplique via `python` no disco.
 
-Decida cedo: fix pontual que não exige subir app/rodar suite pode seguir no `$ROOT` atual; qualquer coisa que rode a aplicação ou a suite quer a worktree provisionada primeiro.
+Decida cedo: fix pontual que não exige subir app/rodar suite pode seguir no `<ROOT>` atual; qualquer coisa que rode a aplicação ou a suite quer a worktree provisionada primeiro.
 
 ### Passo 1 — Decodificar o ticket (não pule)
 
@@ -160,12 +162,15 @@ O ambiente aqui é funcional — app de pé, banco seedado — e a ferramenta de
 Antes de delegar, o preflight. **A URL do app não é fixa**: `worktree-setup.sh` dá a cada worktree uma porta própria a partir de 8100 e grava o `APP_URL` no `.env` daquele worktree. Descubra, não presuma — printar a tela do worktree do vizinho é pior que não ter evidência.
 
 ```bash
-BASE=$(grep -E '^APP_URL=' "$ROOT/.env" | tail -n1 | cut -d= -f2- | tr -d '"')
+ls <ROOT>/.env
+grep -hE '^APP_URL=' <ROOT>/.env
 command -v playwright-cli
-curl -sfo /dev/null -w '%{http_code}\n' "$BASE"
+curl -sfo /dev/null -w '%{http_code}\n' <BASE>
 ```
 
-`$ROOT` é o do Passo 0 — é o que amarra a URL ao checkout onde o fix está. Passe `$BASE` já resolvido para o subagente.
+Um comando por chamada, como no Passo 0. O `ls` vem primeiro de propósito: worktree recém-criada não tem `.env`, e aí o certo é provisionar (`./scripts/worktree-setup.sh`) antes de tentar ler o `APP_URL`. Se o `grep` devolver mais de uma linha, vale a última; o valor dela é `<BASE>`.
+
+`<ROOT>` é o do Passo 0 — é o que amarra a URL ao checkout onde o fix está. Passe a URL já resolvida para o subagente.
 
 - Fix **só backend** (endpoint, schema, job, query, autorização de API) → playwright é irrelevante; o subagente coleta `curl -i`, saída de `artisan`, `\d+` da tabela, contagem de queries.
 - Fix toca **frontend** e `playwright-cli` não existe → **instale e siga**: `npm i -g @playwright/cli`. Perguntar ao usuário é para quando *nenhum* caminho de captura existe — não para uma instalação de um comando num ambiente que printa a tela. Se a instalação falhar, aí sim `AskUserQuestion`.
@@ -273,7 +278,7 @@ Fix puramente backend: nenhuma tela muda, o gate do endpoint passa a espelhar a 
 - ❌ Fechar o ticket com "testes passando" como prova. Teste verde não é evidência para quem abriu o chamado — o Passo 5b existe justamente porque o ambiente local é funcional e dá para mostrar a tela.
 - ❌ Coletar a evidência você mesmo em vez de delegar ao subagente, ou contar a ele como o fix foi feito — quem escreveu o código só sabe provar o caso feliz que já tinha em mente.
 - ❌ Cair para o degrau 2 ou 3 da cascata por preguiça, sem a condição de queda; ou o oposto, forçar o par V1 × V2 quando a V1 nunca exerceu aquele caminho — o par vira decoração, não prova.
-- ❌ Hardcodar `localhost:8080` na coleta de evidência — cada worktree tem porta própria (`worktree-setup.sh`, a partir de 8100). Derive de `$ROOT/.env`; a porta errada printa a tela de outro branch e a evidência falsa passa despercebida.
+- ❌ Hardcodar `localhost:8080` na coleta de evidência — cada worktree tem porta própria (`worktree-setup.sh`, a partir de 8100). Derive de `<ROOT>/.env`; a porta errada printa a tela de outro branch e a evidência falsa passa despercebida.
 - ❌ Improvisar `curl` no HTML da página quando falta `playwright-cli` — não é prova de tela, não finja evidência. E o oposto: parar o ticket para perguntar porque a ferramenta não está instalada. Ela é `npm i -g @playwright/cli`; a pergunta é para quando **nenhum** caminho de captura existe.
 - ❌ Vender print vago como `PROVADO`, ou esconder um `PARCIAL`/`NÃO PROVADO` — o desfecho honesto vira uma linha no Jira e vale mais que uma imagem que não mostra o comportamento.
 - ❌ Rodar DML para "criar o caso de teste" da evidência. Não existe entidade que exercite o fix? Isso é o achado, escreva no manifesto.
