@@ -22,6 +22,10 @@ A personal Claude Code plugin marketplace.
   - See the [complete knowledgebase catalog](./plugins/knowledgebase/README.md).
 - **[utils](./plugins/utils)** — Utility skills for day-to-day development workflows.
   - `gh-communication` — Standard formats for PR reviews, PR descriptions, issues, and review replies.
+- **[engineer](./plugins/engineer)** — Engineering standards that hold regardless of stack. Depends on `utils`.
+  - `test-principles` — The standard for writing and judging tests; a test that cannot fail is worthless.
+  - `pr-principles` — The standard for opening a PR: title convention, branch name, and a description a reviewer can act on.
+  - Session-start hook injecting a one-line pointer to the test standard.
 - **[comment-guardrails](./plugins/comment-guardrails)** — Keeps code comments earning their lines.
   - Session-start hook injecting the comment standard, and a stop hook that reviews every comment written.
   - `comment-review` — Judges the comments in a diff, branch, or PR.
@@ -45,6 +49,12 @@ plugins/
     .claude-plugin/plugin.json
     skills/
       gh-communication/
+  engineer/
+    .claude-plugin/plugin.json          # depends on utils
+    hooks/                              # session-start pointer
+    skills/
+      test-principles/
+      pr-principles/
   comment-guardrails/
     .claude-plugin/plugin.json
     hooks/                              # session-start + stop gate

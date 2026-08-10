@@ -3,6 +3,7 @@
   "owner": {
     "name": "Henrique Souza"
   },
+  "description": "Engineering standards and craft knowledge for day-to-day development — tests that can fail, comments that earn their lines, PRs a reviewer can act on, and book-derived design knowledge on call.",
   "plugins": [
     {
       "name": "knowledgebase",
@@ -22,7 +23,7 @@
     {
       "name": "engineer",
       "source": "./plugins/engineer",
-      "description": "Engineering standards that hold regardless of stack — starting with the test standard, where a test that cannot fail is worthless and every new test must prove it fails against broken code"
+      "description": "Engineering standards that hold regardless of stack — the test standard, where a test that cannot fail is worthless, and the pull request standard, where the title stands alone and the description is one a reviewer can act on"
     },
     {
       "name": "spec-guard",

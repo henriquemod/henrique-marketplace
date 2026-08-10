@@ -24,16 +24,18 @@ differently after this merges.
 
 ## Why
 
-The problem being solved, and why now. Link the ticket or issue rather than
-restating it. If this is the second attempt at something, say what the first
-one got wrong.
+The problem being solved, and why now. Link the ticket, and still state the
+problem in a sentence or two — the link may be dead or private to whoever
+reads this next. If this is the second attempt at something, say what the
+first one got wrong.
 
 Fixes #482
 
 ## How
 
 Only the decisions a reviewer could not infer from the diff — the approach
-taken, what was rejected and why, anything that looks odd on purpose.
+taken, what was rejected and why, anything that looks odd on purpose, and
+what the approach gives up.
 
 - Serialised refresh behind a per-session lock rather than a global mutex, so
   unrelated sessions do not queue behind each other.
@@ -62,11 +64,12 @@ taken, what was rejected and why, anything that looks odd on purpose.
 
 - **Sections are dropped, never emptied.** No `## Risk` followed by "N/A". A trivial PR is `## What` + `## Why` and nothing else.
 - **`Fixes #123` goes in the description**, not a comment — the closing keyword only works there. Use `Fixes` for bugs, `Closes` for everything else.
-- **`## How` is for decisions, not a file tour.** If every line restates the diff, delete the section.
+- **`## Why` must survive a dead link.** Reviewers read this without opening the ticket, and the ticket outlives nobody. A body whose only content is a link is not a body.
+- **`## How` is for decisions, not a file tour.** If every line restates the diff, delete the section. The shortcomings of the approach belong here — they are the one thing a reviewer cannot reconstruct from the code.
+- **No emoji, and no section written to look thorough.** Empty completeness is what makes a reviewer discount the description before reading it.
 - **`## Testing` is a task list**, so reviewers can see at a glance what was actually verified. Unchecked boxes are honest; fabricated checks are not.
 - **`## Risk` carries an alert** and appears only when there is real blast radius: data migrations, auth, payments, anything hard to roll back. Otherwise omit.
 - **Screenshots and long logs go in `<details>`.** Never inline a 200-line stack trace.
-- **Title format**: `type(scope): imperative summary` matching the repo's commit convention if it has one. Check `git log --oneline -20` before guessing.
 
 ---
 
