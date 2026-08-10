@@ -1,16 +1,24 @@
 #!/bin/sh
-# comment-guardrails — Stop: force a comment review, but only when this turn
-# actually added comment lines. Silent otherwise.
+# comment-guardrails — Stop/SubagentStop: force a comment review only when this
+# turn added comment lines. Silent otherwise.
 #
-# Two independent loop guards, because a Stop hook that blocks forever burns a
-# whole session: the stop_hook_active flag Claude Code sets on a forced
-# continuation, and a marker file that makes any block self-clearing on the
-# next Stop even if that flag is ever absent.
+# Two loop guards: stop_hook_active (Claude Code forced-continuation flag), and
+# a self-clearing marker that stores the count at block time so a continuation
+# that adds still more comments cannot silently raise the baseline.
 
 . "$(dirname "$0")/cg-lib.sh"
 
 STATE=$(cg_state_file)
 input=$(cat)
+
+# Literal \n in the JSON reason (printf %s does not expand them). Keep short:
+# rules live in the standard; assert the gate + require a proxy close.
+cg_emit_block() {
+  STD=$(cg_path "${CLAUDE_PLUGIN_ROOT:-$(dirname "$0")/..}")/standards/comment-standard.md
+  BASE=$(cg_base)
+  printf '{"decision":"block","reason":"%s"}\n' \
+"COMMENT GUARDRAILS — this turn added comment lines. Do not finish yet.\n\n1. Review: git diff -U0 ${BASE} (+ new non-prose files). One verdict per added/changed comment: keep | rewrite | delete. Rules: ${STD}. Protect pragmas, license headers, generated markers, framework annotations, ponytail:.\n2. Apply the edits now.\n3. PROXY CLOSE — your next message is the turn result the user reads (they will not scroll up). Structure:\n   - Outcome: 2–5 lines on the original task (what shipped / what changed).\n   - Comments: one line per remove/rewrite, or one line: comments already earned their lines.\n   - Pending: user actions still required, or: none.\nDo not end with only the comment report."
+}
 
 case "$input" in
   *'"stop_hook_active":true'*|*'"stop_hook_active": true'*)
@@ -20,8 +28,16 @@ case "$input" in
 esac
 
 if [ -f "$STATE.blocked" ]; then
+  at_block=$(cat "$STATE.blocked" 2>/dev/null)
+  cur=$(cg_count)
+  if [ -n "$at_block" ] && [ "$cur" -gt "$at_block" ] 2>/dev/null; then
+    echo "$cur" > "$STATE.blocked" 2>/dev/null
+    echo "$cur" > "$STATE.count" 2>/dev/null
+    cg_emit_block
+    exit 0
+  fi
   rm -f "$STATE.blocked" 2>/dev/null
-  cg_count > "$STATE.count" 2>/dev/null
+  echo "$cur" > "$STATE.count" 2>/dev/null
   exit 0
 fi
 
@@ -32,10 +48,5 @@ echo "$cur" > "$STATE.count" 2>/dev/null
 [ -n "$prev" ] || exit 0
 [ "$cur" -gt "$prev" ] 2>/dev/null || exit 0
 
-: > "$STATE.blocked" 2>/dev/null
-
-STD=$(cg_path "${CLAUDE_PLUGIN_ROOT:-$(dirname "$0")/..}")/standards/comment-standard.md
-BASE=$(cg_base)
-
-printf '{"decision":"block","reason":"%s"}\n' \
-"COMMENT GUARDRAILS — this turn added comment lines. Review them before finishing.\n\nRun git diff -U0 ${BASE}, and check any new files you created. For every comment line you added or changed this turn, give exactly one verdict: keep, rewrite, or delete.\n\nDELETE it if a reader of the adjacent code could have written it themselves. DELETE it if it narrates your change rather than describing the code — that belongs in the commit message. DELETE or convert to a Jira ID any reference that will not resolve once this branch merges: spec task IDs, phase or step numbers, plan filenames, 'as requested', 'per the spec'. REWRITE it if it carries a real fact but at the code's own level or in the code's own words. KEEP it only if it states why, a non-obvious contract, a deliberate-looking-wrong choice, a bug-fix constraint, an external reference, block-level intent, or a ticketed TODO.\n\nNever remove lint or type pragmas, license headers, generated-file markers, framework annotations a parser reads, or ponytail: markers — those are code, not prose.\n\nFull standard: ${STD}\n\nApply the edits, then report one line per comment removed or rewritten. If every comment already earns its line, say so in one line and finish."
+echo "$cur" > "$STATE.blocked" 2>/dev/null
+cg_emit_block

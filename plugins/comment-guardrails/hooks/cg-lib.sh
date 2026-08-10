@@ -6,10 +6,10 @@
 CG_MARKER="^[[:space:]]*(//|/\\*|\\*|--|<!--|\"\"\"|'''|#)"
 CG_EXCLUDE="^[[:space:]]*#(!|\\[|include|define|pragma|ifdef|ifndef|endif|if |else|region)"
 
-# Prose is not code comments. Markdown headings (#), lists (*), HTML comments
-# (<!--), and rules (---) all match CG_MARKER and would trip the gate on every
-# spec or README edit. Exclude those paths from the count.
-CG_DIFF_PATHSPECS=". :(exclude)*.md :(exclude)*.mdx :(exclude)*.markdown"
+# Prose / config commentary is not a code-comment debt signal. Markdown headings
+# (#), lists (*), HTML comments (<!--), YAML # notes, and plain-text notes all
+# match CG_MARKER and would trip the gate on every spec or config edit.
+CG_DIFF_PATHSPECS=". :(exclude)*.md :(exclude)*.mdx :(exclude)*.markdown :(exclude)*.txt :(exclude)*.yaml :(exclude)*.yml :(exclude)*.rst :(exclude)*.adoc :(exclude)*.env :(exclude)*.env.*"
 
 # Forward slashes survive JSON escaping; backslashes do not.
 cg_path() {
@@ -23,10 +23,13 @@ cg_state_file() {
   printf '%s/%s' "$dir" "$key"
 }
 
-# Specs, READMEs, skill docs — prose, not source comments.
+# Specs, READMEs, skill docs, env files, YAML notes — prose, not source comments.
 cg_is_prose() {
   case "$1" in
     *.md|*.mdx|*.markdown|*.MD|*.MDX|*.Markdown) return 0 ;;
+    *.txt|*.TXT|*.rst|*.adoc|*.ADOC) return 0 ;;
+    *.yaml|*.yml|*.YAML|*.YML) return 0 ;;
+    *.env|*.env.*|.env|.env.*) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -46,7 +49,7 @@ cg_base() {
 # Comment lines present now but not at the session's base commit: tracked
 # modifications, work already committed this session, and whole new files.
 # The untracked scan is capped at 200 files so an unusual working tree cannot
-# stall the hook. Markdown and other prose paths are skipped — see cg_is_prose.
+# stall the hook. Prose/config paths are skipped — see cg_is_prose.
 cg_count() {
   git rev-parse --git-dir >/dev/null 2>&1 || { echo 0; return; }
 

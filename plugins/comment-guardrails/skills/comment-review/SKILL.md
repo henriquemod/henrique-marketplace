@@ -1,6 +1,6 @@
 ---
 name: comment-review
-description: Reviews the comments in a diff, branch, PR, or path against the comment standard — finds the ones that restate the code, narrate the change, reference a spec that will not survive the merge, or sit on a TODO with no ticket. Use when the user says "review the comments", "check the comments in this diff", "are these comments necessary", "clean up the comments", "comment review", or invokes /comment-review. Complements a correctness review; this one only judges comments, and it applies no edits unless asked.
+description: Judges comments in a diff/branch/PR/path against the comment standard (findings only, no edits unless asked). Triggers: "review the comments", "check comments in this diff", "are these comments necessary", "clean up the comments", /comment-review.
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza
@@ -30,7 +30,7 @@ Exception: the user said "fix them" or "clean them up" in this conversation.
 
 Review only comment lines that the change **added or modified**. A pre-existing comment the diff merely moved is out of scope — that is `/comment-audit`'s job.
 
-Skip prose paths entirely: `*.md`, `*.mdx`, `*.markdown` (specs, plans, READMEs, skill docs). Their headings, lists, and HTML comments are not code comments; judging them against this standard is a false positive.
+Skip prose/config paths entirely: `*.md`, `*.mdx`, `*.markdown`, `*.txt`, `*.yaml`, `*.yml`, `*.rst`, `*.adoc`, `*.env`, `*.env.*`. Their headings, lists, and `#` notes are not code comments.
 
 ## Step 2 — one verdict per comment
 

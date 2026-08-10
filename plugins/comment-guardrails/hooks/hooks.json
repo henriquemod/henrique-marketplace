@@ -17,6 +17,21 @@
     ],
     "Stop": [
       {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/comment-gate.sh"],
+            "timeout": 10,
+            "statusMessage": "Checking comments..."
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "*",
         "hooks": [
           {
             "type": "command",

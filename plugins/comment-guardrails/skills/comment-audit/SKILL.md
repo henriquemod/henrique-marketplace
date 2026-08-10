@@ -1,6 +1,6 @@
 ---
 name: comment-audit
-description: Sweeps a whole repository for comment debt and returns a ranked worklist — commented-out code, attribution and banner noise, TODOs with no ticket, comments referencing specs and task IDs that no longer exist, and change narration left behind by past agents. Use when the user says "audit the comments", "how bad are the comments in this repo", "find the comment debt", "clean up old comments", "find dead spec references", or invokes /comment-audit. One-shot report over the repository, not the diff; applies no fixes.
+description: Repo-wide comment-debt sweep (ranked worklist, no fixes). Triggers: "audit the comments", "how bad are the comments", "find the comment debt", "clean up old comments", "find dead spec references", /comment-audit.
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza
@@ -25,7 +25,7 @@ Rank by **cost to a future reader**, not by count. A hundred banner comments are
 git ls-files | wc -l
 ```
 
-Restrict to source files. Exclude prose (`*.md`, `*.mdx`, `*.markdown` — specs, READMEs, plans), vendored, generated, and dependency trees — `vendor/`, `node_modules/`, `dist/`, `build/`, `*.min.*`, lockfiles, migrations that are generated, and anything with a `DO NOT EDIT` marker. Markdown headings, lists, and HTML comments are not code comments; grepping them as debt is a false positive. Say in the report what you excluded.
+Restrict to source files. Exclude prose/config (`*.md`, `*.mdx`, `*.markdown`, `*.txt`, `*.yaml`, `*.yml`, `*.rst`, `*.adoc`, `*.env`, `*.env.*`), vendored, generated, and dependency trees — `vendor/`, `node_modules/`, `dist/`, `build/`, `*.min.*`, lockfiles, migrations that are generated, and anything with a `DO NOT EDIT` marker. Say in the report what you excluded.
 
 If a path argument was given, sweep only that.
 
@@ -35,7 +35,7 @@ These classes are detectable. Run them; count hits per class and per file.
 
 ```bash
 # Pathspecs: skip prose. Reuse on every grep below.
-EXCL=":(exclude)*.md :(exclude)*.mdx :(exclude)*.markdown"
+EXCL=":(exclude)*.md :(exclude)*.mdx :(exclude)*.markdown :(exclude)*.txt :(exclude)*.yaml :(exclude)*.yml :(exclude)*.rst :(exclude)*.adoc :(exclude)*.env :(exclude)*.env.*"
 
 # dangling spec references — the highest-cost class
 git grep -nIiE '(^|[[:space:]])(//|#|\*|--)[[:space:]]*.*((task|phase|step|stage|req|ac)[[:space:]_-]?[0-9]+(\.[0-9]+)?|per the (plan|spec|design)|as requested|see the spec|plan\.md|spec\.md)' -- . $EXCL

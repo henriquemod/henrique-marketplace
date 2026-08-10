@@ -8,8 +8,8 @@ An agent writing code writes comments at a rate no human would, and every one of
 
 | Piece | When | What |
 | --- | --- | --- |
-| `SessionStart` hook | Every session, including resume and compact | Injects four sentences of rule plus a pointer to the full standard. Progressive disclosure — the standard is read only when a comment is actually in play |
-| `Stop` hook | Only on turns that added comment lines | Blocks the turn and forces a keep/rewrite/delete verdict on every comment written. Silent on every other turn |
+| `SessionStart` hook | Every session, including resume and compact | Injects a short rule plus a pointer to the full standard. Progressive disclosure — the standard is read only when a comment is actually in play |
+| `Stop` / `SubagentStop` hook | Only on turns that added comment lines | Blocks the turn, forces keep/rewrite/delete, then requires a proxy close: original outcome + comment lines + pending user actions. Silent otherwise |
 | `/comment-review` | On demand | Reviews the comments in a diff, branch, PR, or path. Findings only |
 | `/comment-audit` | On demand | Repo-wide sweep for comment debt, ranked by cost to a future reader |
 
@@ -41,11 +41,17 @@ Requires `sh`, `git` and `grep`. The hooks no-op outside a git repository.
 
 ## How the Stop gate decides
 
-It counts comment lines present in the working tree but absent from `HEAD` — tracked modifications plus new files — and compares against a baseline recorded at session start. Only a net increase triggers a review, so uncommitted work that predates the session never fires it. Prose paths (`*.md`, `*.mdx`, `*.markdown`) are excluded: markdown headings and lists match the same markers as real comments and would otherwise fire on every spec edit.
+It counts comment lines present in the working tree but absent from the session base commit — tracked modifications plus new files — and compares against a baseline recorded at session start. Only a net increase triggers a review, so uncommitted work that predates the session never fires it.
 
-Two independent loop guards, because a Stop hook that blocks forever burns a session: the `stop_hook_active` flag, and a marker file that makes every block self-clearing on the next `Stop`.
+Prose/config paths are excluded (`*.md`, `*.mdx`, `*.markdown`, `*.txt`, `*.yaml`, `*.yml`, `*.rst`, `*.adoc`, `*.env`, `*.env.*`): their `#` / `*` / `<!--` markers match the same patterns as real comments and would otherwise fire on every spec or config edit.
+
+Two independent loop guards, because a Stop hook that blocks forever burns a session: the `stop_hook_active` flag, and a marker that stores the count at block time so a continuation that adds still more comments cannot silently raise the baseline.
+
+When the gate fires, the forced continuation must end with a **proxy close** — a short outcome of the original task, the comment verdicts, and any pending user actions — so the user does not have to scroll up past the review.
 
 The count is a gate signal, not a linter. A false positive costs one extra review pass.
+
+Hooks target Claude Code events (`SessionStart`, `Stop`, `SubagentStop`). Skills still load wherever the host discovers them.
 
 ## Interoperation
 
