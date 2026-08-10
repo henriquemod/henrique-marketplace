@@ -5,7 +5,8 @@ Uso:
     jira_evidence_comment.py DEVX-123 comentario.md evidencias/*.png evidencias/*.txt
     jira_evidence_comment.py --dry-run DEVX-123 comentario.md evidencias/*   # imprime o ADF, não posta
 
-Precisa de JIRA_HOST, JIRA_EMAIL e JIRA_API_TOKEN no ambiente.
+Credenciais no ambiente: JIRA_HOST (ou JIRA_URL) + JIRA_EMAIL (ou JIRA_USERNAME) +
+JIRA_API_TOKEN. Com --dry-run nenhuma delas é necessária.
 
 Por que existe: a API v3 de comentário só aceita ADF, e um nó `media` de imagem
 exige o UUID do media store — o id numérico do anexo é recusado com
@@ -15,6 +16,7 @@ retorna 201 e renderiza "Can only create thumbnail" (é o que acontece ao apelar
 para um nó media do tipo `external`).
 """
 
+import base64
 import json
 import mimetypes
 import os
@@ -28,19 +30,31 @@ import uuid as uuidlib
 MEDIA_UUID_RE = re.compile(r"/file/([0-9a-f-]{36})/")
 
 
-def _auth_header():
-    import base64
+def _creds():
+    """(host, valor do header Authorization).
 
-    for var in ("JIRA_HOST", "JIRA_EMAIL", "JIRA_API_TOKEN"):
-        if not os.environ.get(var):
-            sys.exit(f"erro: {var} não está no ambiente")
-    raw = f"{os.environ['JIRA_EMAIL']}:{os.environ['JIRA_API_TOKEN']}".encode()
-    return "Basic " + base64.b64encode(raw).decode()
+    Aceita tanto os nomes originais quanto os que o ambiente do px expõe de fato:
+    JIRA_URL no lugar de JIRA_HOST (esquema e barra final saem) e JIRA_USERNAME no
+    lugar de JIRA_EMAIL. Falha aqui é legível de propósito — quem chama isto no topo
+    de main() troca um KeyError no meio do upload por uma linha que diz o que falta.
+    """
+    host = os.environ.get("JIRA_HOST") or re.sub(
+        r"^https?://|/+$", "", os.environ.get("JIRA_URL", ""))
+    email = os.environ.get("JIRA_EMAIL") or os.environ.get("JIRA_USERNAME", "")
+    token = os.environ.get("JIRA_API_TOKEN", "")
+    missing = [names for names, value in (
+        ("JIRA_HOST ou JIRA_URL", host),
+        ("JIRA_EMAIL ou JIRA_USERNAME", email),
+        ("JIRA_API_TOKEN", token),
+    ) if not value]
+    if missing:
+        sys.exit("erro: falta no ambiente: " + ", ".join(missing))
+    return host, "Basic " + base64.b64encode(f"{email}:{token}".encode()).decode()
 
 
 def _request(url, *, method="GET", data=None, headers=None, redirect=True):
     req = urllib.request.Request(url, data=data, method=method)
-    req.add_header("Authorization", _auth_header())
+    req.add_header("Authorization", _creds()[1])
     for k, v in (headers or {}).items():
         req.add_header(k, v)
     opener = urllib.request.build_opener()
@@ -60,7 +74,7 @@ def _request(url, *, method="GET", data=None, headers=None, redirect=True):
 def upload(ticket, path):
     """Sobe um arquivo e devolve (attachment_id, filename). Falha alto — um upload
     silenciosamente perdido vira comentário citando prova que não está lá."""
-    host = os.environ["JIRA_HOST"]
+    host = _creds()[0]
     name = os.path.basename(path)
     ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
     boundary = uuidlib.uuid4().hex
@@ -87,7 +101,7 @@ def upload(ticket, path):
 
 def media_uuid(attachment_id):
     """O UUID do media store só existe no Location do 303 de /attachment/content/<id>."""
-    host = os.environ["JIRA_HOST"]
+    host = _creds()[0]
     status, _, headers = _request(
         f"https://{host}/rest/api/3/attachment/content/{attachment_id}", redirect=False
     )
@@ -162,6 +176,8 @@ def main(argv):
     if len(argv) < 3:
         sys.exit(__doc__)
     ticket, md_path, files = argv[1], argv[2], argv[3:]
+    if not dry:
+        _creds()  # antes de abrir arquivo: credencial faltando é erro de ambiente, não de anexo
 
     body = md_to_adf(open(md_path, encoding="utf-8").read())
     images, others = [], []
@@ -187,7 +203,7 @@ def main(argv):
         print(json.dumps(doc, indent=2, ensure_ascii=False))
         return
 
-    host = os.environ["JIRA_HOST"]
+    host = _creds()[0]
     status, out, _ = _request(
         f"https://{host}/rest/api/3/issue/{ticket}/comment", method="POST",
         data=json.dumps(doc).encode(), headers={"Content-Type": "application/json"})
@@ -206,6 +222,39 @@ def _selfcheck():
     assert MEDIA_UUID_RE.search(
         "https://api.media.atlassian.com/file/7a662b7a-c37f-402e-8d3a-3abd8004e820/binary?token=x"
     ).group(1) == "7a662b7a-c37f-402e-8d3a-3abd8004e820"
+
+    saved = dict(os.environ)
+    try:
+        for var in ("JIRA_HOST", "JIRA_URL", "JIRA_EMAIL", "JIRA_USERNAME", "JIRA_API_TOKEN"):
+            os.environ.pop(var, None)
+        try:
+            _creds()
+        except SystemExit as e:
+            for accepted in ("JIRA_HOST ou JIRA_URL", "JIRA_EMAIL ou JIRA_USERNAME", "JIRA_API_TOKEN"):
+                assert accepted in str(e), (accepted, str(e))
+        else:
+            raise AssertionError("_creds() passou com o ambiente vazio")
+
+        os.environ.update(JIRA_URL="https://motoristapx.atlassian.net/",
+                          JIRA_USERNAME="a@b.c", JIRA_API_TOKEN="t")
+        host, auth = _creds()
+        assert host == "motoristapx.atlassian.net", host
+        assert base64.b64decode(auth.split()[1]).decode() == "a@b.c:t", auth
+
+        os.environ["JIRA_HOST"] = "outro.atlassian.net"
+        assert _creds()[0] == "outro.atlassian.net", _creds()
+
+        del os.environ["JIRA_API_TOKEN"]
+        try:
+            _creds()
+        except SystemExit as e:
+            assert "JIRA_API_TOKEN" in str(e) and "JIRA_HOST" not in str(e), str(e)
+        else:
+            raise AssertionError("_creds() passou sem token")
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+
     print("selfcheck ok")
 
 
