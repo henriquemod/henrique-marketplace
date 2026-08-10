@@ -207,12 +207,21 @@ O MCP do Atlassian **não** tem tool de attachment — use a REST API. As creden
 
 ```bash
 for f in .playwright-cli/evidence/<TICKET>/*; do
-  curl -s -u "$JIRA_EMAIL:$JIRA_API_TOKEN" \
+  code=$(curl -s -o /dev/null -w '%{http_code}' -u "$JIRA_EMAIL:$JIRA_API_TOKEN" \
     -X POST -H "X-Atlassian-Token: no-check" \
     -F "file=@$f" \
-    "https://$JIRA_HOST/rest/api/3/issue/<TICKET>/attachments" > /dev/null
+    "https://$JIRA_HOST/rest/api/3/issue/<TICKET>/attachments")
+  [ "$code" = "200" ] || echo "FALHOU ($code): $f"
 done
 ```
+
+Comportamento verificado contra a API (um `.png` e um `.txt` reais):
+
+- Sucesso é **HTTP 200** com um array JSON de um elemento: `id`, `filename`, `size`, `mimeType`, `content` e — só para imagem — `thumbnail`. Guarde o `id` se precisar remover depois (`DELETE /rest/api/3/attachment/<id>`).
+- **Esquecer `X-Atlassian-Token: no-check` devolve 404, não 403.** Parece "ticket não existe" e manda você caçar o erro na chave do ticket ou na credencial. Se der 404 num ticket que você sabe que existe, o header é o primeiro suspeito.
+- Nome de arquivo com acento passa intacto (`backend-autorizacao-válida.txt`) — não precisa transliterar.
+- Um `curl` por arquivo. Não existe upload em lote; o loop acima é a forma.
+- **Cheque o status de cada upload.** Com `-o /dev/null` sem `-w`, uma falha passa silenciosa e você posta um comentário citando anexo que não existe.
 
 Anexe **antes** de postar o comentário, para que o comentário já possa se referir aos arquivos. No comentário, cite em linguagem de produto ("print da tela em anexo mostrando o botão"), nunca o caminho do arquivo local.
 
@@ -230,3 +239,4 @@ Anexe **antes** de postar o comentário, para que o comentário já possa se ref
 - ❌ Anexar o print no Jira e não mencionar no comentário, ou mencionar caminho de arquivo local no comentário de produto.
 - ❌ Sobrescrever `auth.json` da raiz com `state-save` — é o http-basic do composer, não sessão de browser.
 - ❌ Hardcodar `localhost:8080`. Cada worktree tem porta própria a partir de 8100; a do checkout principal é 8080. Printar a porta errada dá evidência de outro branch — parece certa e não é.
+- ❌ Anexar sem checar o HTTP de cada upload e depois citar o anexo no comentário. Upload que falhou em silêncio vira comentário mentindo sobre prova que não está lá.
