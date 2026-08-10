@@ -22,8 +22,8 @@ A regra que define esta skill: **você não conhece a regra de negócio — o c�
 | Recurso | Valor |
 | --- | --- |
 | Jira MCP | `mcp__claude_ai_Atlassian__getJiraIssue`, `cloudId: motoristapx.atlassian.net` — rode `ToolSearch` primeiro (schemas são deferred) |
-| Banco prod (cópia) | `postgresql://henriquemod@localhost:51571/px` — read-only, é cópia; **nunca DML** |
-| Banco staging | `postgres://henriquemod@localhost:54926/staging` |
+| Banco prod (cópia) | read-only, é **cópia** de produção; **nunca DML**. A URL de conexão já vem no contexto do projeto — não a escreva aqui: é túnel local e a porta troca a cada conexão nova |
+| Banco staging | read-only, mesma origem de URL do de cima; é dele que saem as entidades reais que o revisor abre na tela V2 (Passo 6) |
 | App | Laravel dual-run: Nova/V1 em `/torrepx/resources/<uriKey>`, Inertia/V2 em `/admin/<slug>` |
 | Fonte da verdade da migração | `config/inertia-features.php` (Nova **não** é deletado no dual-run) |
 | PHPStan | **só arquivos alterados**: `bash scripts/run-phpstan.sh` — nunca a árvore inteira |
@@ -40,7 +40,7 @@ A regra que define esta skill: **você não conhece a regra de negócio — o c�
 
 `<skill-dir>` acima é o diretório **desta skill** — o harness o injeta no prompt como `Base directory for this skill:`. Use-o em todo caminho de script que veio com a skill: `scripts/…` sozinho resolve contra o repositório de trabalho, onde esses arquivos não existem, e `${CLAUDE_PLUGIN_ROOT}` não existe no ambiente do Bash (expandiria para vazio). Script **do projeto** é o contrário: `scripts/run-phpstan.sh` e `scripts/worktree-setup.sh` são relativos ao repo e ficam como estão.
 
-Regra do projeto: **não spawnar subagentes** a menos que o usuário peça (CLAUDE.local.md). Exceção única e já autorizada: o coletor de evidências do Passo 5b — invocar esta skill *é* o pedido. Nenhum outro subagente sem o usuário mandar.
+Regra do projeto: **não spawnar subagentes** a menos que o usuário peça. Exceção única e já autorizada: o coletor de evidências do Passo 5b — invocar esta skill *é* o pedido. Nenhum outro subagente sem o usuário mandar.
 
 ## Fluxo
 
@@ -196,7 +196,7 @@ Abra o PR com `Skill(engineer:pr-principles)`, que manda em título, nome de bra
 - **O template do repo é lei** (`.github/pull_request_template.md`). Nada de seção nova: a evidência de staging entra em `## 📁 Evidências`, os consumidores que você mapeou no Passo 3 entram em `## 💥 Pontos de impacto`, e o roteiro de testes é o caminho que o revisor percorre na tela V2. O checkbox de **Tester não é seu para marcar**.
 - A chave do ticket (`DEVX-123`) abre o título, na forma que `pr-principles` define.
 
-**Evidência de staging (quando o fix é verificável em dados).** Você tem acesso ao banco de staging (`postgres://henriquemod@localhost:54926/staging`) — use-o para dar ao revisor **entidades reais que ele consiga abrir na tela V2 de staging e ver o comportamento novo**. A regra de paridade que você provou no Passo 2 vira uma consulta: se o ticket é "para usuário com característica X o acesso passa a ser Y", busque no staging alguns IDs que satisfazem X e liste em `## 📁 Evidências` os IDs com o link/rota `/admin/<slug>/<id>` de cada um — algo como *"Usuários 4821, 5093, 5110 em staging têm a característica X e evidenciam a mudança nesta tela"*. Escolha 2–3 casos que exercitam o fix (de preferência incluindo um caso de fronteira: um que passa a ter o comportamento e, se fizer sentido, um que continua sem — para o revisor ver que o gate discrimina certo). Só read-only, **nunca DML**. Se o fix não mapeia para nenhuma entidade consultável (mudança puramente visual/textual sem estado no banco), diga na seção que não há entidade para apontar e como validar na mão.
+**Evidência de staging (quando o fix é verificável em dados).** Você tem acesso read-only ao banco de staging — use-o para dar ao revisor **entidades reais que ele consiga abrir na tela V2 de staging e ver o comportamento novo**. A regra de paridade que você provou no Passo 2 vira uma consulta: se o ticket é "para usuário com característica X o acesso passa a ser Y", busque no staging alguns IDs que satisfazem X e liste em `## 📁 Evidências` os IDs com o link/rota `/admin/<slug>/<id>` de cada um — algo como *"Usuários 4821, 5093, 5110 em staging têm a característica X e evidenciam a mudança nesta tela"*. Escolha 2–3 casos que exercitam o fix (de preferência incluindo um caso de fronteira: um que passa a ter o comportamento e, se fizer sentido, um que continua sem — para o revisor ver que o gate discrimina certo). Só read-only, **nunca DML**. Se o fix não mapeia para nenhuma entidade consultável (mudança puramente visual/textual sem estado no banco), diga na seção que não há entidade para apontar e como validar na mão.
 
 Na mesma seção entra o **manifesto do Passo 5b em texto**: o que cada print/saída prova e qual degrau da cascata foi usado. Imagem não sobe para o GitHub — não existe API pública de upload de anexo em comentário —, então o PR carrega o texto e aponta que os arquivos estão anexados no ticket. Nunca invente URL de imagem nem prometa anexo que o PR não tem.
 

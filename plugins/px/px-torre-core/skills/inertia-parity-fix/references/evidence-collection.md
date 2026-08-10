@@ -20,7 +20,7 @@ Coletar prova é trabalho de QA, não de implementação: exige subir tela, loga
 
 Modelo: **sonnet**. A tarefa é mecânica e verificável; o julgamento difícil já foi feito nos Passos 1–3.
 
-`CLAUDE.local.md` do px-torre-core proíbe spawnar subagente sem o usuário pedir. **Invocar esta skill é o pedido** — foi decisão explícita do dono do repo. Não pergunte de novo a cada ticket.
+O px-torre-core proíbe spawnar subagente sem o usuário pedir. **Invocar esta skill é o pedido** — foi decisão explícita do dono do repo. Não pergunte de novo a cada ticket.
 
 ## Preflight (agente principal)
 
@@ -60,7 +60,7 @@ Se o usuário optar por seguir sem evidência, registre isso no comentário do J
 | Tela V2 (Inertia) | `<BASE>/admin/<slug>` |
 | Sessão salva | `.playwright-cli/torre-session.json` — **nunca** `auth.json` na raiz, que é outra coisa (http-basic do composer) |
 | Saída das evidências | `.playwright-cli/evidence/<TICKET>/` — `.playwright-cli` já é gitignored |
-| Banco staging (read-only) | `postgres://henriquemod@localhost:54926/staging` |
+| Banco staging | read-only; a URL de conexão já vem no contexto do projeto — é túnel local e a porta troca a cada conexão nova, então nunca a hardcode |
 
 Cheque o alvo antes de printar. Um worktree provisionado põe o branch no `APP_NAME` (`APP_NAME="PX · <branch>"`), então dá para confirmar que a tela aberta é a do seu fix:
 

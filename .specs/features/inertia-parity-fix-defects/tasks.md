@@ -76,7 +76,7 @@ Dependências entre fases apontam sempre para trás. Dentro de cada fase as task
 **Tests**: none — markdown; a verificação é a inspeção do diff descrita no Gate.
 **Gate**: nenhum `$ROOT`/`$BASE`/`$COMMON` usado num comando diferente do que o define, e `grep -n 'worktree-setup.sh' references/evidence-collection.md` aparece antes da leitura do `APP_URL`.
 
-#### T5: Nada de valor local de máquina nem de arquivo particular do repo
+#### T5: Nada de valor local de máquina nem de arquivo particular do repo ✅
 
 **Requirement**: IPFIX-07
 **Where**: `SKILL.md` e `references/evidence-collection.md` (tabela de Recursos fixos, prosa do Passo 6, tabela do ambiente local e as 2 linhas da regra de subagentes)
