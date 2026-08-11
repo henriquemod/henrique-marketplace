@@ -108,6 +108,8 @@ Os padrões de grep assumem `rg` a partir da raiz do repo, escopo em `tests/` sa
 
 **Correção**: duas correções distintas, ambas necessárias — fixar o relógio num dia que existe em **todo** mês (`Carbon::parse('2026-06-15 12:00:00')`) **e** ordenar as chamadas para o overflow não poder acontecer (`now()->startOfMonth()->subMonth()`, nunca `subMonth()->startOfMonth()`). `travelTo(Carbon::now())` congela a data *real* e não corrige nada aqui.
 
+**Emenda 10a — `createFromFormat('Y-m', ...)` preenche o dia com hoje**: outro portão para o mesmo overflow, e o grep acima não pega. No log, uma coleção esperada com N itens vem **vazia, sem erro**, e a falha aparece e some com o dia do mês. No código: `rg -n "createFromFormat\('Y-m'" app/`. `createFromFormat` preenche os campos ausentes com a data atual, então `createFromFormat('Y-m', '2026-02')` rodando no dia 30 vira "30 de fevereiro" e transborda para 02/03; um `->startOfMonth()` depois disso já está no mês errado, e uma janela do tipo `if ($windowEnd->lt($monthStart)) return [];` devolve vazio. Correção: `Carbon::parse('2026-02')`, que assume dia 1 para string parcial `Y-m`. Visto em `FinancialReportCampaignsService` e no trait `ResolvesFinancialReportPeriod`, quebrando `FinancialReportCampaignsServiceTest::test_february_non_leap_year_has_exactly_four_week_blocks` em 13 PRs (corrigido em `2e06019223`).
+
 ---
 
 ## 11. Busca numérica vazando pelo `ilike` (a espécie chamariz)
@@ -138,6 +140,8 @@ Os padrões de grep assumem `rg` a partir da raiz do repo, escopo em `tests/` sa
 
 **Correção**: sequências independentes entregam o mesmo número a duas entidades. Asserir sobre pares `"entidade:id"` (ou filtrar por tipo antes) — nunca ids crus de coleção mista.
 
+**Emenda 13a — filtro de relação polimórfica sem a coluna de tipo**: a mesma raiz mordendo numa **query** do teste, não num assert. No log, um `assertEquals` de campo textual (título, mensagem) devolve o conteúdo de outra entidade — `-'Ausência confirmada pelo prestador'` / `+'Solicitação aprovada!'` — logo depois de um `assertDatabaseHas` que passou com o valor esperado: os dois asserts não olham a mesma linha. No código: `rg -n "where\('user_id'|where\('origin_id'|where\('entity_id'" tests/` sem `user_type`/`origin_type`/`entity_type` na mesma cadeia. `notifications` é polimórfica (`user_id` + `user_type`); um fluxo que notifica o motorista **e** o painel grava duas linhas com o mesmo `type`, e filtrar só por `user_id` casa as duas assim que `drivers.id == company_multilevels.id` — comum num banco de CI novo. O `first()` sem ordem então entrega qualquer uma. Correção: incluir a coluna de tipo no filtro (`->where('user_type', CompanyMultilevel::class)`); ordenar não resolve, só esconde o casamento errado. Visto em `Tests\Feature\ExtraDays\FreightExtraDaysTest::test_driver_approves_company_request_sends_notification_to_company_panel`.
+
 ---
 
 ## 14. Dependência de linha de seed/migration
@@ -147,6 +151,8 @@ Os padrões de grep assumem `rg` a partir da raiz do repo, escopo em `tests/` sa
 **No código**: `rg -n "where\('name', '" tests/` dentro de `setUp`/`tearDown`; `rg -n "FeatureFlag|system_parameters" tests/`.
 
 **Correção**: limpar a tabela inteira (`FeatureFlag::query()->delete()`), ou criar as linhas de que o teste precisa (`system_parameters`) em vez de depender do seed. Lista de nomes conhecidos é correção com prazo de validade.
+
+**Emenda 14a — skew de schema entre a branch e as migrations**: o mesmo eixo produzindo falha de **coluna e tabela**, não de linha, com assinatura própria. No log: `SQLSTATE[42703] column "..." does not exist` ou `SQLSTATE[42P01] relation "..." does not exist`, num teste que ninguém tocou, e cada run traz um erro diferente porque o conjunto de branches em voo muda. No código, nada — é o cruzamento entre `git log --oneline origin/main -- database/migrations/` e a data em que a branch saiu de `main`. Uma migration adiciona ou remove coluna/tabela em `main` e a branch tem o código antigo com o schema novo (ou o inverso); com várias branches em voo pegando PRs diferentes, o mesmo teste falha de formas diferentes e a agregação de flakiness junta tudo num candidato só. **Não é flaky**: é determinístico dada a combinação branch × schema, e a correção é rebase, não teste. Visto em `Tests\Unit\Jobs\SyncInvoiceBillingCycleFromNetsuiteJobTest` e `Tests\Unit\Financial\Services\InvoiceBillingCycleNfseSyncServiceTest`, entre `2026_07_24_000000_create_nfse_documents_table` e `2026_07_30_000000_drop_nfse_columns_from_billing_cycle_invoices_table`.
 
 ---
 
@@ -167,3 +173,29 @@ Os padrões de grep assumem `rg` a partir da raiz do repo, escopo em `tests/` sa
 **No código**: `rg -n "db_read_routing|pgsql_replica" app/ config/ tests/`.
 
 **Correção**: `pgsql_replica.database` resolve de `env('DB_DATABASE')` na carga do config — o banco base que o worker nunca migrou; o `RefreshDatabase` só transaciona o `pgsql`. `config(['db_read_routing.purposes.<purpose>' => false])` no `setUp()`. Não é flaky: quebrado deterministicamente no CI, verde deterministicamente local.
+
+---
+
+## 17. Insert com id explícito não avança a sequence
+
+**No log**: `SQLSTATE[23505] duplicate key value violates unique constraint "<tabela>_pkey"` num INSERT que **não** informa `id` — e a chave duplicada é justamente um id que o próprio teste inseriu à mão. Verde por meses, vermelho quando a tabela cresce; a falha migra entre testes da mesma classe.
+
+**No código**: `rg -n "create\(\['id' =>|'id' => (self::|[A-Za-z_]+::)" tests/` — factory com id explícito numa classe que também cria linhas da mesma tabela sem id.
+
+**Correção**: `INSERT ... (id) VALUES (63)` não chama `nextval`, então `<tabela>_id_seq` fica onde estava; o próximo `create()` sem id pega o nextval e colide quando a sequence alcança um dos ids fixos. Quando isso acontece depende de quantas linhas daquela tabela o resto do banco criou antes — daí parecer flaky. Ids fixos costumam ser inevitáveis (o código de produção resolve a entidade por constante, `LineDriverPoolRepository::HIGHWAY_ACCIDENT_PREVENTION_COURSE_ID = 184`); o que não é inevitável é deixar a sequence atrás deles. Empurrar a sequence logo depois de criar os ids fixos:
+
+```php
+DB::statement("SELECT setval(pg_get_serial_sequence('courses', 'id'), (SELECT MAX(id) FROM courses))");
+```
+
+Visto em `Tests\PHP8\Feature\Services\Line\LineRequiredCoursesStatusServiceTest` — `setUp` cria os cursos 63 e 184, três testes criam variantes sem id e colidem.
+
+---
+
+## 18. `statement_timeout` no seed canônico sob paralelismo
+
+**No log**: `SQLSTATE[57014] canceling statement due to statement timeout`, com `CONTEXT: while inserting index tuple (n,m) in relation "<tabela>_pkey"`, dentro de um seeder (`database/seeds/Base/TenantsSeeder.php`) e não no corpo do teste. O teste que estoura varia entre runs; a classe inteira cai junto.
+
+**No código**: `rg -ln "seedCanonicalBase\(\)" tests/` — hoje ~50 classes em `tests/Feature/Seeds/`, cada uma rodando o `BaseDatabaseSeeder` completo **por teste**.
+
+**Correção**: o CI roda `php artisan test -p --processes=4` com `statement_timeout=30000` (`.github/workflows/pull-requests.yaml`); um INSERT de uma linha só estourando 30 s é sintoma de contenção, não de lógica de teste. Não é indeterminismo do teste — nenhuma entrada fora do controle dele muda o resultado, muda só se ele **termina**. Correções candidatas em ordem de custo: mover `tests/Feature/Seeds/` para um grupo já excluído do run de PR (existem `rich-seeds-local-only` e `destructive-seeds`); reduzir quantas vezes o seeder canônico roda por classe; subir o `statement_timeout` do serviço de Postgres do CI. **Não confirmado**: falta distinguir espera de lock de fome de I/O — para fechar, precisa de `log_lock_waits=on` num run do CI, ou do tempo de parede do job de testes. Visto em `Tests\Feature\Seeds\SeedHelperDailiesWeekCommandTest` (três dos quatro testes).

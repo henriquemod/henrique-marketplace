@@ -22,6 +22,8 @@ Reprodução dá confiança, nunca é portão. Alguns flakes disparam 1 em 1000 
 
 **Colisão de substring de id (11)**: reproduzir o banco CI novo localmente com `DB::statement("SELECT setval(pg_get_serial_sequence('<tabela>','id'), 1)")` no topo do teste. Sensor determinístico: o teste antigo devolve 2 linhas, o corrigido devolve 1.
 
+**Sequence atrás de id fixo (17)**: sensor determinístico — `DB::statement("SELECT setval(pg_get_serial_sequence('<tabela>','id'), <menor id fixo menos 1>)")` no `setUp`, depois dos ids fixos. Em `LineRequiredCoursesStatusServiceTest`, `setval(..., 62)` reproduz `Key (id)=(63) already exists` em 3 dos 12 testes da classe.
+
 **Dependência de ordem/paralelismo (4, 5, 6, 15)**: rodar o arquivo inteiro, depois o arquivo junto com o arquivo suspeito anterior, em modo paralelo.
 
 **Roteamento de réplica (16)**: não precisa de repro estatístico — é determinístico no CI. Confirmar lendo a resolução de `pgsql_replica.database`.

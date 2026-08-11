@@ -1,6 +1,6 @@
 ---
 name: flaky-test
-description: O catálogo de mecanismos que já produziram testes flaky no px-torre-core — 16 classes, cada uma com a assinatura no log, a assinatura no código e a correção canônica — mais a regra de veredito flaky vs falha real. Use sempre que um teste PHPUnit/ParaTest falhar, o usuário colar um log de erro, apontar um run do GitHub Actions vermelho, ou perguntar "esse teste é flaky?", "teste quebrou no CI mas passa local", "analisa essa falha", "flaky test", "intermittent failure", "teste intermitente" — mesmo sem a palavra "flaky". Também ao escrever ou revisar um teste novo, para não reintroduzir uma classe conhecida. Especialmente quando a falha menciona unique constraint, datas/horas, ordenação, um teste de busca contando uma linha a mais, uma relation que não existe no CI, rate limit, ou só acontece em CI/execução paralela. NÃO use para auditar um escopo de arquivos em busca de flakes latentes — isso é o comando /px-torre-core:flaky-test-analysis.
+description: O catálogo de mecanismos que já produziram testes flaky no px-torre-core — 18 classes, cada uma com a assinatura no log, a assinatura no código e a correção canônica — mais a regra de veredito flaky vs falha real. Use sempre que um teste PHPUnit/ParaTest falhar, o usuário colar um log de erro, apontar um run do GitHub Actions vermelho, ou perguntar "esse teste é flaky?", "teste quebrou no CI mas passa local", "analisa essa falha", "flaky test", "intermittent failure", "teste intermitente" — mesmo sem a palavra "flaky". Também ao escrever ou revisar um teste novo, para não reintroduzir uma classe conhecida. Especialmente quando a falha menciona unique constraint, datas/horas, ordenação, um teste de busca contando uma linha a mais, uma relation que não existe no CI, rate limit, ou só acontece em CI/execução paralela. NÃO use para auditar um escopo de arquivos em busca de flakes latentes — isso é o comando /px-torre-core:flaky-test-analysis.
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza
@@ -9,7 +9,7 @@ metadata:
 
 # Flaky Test — catálogo do px-torre-core
 
-Este repositório trava uma guerra longa e documentada contra testes flaky. O catálogo abaixo foi ganho commit a commit: ~30 correções, 16 classes distintas. Casar a falha com uma classe existente antes de inventar teoria nova.
+Este repositório trava uma guerra longa e documentada contra testes flaky. O catálogo abaixo foi ganho commit a commit: ~30 correções, 18 classes distintas. Casar a falha com uma classe existente antes de inventar teoria nova.
 
 A pergunta é sempre a mesma: **a falha vem do código sob teste estar errado, ou do teste depender de algo fora do seu controle** (relógio de parede, sorteio aleatório de factory, ordem de linhas, irmãos em paralelo, reuso do processo worker)? A primeira é falha real — reportar, não corrigir. A segunda é flaky — diagnosticar, corrigir, provar até onde for viável.
 
@@ -33,6 +33,7 @@ A pergunta é sempre a mesma: **a falha vem do código sob teste estar errado, o
 - Sem dead tuples local → ordem do heap coincide com ordem de id (classe 4).
 - Rodou um arquivo só, num processo → estáticos, `/tmp` e estado de autoload nunca colidiram (classes 6, 15).
 - Hoje é dia 12 → um bug de overflow de mês precisa do dia 29-31 (classe 10).
+- Banco local antigo → a sequence já passou de qualquer id fixo do teste; no CI ela ainda está subindo em direção a ele (classe 17).
 
 ## Índice das classes
 
@@ -56,6 +57,8 @@ Assinatura completa, padrão de grep e correção canônica de cada uma em `refe
 | 14 | Dependência de linha de seed/migration | a classe inteira quebra depois de um PR não relacionado |
 | 15 | Recurso compartilhado no processo (`/tmp`, cache array, estáticos) | assert de vazamento falha numa árvore intacta; `id = null` depois de um hook de dedup |
 | 16 | Roteamento de réplica sob ParaTest | 500 só no CI, `relation "..." does not exist`, em endpoint de métrica |
+| 17 | Insert com id explícito não avança a sequence | `duplicate key ... _pkey` num INSERT sem `id`, batendo num id que o próprio teste fixou |
+| 18 | `statement_timeout` no seed canônico sob paralelismo | `SQLSTATE[57014] canceling statement due to statement timeout` dentro de um seeder |
 
 Uma falha pode combinar classes (factory aleatória + worker paralelo, por exemplo). Nomear todo mecanismo encontrado, mas corrigir o que o log mostra disparando.
 
@@ -110,5 +113,5 @@ Mecanismo novo que não casa com nenhuma classe: nomear como "novo padrão" no r
 
 ## Recursos
 
-- **`references/taxonomy.md`** — as 16 classes completas: assinatura no log, assinatura no código (grep), correção canônica, mais as duas emendas à classe 4.
+- **`references/taxonomy.md`** — as 18 classes completas: assinatura no log, assinatura no código (grep), correção canônica, mais as emendas às classes 4, 10, 13 e 14.
 - **`references/reproduction.md`** — como reproduzir cada classe de forma determinística, e quando pular o repro.
