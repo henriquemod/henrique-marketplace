@@ -1,6 +1,7 @@
 ---
 name: refactoring-ui
 description: "Knowledge base from \"Refactoring UI\" by Adam Wathan & Steve Schoger. Use when applying their frameworks for visual hierarchy, spacing systems, typography, color palettes, shadows/depth, or UI polish; studying the book; or referencing its concepts."
+disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, framework name, or chapter number] -->

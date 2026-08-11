@@ -1,10 +1,10 @@
 ---
 name: test-principles
-description: The standard for writing and judging tests — unit, integration and end-to-end. Use before writing, modifying or reviewing any test, and whenever the user says "write tests", "add tests", "add coverage", "review these tests", "are these tests any good", "audit the test suite", "why does this test pass", "make the tests pass", "fix this failing test", or invokes /test-principles. Enforces one rule above all — a test that cannot fail is worthless — so every new test must be proven to fail against deliberately broken code. Catches the failure modes automated test writing falls into — asserting on a mock you configured, deriving the expected value from the implementation under test, asserting private state, rubber-stamp snapshots, unreachable assertions, and suites that are slow without being safe. Do NOT use for choosing a test framework, CI pipeline configuration, or load and performance testing.
+description: The standard for writing and judging tests — unit, integration and end-to-end. Use before writing, changing or reviewing any test, and when asked to add coverage, audit a suite or fix a failing test. Not for choosing a test framework, CI configuration, or load and performance testing.
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza
-  version: 1.0.0
+  version: 2.0.0
 ---
 
 <!-- argument-hint: [optional: "review" plus a path, PR, or branch — defaults to writing mode on the current work] -->
@@ -173,55 +173,14 @@ No requirement available anywhere → say so and ask which behaviors matter. Do 
 **Step 5 — report.** Behaviors covered, what was broken to prove each, anything deliberately left untested and why. If the suite grew slower than it grew safer, say so.
 
 The deliverable is not a number of tests. Three tests that each pin a real rule is a better outcome than twelve, and saying "these two behaviors are all that is worth testing here" is a valid, complete answer.
-
 ## Mode B — reviewing tests
 
 Triggered by "review these tests", "audit the suite", "are these tests any good", "why is this test passing", or a `review` argument.
 
-**Get the scope:** a diff (`git diff HEAD`, a branch merge-base, `gh pr diff <n>`), a path, or the suite.
-
-**Tag every test with exactly one verdict.** Most-damaging tag wins when several apply.
-
-| Tag | Means | Fix |
-| --- | --- | --- |
-| `noop:` | Nothing asserted that could ever fail. `expect(true)`, assertion-free, only checks a call did not throw | Delete, or give it a real oracle |
-| `circular:` | Asserts a value it configured on a double, or an expected value computed by calling the subject | Delete. Rewrite from the requirement |
-| `internal:` | Asserts private state, call order, or implementation structure | Rewrite against the public contract |
-| `unreachable:` | Assertion cannot execute — after an early return, inside a callback never invoked, swallowed by try/catch | Fix the reachability, then prove it fails |
-| `snapshot:` | Rubber-stamp snapshot re-blessed on change. Approves anything | Replace with assertions on the values that carry the contract |
-| `overmocked:` | So much is faked that no production code of consequence runs | Delete, or move to the level where the real thing exists |
-| `wrong-level:` | Slow test for a rule a cheap one proves, or a cheap test for a risk that only exists at a boundary it faked | Move it |
-| `flaky:` | Non-deterministic, order-dependent, sleep-based, or retried | Fix today or delete. Retries are not a fix |
-| `duplicate:` | Behavior already pinned by another test | Delete the slower one |
-| `missing:` | A real risk with nothing guarding it | Name the behavior and the level. Use sparingly |
-
-**Format** — one line per finding, no preamble:
-
-```
-<file>:L<line>: <tag> <what>. <fix>.
-```
-
-```
-PaymentService.test.ts:L34: circular: asserts gateway.charge was called with what the mock was told to accept. Delete — service.pay() body could be empty.
-PaymentService.test.ts:L61: noop: awaits pay() inside try/catch with no assert. Delete.
-CartTotal.test.ts:L12: internal: asserts cart.items.length instead of getTotal(). Rewrite against getTotal.
-checkout.spec.ts:L88: wrong-level: E2E for "email must contain @". Move to a unit test on the validator.
-```
-
-**Deletion is a first-class recommendation.** "Delete this test, it asserts nothing" is the most valuable finding this review produces. A suite that leaves this review smaller and slower to bluff is a better suite. Quantify it when the scope is large — how many tests, how much wall-clock, how many of them can never fail.
-
-**Report; do not apply.** The finding list is the deliverable. Edit only when the user says to fix them — and then every rewritten test still owes the proof obligation.
+**Get the scope:** a diff (`git diff HEAD`, a branch merge-base, `gh pr diff <n>`), a path, or the suite. Then read [`references/review-mode.md`](./references/review-mode.md) for the verdict vocabulary and the finding format — every test gets exactly one tag, and the report is a finding list, not applied edits.
 
 **Verifying a suspicious test is fast:** break the production code it claims to guard and run it. Still green, the review is over — it is a `noop:` regardless of how it looks.
 
 ---
 
-## Troubleshooting
-
-**"The test is red and I cannot tell why."** Do not touch the assertion. Read the failure message, then confirm the oracle against the requirement. Only after the requirement is confirmed is the production code the suspect.
-
-**"Making this testable requires changing the production code."** Usually correct and usually worth it — hard-to-test is a design signal, most often a hidden dependency that should be a parameter. Propose the change; do not reach for a partial mock of the subject to avoid it.
-
-**"The user asked for 100% coverage."** Say plainly what the number will and will not buy, then write the tests that pin real behavior and report which paths are covered by tests that could actually fail. Do not manufacture assertion-free tests to reach a threshold.
-
-**"The existing suite is all mocks and I am asked to add one more like it."** Add the useful test at the right level and flag the pattern in one line. Do not silently propagate the anti-pattern, and do not refactor the whole suite uninvited.
+Four situations that derail a pass — a red test with no obvious cause, production code that has to change to be testable, a coverage-percentage request, a suite that is all mocks — are answered in [`references/troubleshooting.md`](./references/troubleshooting.md).

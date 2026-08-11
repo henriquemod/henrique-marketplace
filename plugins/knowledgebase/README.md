@@ -2,7 +2,7 @@
 
 Book skills for design and software craft. Each skill is one book: core frameworks in `SKILL.md`, plus chapter files, glossary, patterns, and a cheatsheet. Skills live under `skills/<category>/<book>/`; each category folder is declared in the `skills` array of `.claude-plugin/plugin.json`.
 
-Invoke a skill by name (e.g. `/design-of-everyday-things`) or ask for a topic/chapter it indexes. These skills teach and diagnose; they do not replace project-specific tools, tests, or domain docs.
+Invoke a skill by name (e.g. `/design-of-everyday-things`). Every book sets `disable-model-invocation: true`, so none of them auto-trigger or cost anything in the always-resident skill listing — reach for one deliberately, or let `/oracle` pick. These skills teach and diagnose; they do not replace project-specific tools, tests, or domain docs.
 
 Don't know which book applies? Run `/oracle <what you're trying to do>`. It routes a goal to at most three books with the exact chapters, names the tensions between them, and says when the library has a gap. It reads the Quick chooser below as its index, so keeping that table honest keeps the routing honest. `/oracle` is manual-only — it never triggers on its own.
 

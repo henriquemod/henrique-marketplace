@@ -1,0 +1,45 @@
+#!/bin/sh
+# Self-check for prompt-router.sh. Feeds real UserPromptSubmit payloads and
+# asserts which skill each one names. Run: sh plugins/engineer/hooks/test-prompt-router.sh
+set -e
+
+ROUTER=$(cd "$(dirname "$0")" && pwd)/prompt-router.sh
+
+run() { printf '{"cwd":"/tmp/x","hook_event_name":"UserPromptSubmit","user_prompt":"%s"}' "$1" | sh "$ROUTER"; }
+wants() {
+  got=$(run "$1")
+  case "$got" in *"$2"*) ;; *) echo "FAIL: [$1] should name $2, got: ${got:-<empty>}"; exit 1 ;; esac
+}
+silent() {
+  got=$(run "$1")
+  [ -z "$got" ] || { echo "FAIL: [$1] should stay silent, got: $got"; exit 1; }
+}
+
+wants "check the pr comments that were made" "engineer:pr-review-principles"
+wants "analisa os comentarios do PR" "engineer:pr-review-principles"
+wants "responde o coderabbit" "engineer:pr-review-principles"
+wants "resolve as threads do pull request" "utils:gh-communication"
+
+wants "abre o PR" "engineer:pr-principles"
+wants "open a pull request for this" "engineer:pr-principles"
+wants "rewrite the pr description" "engineer:pr-principles"
+
+wants "comenta na DEVX-123" "utils:jira-communication"
+wants "cria um ticket pro time" "utils:jira-communication"
+
+# Reviewing someone else's code is not review triage.
+silent "review this function for bugs"
+silent "refactor the parser"
+silent "why does this test fail"
+
+# A repo path carrying a trigger word must not fire on its own.
+got=$(printf '{"cwd":"/Users/x/dev/pr-review-tooling","hook_event_name":"UserPromptSubmit"}' | sh "$ROUTER")
+[ -z "$got" ] || { echo "FAIL: payload without user_prompt fired: $got"; exit 1; }
+
+got=$(run "check the pr comments that were made")
+case "$got" in
+  '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"'*'"}}') ;;
+  *) echo "FAIL: output is not the UserPromptSubmit shape: $got"; exit 1 ;;
+esac
+
+echo OK

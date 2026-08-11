@@ -1,6 +1,7 @@
 ---
 name: mythical-man-month
 description: "Knowledge base from \"The Mythical Man-Month\" by Frederick P. Brooks, Jr. Use when applying Brooks's frameworks for scheduling, Brooks's Law, conceptual integrity, team organization, second-system effect, milestones, or system test; studying the book; or referencing its concepts."
+disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, framework name, or chapter number] -->

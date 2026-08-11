@@ -1,6 +1,7 @@
 ---
 name: building-design-systems
 description: "Knowledge base from \"Building Design Systems: Unify User Experiences through a Shared Design Language\" by Sarrah Vesselov & Taurie Davis. Use when applying the authors' frameworks for design system anatomy (six areas), stakeholder buy-in and ROI, design language (lexicon/grammar), implementation, measurement, maintenance, or UX debt; studying the book; or referencing its concepts."
+disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, framework name, or chapter number] -->

@@ -1,6 +1,7 @@
 ---
 name: accelerate
 description: "Knowledge base from \"Accelerate: The Science of Lean Software and DevOps\" by Nicole Forsgren, Jez Humble, and Gene Kim. Use when applying the DORA frameworks for the four key metrics, DevOps capabilities, continuous delivery, Westrum culture, Lean management, or transformation strategy; studying the book; or referencing its concepts."
+disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, capability, metric, or chapter number] -->

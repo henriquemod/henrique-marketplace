@@ -1,6 +1,7 @@
 ---
 name: design-patterns
 description: "Knowledge base from \"Design Patterns: Elements of Reusable Object-Oriented Software\" by Gamma, Helm, Johnson, Vlissides (GoF). Use when applying the 23 GoF patterns for object creation, composition, or behavior — Factory, Singleton, Adapter, Composite, Decorator, Observer, Strategy, Command, Visitor and the rest — choosing between look-alike patterns, studying the book, or referencing its concepts."
+disable-model-invocation: true
 ---
 
 <!-- argument-hint: [pattern name, topic, or chapter number] -->

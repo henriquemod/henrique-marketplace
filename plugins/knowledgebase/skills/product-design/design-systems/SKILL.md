@@ -1,6 +1,7 @@
 ---
 name: design-systems
 description: "Knowledge base from \"Design Systems: A practical guide to creating design languages for digital products\" by Alla Kholmatova. Use when applying Kholmatova's frameworks for design systems, pattern libraries, functional and perceptual patterns, design principles, naming, or component governance; studying the book; or referencing its concepts."
+disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, framework name, or chapter number] -->

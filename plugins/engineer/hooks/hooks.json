@@ -1,6 +1,20 @@
 {
-  "description": "Injects a one-line pointer to the test-principles skill at session start.",
+  "description": "Injects a one-line pointer to the test-principles skill at session start, and names the PR, review-triage or Jira standard on any prompt that calls for one.",
   "hooks": {
+    "UserPromptSubmit": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/prompt-router.sh"],
+            "timeout": 5,
+            "statusMessage": "Checking which standard applies..."
+          }
+        ]
+      }
+    ],
     "SessionStart": [
       {
         "matcher": "startup|resume|clear|compact|fork",

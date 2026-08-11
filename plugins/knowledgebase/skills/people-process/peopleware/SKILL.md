@@ -1,6 +1,7 @@
 ---
 name: peopleware
 description: "Knowledge base from \"Peopleware: Productive Projects and Teams, 3rd Edition\" by Tom DeMarco & Timothy Lister. Use when applying DeMarco & Lister's frameworks for team jell, flow and workspace, hiring and turnover, schedule pressure, teamicide, meetings, or organizational change; studying the book; or referencing its concepts."
+disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, framework name, or chapter number] -->

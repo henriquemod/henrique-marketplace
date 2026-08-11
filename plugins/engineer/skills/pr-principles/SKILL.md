@@ -1,6 +1,6 @@
 ---
 name: pr-principles
-description: The standard for opening a pull request — the title convention, the branch name, and a body a reviewer can act on. Use whenever asked to open, create, push or send a PR ("open a PR", "abre o PR", "manda o PR", "push and open a pull request", "sobe isso pra review"), and when rewriting the title or description of a PR that is already open. Opens without asking for confirmation — the request is the consent. Enforces ticket-key-first titles, the repo's own template as law, verification claims that are true, and a description that still makes sense when the ticket link is dead. Do NOT use for reviewing someone else's PR, replying to review comments, resolving review threads, or judging code.
+description: The standard for opening a pull request — its title, branch name, and a body a reviewer can act on. Use when asked to open, create, push or send a PR, or to rewrite the title or description of one already open. Not for reviewing a PR or answering its review — that is pr-review-principles.
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza

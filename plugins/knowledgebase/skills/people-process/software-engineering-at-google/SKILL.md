@@ -1,6 +1,7 @@
 ---
 name: software-engineering-at-google
 description: "Knowledge base from \"Software Engineering at Google\" by Titus Winters, Tom Manshreck & Hyrum Wright. Use when applying Google's frameworks for engineering culture, code review, testing strategy, deprecation, monorepos/trunk-based development, CI/CD, large-scale changes, or leadership at scale; studying the book; or referencing its concepts (Hyrum's Law, Beyoncé Rule, One-Version Rule)."
+disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, framework name, or chapter number] -->

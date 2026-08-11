@@ -1,6 +1,7 @@
 ---
 name: philosophy-of-software-design
 description: "Knowledge base from \"A Philosophy of Software Design\" by John Ousterhout. Use when applying Ousterhout's frameworks for complexity, deep modules, information hiding, error handling, comments, naming, or strategic programming; studying the book; or referencing its concepts."
+disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, framework name, or chapter number] -->

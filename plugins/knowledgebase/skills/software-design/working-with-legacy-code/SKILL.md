@@ -1,6 +1,7 @@
 ---
 name: working-with-legacy-code
 description: "Knowledge base from \"Working Effectively with Legacy Code\" by Michael C. Feathers. Use when applying Feathers's frameworks for legacy code, seams, dependency breaking, characterization tests, sprout/wrap techniques, monster methods, or getting untested code under test; studying the book; or referencing its concepts."
+disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, technique name, or chapter number] -->
