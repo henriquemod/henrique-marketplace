@@ -31,6 +31,8 @@ A personal Claude Code plugin marketplace.
   - Session-start hook injecting a one-line pointer to the test standard, and a prompt hook that restates the no-invented-IDs rule on any turn asking for a spec, plan, or task breakdown.
 - **[px-torre-core](./plugins/px/px-torre-core)** — Company-specific skills for the `px-torre-core` repo. Depends on `engineer`.
   - `inertia-parity-fix` — End-to-end flow for a Jira ticket on a screen already migrated to Inertia (V2), from decoding the product request to the PR and ticket triage.
+  - `flaky-test` — The catalogue of what makes a test flaky in this repo: 16 classes earned commit by commit, each with its log signature, its code signature, and its canonical fix, plus the flaky-vs-real-failure verdict rule.
+  - `/flaky-test-analysis [repo|branch|path]` — Command that audits a scope for latent flakes using the catalogue's code signatures. Defaults to `branch`; never runs the full suite, only the ranked offenders.
 - **[comment-guardrails](./plugins/comment-guardrails)** — Keeps code comments earning their lines.
   - Session-start hook injecting the comment standard, and a stop hook that reviews every comment written.
   - `comment-review` — Judges the comments in a diff, branch, or PR.
@@ -74,8 +76,11 @@ plugins/
   px/                                   # company-specific plugins
     px-torre-core/
       .claude-plugin/plugin.json        # depends on engineer
+      commands/
+        flaky-test-analysis.md         # audit a scope for latent flakes
       skills/
         inertia-parity-fix/
+        flaky-test/                    # the flake catalogue the audit reads
   comment-guardrails/
     .claude-plugin/plugin.json
     hooks/                              # session-start + stop gate
