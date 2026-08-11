@@ -27,6 +27,14 @@ wants "rewrite the pr description" "engineer:pr-principles"
 wants "comenta na DEVX-123" "utils:jira-communication"
 wants "cria um ticket pro time" "utils:jira-communication"
 
+wants "write a spec for the checkout flow" "invent no IDs"
+wants "quebra isso em tarefas" "invent no IDs"
+wants "monta o plano de migracao" "invent no IDs"
+
+# Asking for depth is the one case the brevity line must not fire.
+silent "explain the spec you wrote"
+silent "detalha esse plano pra mim"
+
 # Reviewing someone else's code is not review triage.
 silent "review this function for bugs"
 silent "refactor the parser"

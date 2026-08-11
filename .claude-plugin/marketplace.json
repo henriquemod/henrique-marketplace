@@ -23,7 +23,7 @@
     {
       "name": "engineer",
       "source": "./plugins/engineer",
-      "description": "Engineering standards that hold regardless of stack — the test standard, where a test that cannot fail is worthless, the pull request standard, where the title stands alone and the description is one a reviewer can act on, and the review-triage standard, where automation noise is discarded and every thread is answered before the push"
+      "description": "Engineering standards that hold regardless of stack — the test standard, where a test that cannot fail is worthless, the pull request standard, where the title stands alone and the description is one a reviewer can act on, the review-triage standard, where automation noise is discarded and every thread is answered before the push, and the Plain output style, which keeps every reply short and free of invented task IDs"
     },
     {
       "name": "px-torre-core",
