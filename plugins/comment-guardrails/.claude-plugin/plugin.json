@@ -1,7 +1,7 @@
 {
   "name": "comment-guardrails",
-  "version": "0.1.3",
-  "description": "Keeps code comments earning their lines. Injects a comment standard at session start, forces a review of any comment written, and bans references that dangle after merge.",
+  "version": "0.2.0",
+  "description": "Keeps code comments earning their lines. Injects a comment standard before the first file edit, forces a review of any comment written, and bans references that dangle after merge.",
   "skills": [
     "./skills"
   ],

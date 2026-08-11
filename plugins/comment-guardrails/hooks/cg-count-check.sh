@@ -1,36 +1,43 @@
 #!/bin/sh
-# Self-check: prose/config must not inflate cg_count; source comments must.
+# Self-check: only files edited this session count, prose never counts, and
+# comments that predate the edit do not read as new.
 # Run: sh hooks/cg-count-check.sh
 set -e
 . "$(dirname "$0")/cg-lib.sh"
 
+# State is keyed off the project dir; the temp repo must be that dir, so the
+# helpers and this script agree on which state file they mean.
+unset CLAUDE_PROJECT_DIR
 ROOT=$(mktemp -d)
-trap 'rm -rf "$ROOT"' EXIT
 cd "$ROOT"
+STATE=$(cg_state_file)
+trap 'rm -rf "$ROOT" "$STATE.files" "$STATE.base" "$STATE.rule" "$STATE.blocked"' EXIT
 git init -q
 git config user.email "check@example.com"
 git config user.name "check"
 printf '%s\n' 'const x = 1;' > app.ts
-printf '%s\n' '# Spec title' '* bullet' '<!-- note -->' '---' > plan.md
-printf '%s\n' '# heading' > notes.txt
+printf '%s\n' '// pre-existing why' 'const y = 2;' > old.ts
+printf '%s\n' '# Spec title' '* bullet' > plan.md
 printf '%s\n' '# comment' 'key: 1' > cfg.yaml
-printf '%s\n' '# comment' 'key: 1' > cfg.yml
-printf '%s\n' '# secret' > .env
 git add -A && git commit -qm base
-git rev-parse HEAD > "$(cg_state_file).base"
+git rev-parse HEAD > "$STATE.base"
+rm -f "$STATE.files"
 
-printf '%s\n' '# Phase 2' '## Task 3.2' '* more' >> plan.md
-printf '%s\n' '# New spec' > notes.md
-printf '%s\n' '# more notes' >> notes.txt
-printf '%s\n' '# more' >> cfg.yaml
-printf '%s\n' '# more' >> cfg.yml
-printf '%s\n' '# more' >> .env
-printf '%s\n' 'SECRET=1' > .env.local
-prose_only=$(cg_count)
-[ "$prose_only" -eq 0 ] || { echo "FAIL: prose/config counted as comments ($prose_only)"; exit 1; }
+printf '%s\n' '// sneaky' >> app.ts
+printf '%s\n' '// from another session' > stray.ts
+[ "$(cg_count)" -eq 0 ] || { echo "FAIL: counted files this session never edited"; exit 1; }
 
-printf '%s\n' '// why: gateway 502s under load' >> app.ts
-with_src=$(cg_count)
-[ "$with_src" -gt 0 ] || { echo "FAIL: source comment not counted"; exit 1; }
+cg_touch "$ROOT/plan.md"
+cg_touch "$ROOT/cfg.yaml"
+[ ! -s "$STATE.files" ] || { echo "FAIL: prose/config recorded"; exit 1; }
 
-echo "ok: prose_only=$prose_only source=$with_src"
+cg_touch "$ROOT/old.ts"
+[ "$(cg_count)" -eq "$(cg_baseline)" ] || { echo "FAIL: pre-existing comment read as new"; exit 1; }
+
+printf '%s\n' '// why: gateway 502s under load' >> old.ts
+[ "$(cg_count)" -gt "$(cg_baseline)" ] || { echo "FAIL: new comment not counted"; exit 1; }
+
+cg_rebase
+[ "$(cg_count)" -eq "$(cg_baseline)" ] || { echo "FAIL: rebase did not clear the delta"; exit 1; }
+
+echo "ok: count=$(cg_count) baseline=$(cg_baseline)"

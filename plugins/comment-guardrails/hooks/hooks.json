@@ -1,5 +1,5 @@
 {
-  "description": "Injects the comment standard at session start, and forces a comment review on any turn that added comments.",
+  "description": "Injects the comment standard before the first file edit, and forces a comment review on any turn whose own edits added comments.",
   "hooks": {
     "SessionStart": [
       {
@@ -9,6 +9,20 @@
             "type": "command",
             "command": "sh",
             "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh"],
+            "timeout": 10,
+            "statusMessage": "Arming comment guardrails..."
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/pre-edit.sh"],
             "timeout": 10,
             "statusMessage": "Loading comment standard..."
           }

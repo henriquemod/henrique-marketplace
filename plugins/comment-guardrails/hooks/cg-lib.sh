@@ -1,15 +1,17 @@
-# comment-guardrails — shared helpers, sourced by both hooks.
+# comment-guardrails — shared helpers, sourced by all hooks.
 #
-# cg_count is a gate signal, not a linter: a false positive costs one extra
-# review pass, a false negative costs a missed one. It is tuned to be cheap.
+# The gate only ever looks at files Claude edited through Write/Edit this
+# session. Anything else in the tree — test artifacts, a dirty checkout, a
+# parallel session, a branch switch — is invisible to it by construction.
+#
+# State layout, keyed per project dir:
+#   <state>.base    commit the session started from
+#   <state>.files   one "<baseline-count> <path>" line per edited file
+#   <state>.rule    marker: standard already injected this session
+#   <state>.blocked total comment count at the moment the gate blocked
 
 CG_MARKER="^[[:space:]]*(//|/\\*|\\*|--|<!--|\"\"\"|'''|#)"
 CG_EXCLUDE="^[[:space:]]*#(!|\\[|include|define|pragma|ifdef|ifndef|endif|if |else|region)"
-
-# Prose / config commentary is not a code-comment debt signal. Markdown headings
-# (#), lists (*), HTML comments (<!--), YAML # notes, and plain-text notes all
-# match CG_MARKER and would trip the gate on every spec or config edit.
-CG_DIFF_PATHSPECS=". :(exclude)*.md :(exclude)*.mdx :(exclude)*.markdown :(exclude)*.txt :(exclude)*.yaml :(exclude)*.yml :(exclude)*.rst :(exclude)*.adoc :(exclude)*.env :(exclude)*.env.*"
 
 # Forward slashes survive JSON escaping; backslashes do not.
 cg_path() {
@@ -24,12 +26,15 @@ cg_state_file() {
 }
 
 # Specs, READMEs, skill docs, env files, YAML notes — prose, not source comments.
+# Their #, * and <!-- markers match CG_MARKER and would trip the gate on every
+# spec or config edit.
 cg_is_prose() {
   case "$1" in
     *.md|*.mdx|*.markdown|*.MD|*.MDX|*.Markdown) return 0 ;;
     *.txt|*.TXT|*.rst|*.adoc|*.ADOC) return 0 ;;
     *.yaml|*.yml|*.YAML|*.YML) return 0 ;;
     *.env|*.env.*|.env|.env.*) return 0 ;;
+    *.json|*.JSON|*.lock) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -38,7 +43,9 @@ cg_is_prose() {
 # than HEAD is what keeps a mid-session commit from resetting the tally and
 # hiding every comment added after it.
 cg_base() {
-  b=$(cat "$(cg_state_file).base" 2>/dev/null)
+  # `|| true`: a missing base file must fall back to HEAD, not abort a caller
+  # running under set -e.
+  b=$(cat "$(cg_state_file).base" 2>/dev/null || true)
   if [ -n "$b" ] && git cat-file -e "$b^{commit}" 2>/dev/null; then
     printf '%s' "$b"
   else
@@ -46,26 +53,66 @@ cg_base() {
   fi
 }
 
-# Comment lines present now but not at the session's base commit: tracked
-# modifications, work already committed this session, and whole new files.
-# The untracked scan is capped at 200 files so an unusual working tree cannot
-# stall the hook. Prose/config paths are skipped — see cg_is_prose.
+# Comment lines in one file that are not in the session base commit. grep -c
+# exits 1 on zero matches; `|| true` keeps the count and a zero status so
+# callers under set -e do not abort on a clean file.
+cg_file_count() {
+  f=$1
+  cg_is_prose "$f" && { echo 0; return; }
+  if git ls-files --error-unmatch -- "$f" >/dev/null 2>&1; then
+    git diff "$(cg_base)" -U0 -- "$f" 2>/dev/null \
+      | grep '^+' | grep -v '^+++' | cut -c2- \
+      | grep -E "$CG_MARKER" | grep -cvE "$CG_EXCLUDE" || true
+  elif [ -f "$f" ]; then
+    grep -IhE "$CG_MARKER" "$f" 2>/dev/null | grep -cvE "$CG_EXCLUDE" || true
+  else
+    echo 0
+  fi
+}
+
+# Record a file as edited, with the comment count it had *before* the edit —
+# hence the PreToolUse timing. Without that per-file baseline, the first edit
+# of a file that already carried comments would read as a fresh addition.
+cg_touch() {
+  f=$1
+  [ -n "$f" ] || return 0
+  cg_is_prose "$f" && return 0
+  git rev-parse --git-dir >/dev/null 2>&1 || return 0
+  s="$(cg_state_file).files"
+  [ -f "$s" ] && cut -d' ' -f2- "$s" | grep -Fxq "$f" && return 0
+  printf '%s %s\n' "$(cg_file_count "$f")" "$f" >> "$s"
+}
+
+cg_files() {
+  s="$(cg_state_file).files"
+  [ -f "$s" ] || return 0
+  cut -d' ' -f2- "$s"
+}
+
+# Comment lines across the edited files, now vs the session base commit.
 cg_count() {
+  s="$(cg_state_file).files"
+  [ -f "$s" ] || { echo 0; return; }
   git rev-parse --git-dir >/dev/null 2>&1 || { echo 0; return; }
+  cg_files | while IFS= read -r f; do cg_file_count "$f"; done \
+    | awk '{s+=$1} END {print s+0}'
+}
 
-  # grep -c exits 1 on zero matches; keep the count and a zero status so
-  # callers under set -e (and this function itself) do not abort on a clean tree.
-  # shellcheck disable=SC2086 -- pathspecs must word-split
-  tracked=$(git diff "$(cg_base)" -U0 -- $CG_DIFF_PATHSPECS 2>/dev/null \
-    | grep '^+' | grep -v '^+++' | cut -c2- \
-    | grep -E "$CG_MARKER" | grep -cvE "$CG_EXCLUDE" || true)
+# What those same files carried before this session touched them.
+cg_baseline() {
+  s="$(cg_state_file).files"
+  [ -f "$s" ] || { echo 0; return; }
+  cut -d' ' -f1 "$s" | awk '{s+=$1} END {print s+0}'
+}
 
-  untracked=$(git ls-files -o --exclude-standard 2>/dev/null | head -200 \
-    | while IFS= read -r f; do
-        cg_is_prose "$f" && continue
-        [ -f "$f" ] || continue
-        grep -IhE "$CG_MARKER" "$f" 2>/dev/null | grep -cvE "$CG_EXCLUDE" || true
-      done | awk '{s+=$1} END {print s+0}')
-
-  echo $(( ${tracked:-0} + ${untracked:-0} ))
+# Accept the current counts as the new baseline, so comments already judged in
+# an earlier turn cannot block a later one.
+cg_rebase() {
+  s="$(cg_state_file).files"
+  [ -f "$s" ] || return 0
+  : > "$s.tmp"
+  cg_files | while IFS= read -r f; do
+    printf '%s %s\n' "$(cg_file_count "$f")" "$f" >> "$s.tmp"
+  done
+  mv "$s.tmp" "$s" 2>/dev/null
 }
