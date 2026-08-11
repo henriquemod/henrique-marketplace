@@ -159,9 +159,9 @@ Worked example — `engineer:pr-review-principles`, 807 → 237 chars:
 
 > The standard for triaging and answering the review left on a pull request you opened — human reviewers and code-review bots (CodeRabbit, Releezy, Copilot, Sourcery) alike. Use whenever asked to deal with review feedback ("analisa os comentários do PR", "responde a revisão", "resolve as threads", "responder o CodeRabbit", "o que o revisor pediu", "triage the review", "answer the reviewer", "check the unresolved comments"), or when a session with an open PR receives new feedback. Silently ignores CODEOWNERS checks, CI status, coverage and dependency bots and anything else not arguing with a line of the diff. Answers and resolves before pushing, because a review bot ignores whatever lands after the push. Do NOT use for reviewing someone else's PR, or for opening one — that is engineer pr-principles.
 
-**After (237):**
+**After (232):**
 
-> Triage and answer review feedback on a PR you opened, from humans or bots (CodeRabbit, Releezy, Copilot, Sourcery). Use when asked to answer, triage or resolve review comments. Not for reviewing someone else's PR — that is pr-principles.
+> Triage and answer the review on a PR you opened, from humans or bots (CodeRabbit, Releezy, Copilot, Sourcery). Use when asked to answer, triage or resolve review comments. Not for reviewing someone else's PR — that is pr-principles.
 
 Nothing was lost. The CODEOWNERS/CI filtering rule and the answer-before-push rule moved into the body, where they are read at the moment they apply. The eight quoted phrases collapsed to the three verbs that carry the concept.
 
@@ -257,7 +257,7 @@ The L2 pass moved detail into `references/` in five skills, so a body loads as a
 | `px-torre-core:inertia-parity-fix` | 38,431 | 21,160 | `decisao-e-escopo.md`, `jira-report.md`, `exemplos-e-antipadroes.md` |
 | `utils:jira-communication` | 10,437 | 5,306 | `tickets.md`, `comments.md` |
 | `engineer:test-principles` | 16,178 | 13,099 | `review-mode.md`, `troubleshooting.md` |
-| `engineer:pr-review-principles` | 12,976 | 11,331 | `examples-and-antipatterns.md` |
+| `engineer:pr-review-principles` | 12,976 | 8,357 | `examples-and-antipatterns.md` (worked rounds, reply wording, sources) |
 
 `engineer:pr-principles` was left alone deliberately: at 10,919 chars it is one linear sequence — preflight, title, branch, body, open, report — with no section a run can skip. Splitting it would add a file read without removing a read.
 

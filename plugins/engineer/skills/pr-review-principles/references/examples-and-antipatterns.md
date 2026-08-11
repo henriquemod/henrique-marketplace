@@ -1,7 +1,19 @@
-# Worked rounds and anti-patterns
+# Reply wording, worked rounds and anti-patterns
 
-Three triage rounds end to end and the failures this standard exists to prevent. Read when a round
-in hand does not resemble anything in the flow, or to check the run before reporting.
+Read before drafting replies, when a round in hand does not resemble anything in the flow, or to
+check the run before reporting.
+
+## Reply wording
+
+| Rule | Fails | Holds |
+| --- | --- | --- |
+| Plain verbs, the real file and line | "Refatorei para garantir que a validação seja tratada de forma apropriada" | "Movi a validação pro `StoreDriverRequest`" |
+| Disagreement is a question with evidence | "No, I'm not going to do that" | "Fui de X por causa de Y — tem um caso que eu não cobri?" |
+| Say what changed, nothing before it | "You're absolutely right! Great catch." + a paragraph | "**Done** — `Rule::unique` no `driver_id`." |
+| Answer what the comment meant, never its tone | matching a sharp remark with a defence | the one line the remark was asking for |
+| Match language and register | a three-paragraph English answer to a one-line pt-BR remark | one line, pt-BR |
+
+No emoji in a reply, a commit message or a status line — a GitHub reaction is not text. The reply is permanent and public.
 
 ## Examples
 
@@ -21,3 +33,8 @@ in hand does not resemble anything in the flow, or to check the run before repor
 - **"You're absolutely right"** followed by a paragraph. Say what changed and where.
 - **A triage that grows the diff.** Refactors smuggled in under a review finding start round three.
 - **Chasing zero unresolved threads.** Human threads are supposed to stay open.
+
+## Sources
+
+- **A reviewer who did not understand the code found a defect in the code** — fix the code rather than explain it in a thread, and shape disagreement as a question with evidence: [Google eng-practices, handling comments](https://google.github.io/eng-practices/review/developer/handling-comments.html).
+- **Most of what a review bot writes is not worth acting on** — the industry sanity line is roughly 60% actionable findings, and below 40% teams learn to skip past every comment the tool leaves. Resolving a thread is also the reviewer's call, not the author's: [Graphite, resolving comments and conversations](https://graphite.com/guides/resolving-comments-conversations-github).

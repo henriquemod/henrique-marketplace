@@ -2,7 +2,8 @@
 
 Mode B of the standard: the verdict vocabulary, the finding format, and what the review owes the
 user. The rules being judged against are in `SKILL.md` — Rule 0 through Rule 8 and the proof
-obligation.
+obligation — with the reasoning behind Rules 2–8 in [`rules.md`](./rules.md), worth reading when a
+finding needs to be argued rather than cited.
 
 Triggered by "review these tests", "audit the suite", "are these tests any good", "why is this test passing", or a `review` argument.
 
