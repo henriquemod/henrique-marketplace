@@ -1,7 +1,6 @@
 ---
 name: domain-driven-design
 description: "Knowledge base from \"Domain-Driven Design: Tackling Complexity in the Heart of Software\" by Eric Evans. Use when applying Evans's patterns for ubiquitous language, bounded contexts, aggregates, entities, value objects, repositories, context mapping, or strategic design/distillation; studying the book; or referencing its concepts."
-disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, pattern name, or chapter number] -->

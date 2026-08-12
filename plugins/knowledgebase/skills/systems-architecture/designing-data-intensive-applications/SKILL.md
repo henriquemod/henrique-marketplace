@@ -1,7 +1,6 @@
 ---
 name: designing-data-intensive-applications
 description: "Knowledge base from \"Designing Data-Intensive Applications\" by Martin Kleppmann. Use when applying Kleppmann's frameworks for replication, partitioning, transactions, consistency, consensus, storage engines, batch and stream processing, or data system architecture; studying the book; or referencing its concepts."
-disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, framework name, or chapter number] -->

@@ -1,7 +1,6 @@
 ---
 name: design-of-everyday-things
 description: "Knowledge base from \"The Design of Everyday Things\" (Revised & Expanded Edition) by Don Norman. Use when applying Norman's frameworks for affordances, signifiers, conceptual models, mappings, feedback, human error, or human-centered design; studying the book; or referencing its concepts."
-disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, framework name, or chapter number] -->

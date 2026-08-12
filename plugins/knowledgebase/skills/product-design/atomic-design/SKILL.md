@@ -1,7 +1,6 @@
 ---
 name: atomic-design
 description: "Knowledge base from \"Atomic Design\" by Brad Frost. Use when applying Frost's frameworks for design systems, pattern libraries, component hierarchies (atoms/molecules/organisms/templates/pages), style guides, interface inventories, or design system governance; studying the book; or referencing its concepts."
-disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, framework name, or chapter number] -->

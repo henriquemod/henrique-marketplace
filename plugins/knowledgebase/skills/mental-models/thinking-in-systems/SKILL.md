@@ -1,7 +1,6 @@
 ---
 name: thinking-in-systems
 description: "Knowledge base from \"Thinking in Systems: A Primer\" by Donella H. Meadows. Use when applying Meadows' frameworks for stocks and flows, feedback loops, system archetypes and traps, leverage points, resilience, or systems thinking; studying the book; or referencing its concepts."
-disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, framework name, trap name, or chapter number] -->

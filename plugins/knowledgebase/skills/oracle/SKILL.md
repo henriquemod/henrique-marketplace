@@ -1,11 +1,10 @@
 ---
 name: oracle
-description: Librarian for this knowledge base — takes a goal in plain words and returns the few books that apply, the exact chapters inside them, and the order to read them. Manual only; runs when the user types /oracle and never triggers on its own.
+description: Librarian for this knowledge base — takes a goal in plain words and returns the few books that apply, the exact chapters inside them, and the order to read them. Use when the user asks which book/chapter from the knowledgebase applies, wants /oracle routing, or needs a reading path through the library before diving into a book skill.
 license: CC-BY-4.0
-disable-model-invocation: true
 metadata:
   author: Henrique Souza
-  version: 1.0.0
+  version: 1.1.0
 ---
 
 <!-- argument-hint: [what you are trying to do or decide, in your own words] -->
@@ -202,4 +201,4 @@ Result: honest gap. Norman's ch06 as support only, for the constraints-and-feedb
 - **Loading before the ask.** Rule 0. The card is the turn.
 - **Forcing a match.** A 60%-relevant book with a confident rationale is the most expensive output this skill can produce.
 - **Routing to a book when the answer is in the repo.** If two greps settle it, say that instead.
-- **Self-triggering.** `disable-model-invocation: true` is what keeps this skill out of unrelated conversations. Do not remove it, and do not add trigger phrases to the description.
+- **Self-triggering.** The description is the gate — only invoke when the user wants library routing (which book/chapter, reading path, `/oracle`). Do not run oracle on every design or coding question; ordinary work does not need a routing card.

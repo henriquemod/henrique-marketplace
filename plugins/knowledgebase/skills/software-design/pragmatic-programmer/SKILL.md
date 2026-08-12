@@ -1,7 +1,6 @@
 ---
 name: pragmatic-programmer
 description: "Knowledge base from \"The Pragmatic Programmer, 20th Anniversary Edition\" by David Thomas & Andrew Hunt. Use when applying the authors' frameworks for DRY, orthogonality, tracer bullets, design by contract, decoupling, debugging, testing, estimating, or pragmatic teams; studying the book; or referencing its concepts or the 100 tips."
-disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, framework name, tip number, or chapter number] -->

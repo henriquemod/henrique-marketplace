@@ -1,7 +1,6 @@
 ---
 name: enterprise-application-patterns
 description: "Knowledge base from \"Patterns of Enterprise Application Architecture\" by Martin Fowler. Use when applying Fowler's patterns for layering, domain logic (Transaction Script, Domain Model, Service Layer), object-relational mapping and ORM design, web presentation (MVC, controllers, views), distribution, offline concurrency and locking, or session state; studying the book; or referencing its concepts."
-disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, pattern name, or chapter number] -->

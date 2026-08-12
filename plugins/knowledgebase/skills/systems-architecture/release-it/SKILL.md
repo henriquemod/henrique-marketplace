@@ -1,7 +1,6 @@
 ---
 name: release-it
 description: "Knowledge base from \"Release It! Design and Deploy Production-Ready Software\" by Michael T. Nygard. Use when applying Nygard's stability patterns (Circuit Breaker, Bulkheads, Timeouts, Fail Fast, Steady State), diagnosing production outages, capacity planning, availability/SLA design, transparency/monitoring, or zero-downtime deployment; studying the book; or referencing its concepts."
-disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, pattern name, or chapter number] -->

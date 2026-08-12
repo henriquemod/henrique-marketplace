@@ -1,7 +1,6 @@
 ---
 name: shape-up
 description: "Knowledge base from \"Shape Up: Stop Running in Circles and Ship Work that Matters\" by Ryan Singer (Basecamp). Use when applying Singer's frameworks for shaping work, appetites, pitches, betting tables, six-week cycles, scopes, hill charts, or scope hammering; studying the book; or referencing its concepts."
-disable-model-invocation: true
 ---
 
 <!-- argument-hint: [topic, framework name, or chapter number] -->
