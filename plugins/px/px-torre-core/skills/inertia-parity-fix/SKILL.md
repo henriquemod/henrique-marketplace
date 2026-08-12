@@ -4,7 +4,7 @@ description: Resolve um ticket Jira (DEVX-123) numa tela já migrada para Inerti
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza
-  version: 2.1.0
+  version: 2.2.0
 ---
 
 <!-- argument-hint: [a chave do ticket (DEVX-123) ou o link do Jira] -->
@@ -40,7 +40,21 @@ git rev-parse --path-format=absolute --git-common-dir     # <COMMON>
 
 ## Passo 1 — Decodificar o ticket (não pule)
 
-`getJiraIssue`, `fields: ["summary","description","status","comment","assignee","reporter","created","labels"]`, `responseContentFormat: markdown`.
+`getJiraIssue`, `fields: ["summary","description","status","comment","attachment","assignee","reporter","created","labels"]`, `responseContentFormat: markdown`.
+
+**Anexo do reporter é fato, não ilustração** — baixe e leia antes de fechar a leitura do pedido. O print costuma mostrar a tela e o rótulo exatos que a prosa não nomeia, e quando os dois divergem quem manda é o print. Um comando por anexo, com as credenciais que já estão no ambiente:
+
+```bash
+curl -sL -u "${JIRA_EMAIL:-$JIRA_USERNAME}:$JIRA_API_TOKEN" -o <scratchpad>/jira/<TICKET>/<id>.<ext> "https://${JIRA_HOST}/rest/api/3/attachment/content/<id>"
+```
+
+Depois `Read` em cada arquivo — imagem entra visualmente, PDF pelo `pages`. Três armadilhas:
+
+- Filtre por `author.emailAddress`: anexo autorado por você é evidência das rodadas anteriores (Passo 6). Reler queima contexto e confunde prova com report.
+- `responseContentFormat: markdown` colapsa mídia embutida no corpo em `![](blob:…media.staging.atl-paas.net…)` — sem id de anexo, sem URL baixável. A lista `attachment` é a única via até o arquivo.
+- `WebFetch` não serve: o link `content` exige Basic auth. É curl ou nada.
+
+> Caso real (DEVX-417): o texto mandava "identificar o erro na sincronização da CAF com a Torre", duas vezes. O anexo do reporter era o print do painel do prestador com `Arquivo RG —` vazio. O arquivo tinha sincronizado; o bug era de exibição (a CAF passou a mandar CIN e a V2 só renderizava RG). Quem leu só a prosa foi caçar job de sync.
 
 Quem abre é gente de produto/operação: sigla, jargão interno, nome de tela que não bate com nome de classe, sintoma ("não abre", "sumiu") no lugar da causa. Extraia os **fatos** (tela/URL, IDs de entidade, datas, o que foi comparado — quase sempre "no Nova tinha, na V2 não") e trate o resto como pista. Termo que você não reconhece com certeza, **evidência antes de assumir**: grep no código (labels, enums, `->name(...)`, textos de tela, chaves de tradução), `git log --all --grep=<termo>` e `git log -S<termo>`, tickets/PRs do mesmo padrão (DEVX-292/298/320/329/333).
 

@@ -50,6 +50,8 @@ em linguagem de produto quem passa a ver o quê.
 ### Diagnóstico e escopo
 
 - ❌ Implementar a partir da sua leitura do sintoma sem grep no código/git.
+- ❌ Decodificar o ticket sem abrir os anexos do reporter. O print mostra a tela e o rótulo que a
+  prosa não nomeia — e às vezes contradiz o que ela afirma ser a causa.
 - ❌ "Melhorar" adicionando um X que mexe em regra de negócio/efeito colateral tratando-o como bug,
   sem provar que a omissão do Nova foi acidental (Passo 3).
 - ❌ O oposto: recusar uma melhoria puramente cosmética/de eficiência como "fora de escopo" só
