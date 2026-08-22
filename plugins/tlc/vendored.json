@@ -97,6 +97,14 @@
       "author": "web-quality-skills",
       "license": "MIT",
       "vendoredAt": "2026-08-10"
+    },
+    "subagent-creator": {
+      "version": "unknown",
+      "contentHash": "bef6b5a9f23b3186af259c1041c2561e9af15fa94810009d72d775bb217aa3ca",
+      "path": "(creation)/subagent-creator",
+      "author": "unknown",
+      "license": null,
+      "vendoredAt": "2026-08-22"
     }
   }
 }

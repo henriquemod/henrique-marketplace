@@ -14,6 +14,7 @@ Upstream remains the source of truth. This plugin is the copy that ships with `h
 | `architecture` | `modular-design-principles` | Technology-agnostic guidance on module boundaries, explicit contracts, and split/merge criteria. |
 | `architecture` | `react-composition-patterns` | Compound components, render props, and context APIs for component libraries that scale. React 19. |
 | `creation` | `skill-architect` | Structured conversation for designing a new skill from scratch. |
+| `creation` | `subagent-creator` | Agent-agnostic guide for writing specialized subagents (verifier, debugger, orchestrator). |
 | `development` | `tlc-spec-driven` | Specify → Design → Tasks → Execute, auto-sized by complexity. Ships Python gates for spec/tasks/commit/state validation. |
 | `performance` | `perf-web-optimization` | Bundle size, images, caching, lazy loading, Time to Interactive. |
 | `quality` | `pr-review` | Reviews a GitHub PR with six parallel agents, posts inline comments plus one summary via `gh`. |
@@ -60,7 +61,7 @@ Do not add a `version` to the `tlc` entry in `marketplace.json`. `plugin.json` w
 ## Caveat: anything written into the skill directory
 
 The plugin cache path is keyed by the version in `plugin.json` —
-`~/.claude/plugins/cache/henrique-plugins/tlc/1.2.0/…`. Every bump is a new
+`~/.claude/plugins/cache/henrique-plugins/tlc/1.3.0/…`. Every bump is a new
 directory, so anything a skill installs *next to itself* is left behind by the
 next update, silently. Two skills here do that:
 
@@ -83,9 +84,9 @@ export MERMAID_STUDIO_DIR="$HOME/.local/share/mermaid-studio"
 
 ## Caveat: routing hints point outside the plugin
 
-Ten of these twelve skills carry "do NOT use for X — use `<other-skill>`"
+Ten of these thirteen skills carry "do NOT use for X — use `<other-skill>`"
 hints naming siblings in the TLC catalog that are not vendored here
-(`gh-fix-ci`, `core-web-vitals`, `subagent-creator`, and others). They are
+(`gh-fix-ci`, `core-web-vitals`, `cursor-subagent-creator`, and others). They are
 routing suggestions in the descriptions, not dependencies — every skill's own
 body is self-contained and works alone. The pointers just lead nowhere. Vendor
 the named skill if you want one to resolve.
@@ -103,7 +104,8 @@ license and author individually:
 - **MIT** — `react-composition-patterns` (vercel), `web-quality-audit`
   (web-quality-skills)
 - **Not declared upstream** — `domain-analysis`, `modular-decomposition`,
-  `modular-design-principles`, `perf-web-optimization`, `playwright-skill`.
+  `modular-design-principles`, `perf-web-optimization`, `playwright-skill`,
+  `subagent-creator`.
   Their `SKILL.md` frontmatter carries no `license` or `author` key, so
   `vendored.json` stores `null`. That records the absence; it does not grant a
   license.
