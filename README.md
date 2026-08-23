@@ -25,6 +25,7 @@ A personal Claude Code plugin marketplace.
   - `gh-communication` — Standard formats for PR reviews, PR descriptions, issues, and review replies, plus the API mechanics for review threads.
   - `jira-communication` — Standard formats for Jira text at PX — tickets, comments, transition notes, QA verdicts, announcements, release notes.
   - `unslop` — Cuts AI tells from any writing and puts a human voice back in.
+  - `to-prd` — Writes a Product Requirements Document (PRD) to `tasks/prd-[feature-name].md`. Manual only (`/to-prd`); the agent does not auto-trigger it.
 - **[engineer](./plugins/engineer)** — Engineering standards that hold regardless of stack. Depends on `utils`.
   - `test-principles` — The standard for writing and judging tests; a test that cannot fail is worthless.
   - `pr-principles` — The standard for opening a PR: title convention, branch name, and a description a reviewer can act on.
@@ -69,6 +70,7 @@ plugins/
       gh-communication/
       jira-communication/
       unslop/
+      to-prd/
   engineer/
     .claude-plugin/plugin.json          # depends on utils
     hooks/                              # session-start pointer
