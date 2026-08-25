@@ -30,6 +30,7 @@ A personal Claude Code plugin marketplace.
   - `test-principles` — The standard for writing and judging tests; a test that cannot fail is worthless.
   - `pr-principles` — The standard for opening a PR: title convention, branch name, and a description a reviewer can act on.
   - `pr-review-principles` — The standard for triaging the review on your own PR: discard the automation noise, judge every finding on the code, answer before the push.
+  - `design-taste-frontend` — Anti-slop frontend standard for landing pages, portfolios, and redesigns: read the brief first, pick a real design system when one fits, audit before a redesign, and run the pre-flight check before shipping. Not for dashboards or multi-step product UI.
   - `Plain` output style — short answers in plain language, depth only when asked, and no invented task IDs (`M1`, `T2`, `Phase 3`) in prose or code. Ships with `force-for-plugin`, so it applies on every machine the plugin is enabled on, with nothing to configure locally.
   - Session-start hook injecting a one-line pointer to the test standard, and a prompt hook that restates the no-invented-IDs rule on any turn asking for a spec, plan, or task breakdown.
 - **[px-torre-core](./plugins/px/px-torre-core)** — Company-specific skills for the `px-torre-core` repo. Depends on `engineer`.
@@ -79,6 +80,7 @@ plugins/
       test-principles/
       pr-principles/
       pr-review-principles/
+      design-taste-frontend/
   px/                                   # company-specific plugins
     px-torre-core/
       .claude-plugin/plugin.json        # depends on engineer
