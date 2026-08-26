@@ -2,10 +2,9 @@
 name: to-prd
 description: Writes a Product Requirements Document (PRD) to tasks/prd-[feature-name].md. Use only when the user types /to-prd or names this skill. Do not auto-trigger on "write a spec", tickets, or implementation. Not for Jira (jira-communication), pull requests (pr-principles), or spec-driven execution (tlc-spec-driven).
 license: CC-BY-4.0
-disable-model-invocation: true
 metadata:
   author: Henrique Souza
-  version: 1.0.0
+  version: 1.1.0
 ---
 
 # To PRD
