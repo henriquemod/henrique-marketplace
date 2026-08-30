@@ -1,6 +1,8 @@
 ---
-description: Audita testes do px-torre-core em busca de flakes latentes num escopo
+name: flaky-test-analysis
+description: Audita testes do px-torre-core em busca de flakes latentes num escopo — branch (padrão), repo, ou um caminho. Só por invocação explícita do usuário.
 argument-hint: [repo | branch | <caminho de pasta ou arquivo>]
+disable-model-invocation: true
 allowed-tools: Read, Grep, Glob, Bash(git:*), Bash(rg:*), Bash(vendor/bin/sail:*), Bash(php:*)
 ---
 
@@ -8,9 +10,9 @@ Auditar os testes do px-torre-core em busca de flakes latentes — mecanismos qu
 
 Isto é auditoria, não diagnóstico de uma falha específica. Nenhum log de erro é o ponto de partida — o ponto de partida é um escopo de arquivos.
 
-## Escopo — argumento único: `$1`
+## Escopo — argumento único: `$ARGUMENTS`
 
-Um só parâmetro, interpretado nesta ordem:
+Um só parâmetro — o texto que segue o nome do comando na mensagem do usuário (se o placeholder acima chegar literal, é dali que ele vem) — interpretado nesta ordem:
 
 - **vazio** → tratar como `branch` (padrão).
 - **`branch`** → o que esta branch introduziu. Resolver com `git diff --name-only $(git merge-base HEAD origin/main)...HEAD`. Auditar (a) todo arquivo de teste alterado ou criado, e (b) os testes que cobrem o código de produção alterado — localizar por nome de classe/model tocado (`rg -l "<NomeDaClasse>" tests/`).

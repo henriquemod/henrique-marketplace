@@ -7,12 +7,13 @@
 
 IN=$(cat)
 
-# The sed below silently leaves the whole payload in $P when it finds no match,
-# so without this guard cwd and transcript_path match as if the user typed them.
-case "$IN" in *'"user_prompt"'*) ;; *) exit 0 ;; esac
+# Claude Code sends the text as "user_prompt", Codex as "prompt". The sed below
+# silently leaves the whole payload in $P when it finds no match, so without
+# this guard cwd and transcript_path match as if the user typed them.
+case "$IN" in *'"user_prompt"'*|*'"prompt"'*) ;; *) exit 0 ;; esac
 
 P=$(printf '%s' "$IN" | tr -d '\n' |
-  sed -e 's/.*"user_prompt"[[:space:]]*:[[:space:]]*"//' -e 's/"[[:space:]]*[,}].*$//' |
+  sed -e 's/.*"\(user_\)\{0,1\}prompt"[[:space:]]*:[[:space:]]*"//' -e 's/"[[:space:]]*[,}].*$//' |
   tr '[:upper:]' '[:lower:]')
 
 [ -n "$P" ] || exit 0

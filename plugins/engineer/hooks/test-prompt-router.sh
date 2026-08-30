@@ -40,6 +40,10 @@ silent "review this function for bugs"
 silent "refactor the parser"
 silent "why does this test fail"
 
+# Codex sends the text under "prompt" instead of "user_prompt".
+got=$(printf '{"cwd":"/tmp/x","hook_event_name":"UserPromptSubmit","model":"gpt","prompt":"abre o PR"}' | sh "$ROUTER")
+case "$got" in *"engineer:pr-principles"*) ;; *) echo "FAIL: Codex-shaped payload did not route: ${got:-<empty>}"; exit 1 ;; esac
+
 # A repo path carrying a trigger word must not fire on its own.
 got=$(printf '{"cwd":"/Users/x/dev/pr-review-tooling","hook_event_name":"UserPromptSubmit"}' | sh "$ROUTER")
 [ -z "$got" ] || { echo "FAIL: payload without user_prompt fired: $got"; exit 1; }

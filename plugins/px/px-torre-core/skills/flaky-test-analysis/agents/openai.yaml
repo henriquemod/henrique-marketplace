@@ -1,0 +1,3 @@
+# Codex: user-invoked only, like disable-model-invocation on Claude Code.
+policy:
+  allow_implicit_invocation: false
