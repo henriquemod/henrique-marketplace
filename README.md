@@ -14,6 +14,14 @@ npx github:henriquemod/henrique-marketplace install
 
 That clones the repo to `~/.local/share/henrique-plugins`, installs every plugin into every host it finds on `PATH`, and links `~/.local/bin/hp` if that directory exists. From then on, use `hp`. If `~/.local/bin` is not on your `PATH`, call `~/.local/share/henrique-plugins/bin/hp.js` instead.
 
+npm 12 refuses git specs by default and fails with `EALLOWGIT`. Allow it for this one command:
+
+```bash
+npx --allow-git=all github:henriquemod/henrique-marketplace install
+```
+
+Or once, for good: `npm config set allow-git all`.
+
 Two steps `hp` cannot do for you:
 
 - Codex runs plugin hooks only after you trust them. Open `codex`, run `/hooks`, and trust the `henrique-plugins` entries. Codex trusts a hook by its hash, so repeat this after any hook changes.
