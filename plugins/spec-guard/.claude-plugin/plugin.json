@@ -1,6 +1,6 @@
 {
   "name": "spec-guard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Keeps spec-driven scratch files out of the PR. Commit them freely so a bad turn cannot lose the work, then have the push blocked until they are untracked.",
   "author": {
     "name": "Henrique Souza"

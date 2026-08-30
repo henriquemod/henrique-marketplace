@@ -7,8 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/push-gate.sh"],
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/push-gate.sh\"",
             "timeout": 10,
             "statusMessage": "Checking push for spec files..."
           }

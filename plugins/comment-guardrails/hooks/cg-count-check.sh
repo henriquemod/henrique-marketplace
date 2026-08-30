@@ -3,7 +3,8 @@
 # comments that predate the edit do not read as new.
 # Run: sh hooks/cg-count-check.sh
 set -e
-. "$(dirname "$0")/cg-lib.sh"
+HOOKS=$(cd "$(dirname "$0")" && pwd)
+. "$HOOKS/cg-lib.sh"
 
 # State is keyed off the project dir; the temp repo must be that dir, so the
 # helpers and this script agree on which state file they mean.
@@ -39,5 +40,11 @@ printf '%s\n' '// why: gateway 502s under load' >> old.ts
 
 cg_rebase
 [ "$(cg_count)" -eq "$(cg_baseline)" ] || { echo "FAIL: rebase did not clear the delta"; exit 1; }
+
+# Codex edits arrive as apply_patch, with the files named inside the patch text.
+printf '%s' '{"tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Add File: new.ts\n+const z = 3;\n*** Update File: plan.md\n@@\n+more\n*** End Patch"}}' \
+  | sh "$HOOKS/pre-edit.sh" >/dev/null
+grep -q ' new.ts$' "$STATE.files" || { echo "FAIL: apply_patch file not recorded"; exit 1; }
+! grep -q 'plan.md' "$STATE.files" || { echo "FAIL: apply_patch prose file recorded"; exit 1; }
 
 echo "ok: count=$(cg_count) baseline=$(cg_baseline)"

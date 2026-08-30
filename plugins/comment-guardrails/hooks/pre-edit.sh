@@ -10,11 +10,14 @@ STATE=$(cg_state_file)
 input=$(cat)
 
 # Greedy .* takes the last file_path in the payload, which is the tool's own.
+# Codex edits arrive as apply_patch instead, naming the files inside the patch
+# text, one per line here. Prose files are skipped either way.
 f=$(printf '%s' "$input" | sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+[ -n "$f" ] || f=$(printf '%s' "$input" | grep -oE '\*\*\* (Add|Update) File: [^"\\]+' | sed 's/^.*File: //')
 [ -n "$f" ] || exit 0
-cg_is_prose "$f" && exit 0
 
-cg_touch "$f"
+touched=$(printf '%s\n' "$f" | while IFS= read -r path; do cg_is_prose "$path" || { cg_touch "$path"; echo x; }; done)
+[ -n "$touched" ] || exit 0
 
 [ -f "$STATE.rule" ] && exit 0
 : > "$STATE.rule"

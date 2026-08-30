@@ -1,0 +1,11 @@
+{
+  "name": "henrique-plugins",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "hp": "bin/hp.js"
+  },
+  "scripts": {
+    "test": "node --test bin/ opencode/ && sh plugins/engineer/hooks/test-prompt-router.sh && sh plugins/spec-guard/hooks/test-push-gate.sh && sh plugins/comment-guardrails/hooks/cg-count-check.sh"
+  }
+}

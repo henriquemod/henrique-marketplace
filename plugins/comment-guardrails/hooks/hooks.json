@@ -3,12 +3,10 @@
   "hooks": {
     "SessionStart": [
       {
-        "matcher": "startup|resume|clear|compact|fork",
         "hooks": [
           {
             "type": "command",
-            "command": "sh",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh"],
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh\"",
             "timeout": 10,
             "statusMessage": "Arming comment guardrails..."
           }
@@ -17,12 +15,11 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|apply_patch",
         "hooks": [
           {
             "type": "command",
-            "command": "sh",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/pre-edit.sh"],
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/pre-edit.sh\"",
             "timeout": 10,
             "statusMessage": "Loading comment standard..."
           }
@@ -35,8 +32,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/comment-gate.sh"],
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/comment-gate.sh\"",
             "timeout": 10,
             "statusMessage": "Checking comments..."
           }
@@ -49,8 +45,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/comment-gate.sh"],
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/comment-gate.sh\"",
             "timeout": 10,
             "statusMessage": "Checking comments..."
           }
