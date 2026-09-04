@@ -30,6 +30,7 @@ Don't know which book applies? Ask for `/oracle <what you're trying to do>` (sla
 | people-process | [shape-up](#shape-up) | Shaping work, appetites, pitches, betting tables, six-week cycles, scopes, hill charts, and scope hammering | Delivery-performance measurement (use Accelerate), conventional backlog planning, or code-level design |
 | people-process | [software-engineering-at-google](#software-engineering-at-google) | Long-lived software practices at scale: culture, leadership, code review, testing, deprecation, monorepos, CI/CD, and large changes | Small-project tactics with no scaling pressure, product discovery, or implementation-specific API guidance |
 | mental-models | [thinking-in-systems](#thinking-in-systems) | Feedback loops, incentives, system archetypes/traps, leverage points, org and policy dynamics | Code-level design (use Ousterhout/Fowler), data infrastructure (use Kleppmann), UX (use Norman) |
+| technical-writing | [simplified-technical-english](#simplified-technical-english) | Writing or reviewing procedures, manuals, runbooks, UI text, or safety instructions in controlled English: approved words, technical nouns/verbs, 20/25-word limits, imperative steps, warnings vs cautions, word count | Prose style or AI-tell cleanup (use writing-clearly-and-concisely / unslop), code comments (use comment-guardrails), PR or issue text (use gh-communication) |
 
 ---
 
@@ -453,6 +454,29 @@ Don't know which book applies? Ask for `/oracle <what you're trying to do>` (sla
 - The question is code-level structure or refactoring mechanics (use Ousterhout or Fowler)
 - You need data-infrastructure specifics (use Kleppmann) or user-facing interaction design (use Norman)
 - You need quantitative system-dynamics modeling tooling; the book is conceptual (its model equations are indexed, not a modeling course)
+
+---
+
+## technical-writing
+
+### simplified-technical-english
+
+**Book:** *ASD-STE100 Simplified Technical English, Issue 9* (2025) — ASD Simplified Technical English Maintenance Group (STEMG)
+
+**Skill:** [skills/technical-writing/simplified-technical-english](./skills/technical-writing/simplified-technical-english/SKILL.md)
+
+**About.** The controlled-language standard for technical documentation: 53 writing rules in 9 sections plus a controlled dictionary. Three legal word sources (approved words, technical nouns, technical verbs), six verb forms and active voice, 20-word procedural and 25-word descriptive sentences, condition-first imperative steps, notes that only inform, warning/caution anatomy, hyphen and parenthesis rules, a testable word count, and the practices for rebuilding a sentence when a word swap fails. Includes a guide to reading the dictionary and a curated substitution table for software and engineering documents.
+
+**Consult when**
+- Writing or reviewing procedures, runbooks, manuals, UI text, or safety instructions that non-native readers or translation pipelines will consume
+- Deciding whether a word is allowed, which approved alternative fits, or whether a term qualifies as a technical noun or verb
+- Enforcing sentence-length, one-instruction-per-step, active-voice, or vertical-list rules in documentation
+- Classifying a sentence as step, note, warning, or caution
+
+**Skip when**
+- The text is marketing, narrative, or conversational prose (use writing-clearly-and-concisely or unslop)
+- You need code-comment or pull-request conventions (use comment-guardrails or gh-communication)
+- You need the full dictionary entry for a specific word; the skill explains how to read it but does not reproduce the 2,149 entries
 
 ---
 

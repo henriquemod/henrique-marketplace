@@ -117,13 +117,14 @@ Claude Code and Codex cache a plugin by its `plugin.json` version. Content pushe
 
 - **[knowledgebase](./plugins/knowledgebase)**: book-derived knowledge skills for design and software craft.
   - `oracle` routes a goal to the most relevant books and chapters.
-  - Books are grouped under product design, software design, systems architecture, people and process, and mental models.
+  - Books are grouped under product design, software design, systems architecture, people and process, mental models, and technical writing.
   - See the [complete knowledgebase catalog](./plugins/knowledgebase/README.md).
 - **[utils](./plugins/utils)**: utility skills for day-to-day development.
   - `gh-communication`: formats for PR reviews, PR descriptions, issues and review replies, plus the API mechanics for review threads.
   - `jira-communication`: formats for Jira text at PX. Tickets, comments, transition notes, QA verdicts, announcements, release notes.
   - `unslop`: cuts AI tells from any writing and puts a human voice back in.
   - `to-prd`: writes a Product Requirements Document to `tasks/prd-[feature-name].md`. Manual only (`/to-prd`); the agent does not trigger it on its own.
+  - `grilling`: interviews you relentlessly about a plan or design, one question at a time, until every decision is resolved.
 - **[engineer](./plugins/engineer)**: engineering standards that hold regardless of stack. Depends on `utils`.
   - `test-principles`: the standard for writing and judging tests. A test that cannot fail is worthless.
   - `pr-principles`: the standard for opening a PR. Title convention, branch name, and a description a reviewer can act on.
@@ -178,6 +179,7 @@ plugins/
       systems-architecture/
       people-process/
       mental-models/
+      technical-writing/
   utils/
     .claude-plugin/plugin.json
     skills/
@@ -185,6 +187,7 @@ plugins/
       jira-communication/
       unslop/
       to-prd/
+      grilling/
   engineer/
     .claude-plugin/plugin.json          # depends on utils
     hooks/                              # session-start pointer (+ Plain style off Claude Code), prompt router
