@@ -27,8 +27,6 @@ if [ -n "$CLAUDE_PROJECT_DIR" ]; then
       MISSING=''
       have ponytail ||
         MISSING="ponytail (laziest solution that works: YAGNI, stdlib first) — two separate prompts: /plugin marketplace add DietrichGebert/ponytail then /plugin install ponytail@ponytail"
-      have caveman ||
-        MISSING="${MISSING:+$MISSING · }caveman (ultra-compressed prose, ~65% fewer output tokens) — claude plugin marketplace add JuliusBrussee/caveman && claude plugin install caveman@caveman"
       [ -n "$MISSING" ] && WARN=",\"systemMessage\":\"engineer pairs with: $MISSING\""
       ;;
   esac
