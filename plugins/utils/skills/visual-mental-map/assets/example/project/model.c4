@@ -1,0 +1,67 @@
+specification {
+  element actor { style { color muted; size xs } }
+  element system { style { color primary; size xs } }
+  element step { style { color secondary; size xs } }
+}
+
+model {
+  shop = system 'Shop' {
+    accept = step 'Accept order'
+    payment = step 'Confirm payment'
+    pack = step 'Pack order'
+    dispatch = step 'Dispatch parcel'
+    hold = step 'Hold order'
+    accept -> payment 'Requests'
+    payment -> pack 'Releases'
+    payment -> hold 'Unconfirmed'
+    pack -> dispatch 'Prepares'
+  }
+  carrier = actor 'Carrier'
+  shop.dispatch -> carrier 'Hands over'
+}
+
+views {
+  view index {
+    title 'The shop prepares the carrier handover'
+    include shop, carrier
+    autoLayout LeftRight 35 25
+  }
+  view payment {
+    title 'Payment controls the path to dispatch'
+    include shop.accept, shop.payment, shop.pack, shop.dispatch
+    autoLayout TopBottom 50 30
+    rank source { shop.accept, shop.payment }
+    rank sink { shop.dispatch, shop.pack }
+  }
+  view confirmed {
+    title 'Confirmed payment releases packing'
+    include shop.payment, shop.pack
+    autoLayout TopBottom 45 25
+  }
+  view unconfirmed {
+    title 'Unconfirmed payment holds the order'
+    include shop.payment, shop.hold
+    autoLayout TopBottom 45 25
+  }
+  view handover {
+    title 'Dispatch transfers the parcel'
+    include shop.dispatch, carrier
+    autoLayout TopBottom 45 25
+  }
+}
+
+specification {
+  element state { style { color secondary; size xs; textSize lg } }
+}
+model {
+  accepted = state 'Accepted'
+  paid = state 'Paid'
+  packed = state 'Packed'
+  dispatched = state 'Dispatched'
+}
+views {
+  view accepted { include accepted }
+  view paid { include paid }
+  view packed { include packed }
+  view dispatched { include dispatched }
+}

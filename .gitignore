@@ -1,2 +1,5 @@
 .claude/agent-runtime
 .claude/worktrees/
+/output/
+__pycache__/
+*.py[cod]

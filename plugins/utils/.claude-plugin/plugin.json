@@ -1,9 +1,12 @@
 {
   "name": "utils",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Utility skills for day-to-day development workflows",
   "skills": [
     "./skills"
+  ],
+  "dependencies": [
+    "knowledgebase"
   ],
   "author": {
     "name": "Henrique Souza"

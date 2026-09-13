@@ -30,9 +30,38 @@ const OPENCODE_DIR = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homed
 const PI_AGENT_DIR = process.env.PI_CODING_AGENT_DIR || path.join(os.homedir(), ".pi", "agent");
 
 const PLUGINS = Object.fromEntries(MARKETPLACE.plugins.map((p) => [p.name, path.resolve(ROOT, p.source)]));
-const version = (name) =>
-  JSON.parse(fs.readFileSync(path.join(PLUGINS[name], ".claude-plugin", "plugin.json"), "utf8")).version;
+const MANIFESTS = Object.fromEntries(
+  Object.entries(PLUGINS).map(([name, root]) => [
+    name,
+    JSON.parse(fs.readFileSync(path.join(root, ".claude-plugin", "plugin.json"), "utf8")),
+  ]),
+);
+const version = (name) => MANIFESTS[name].version;
 const hasHooks = (name) => fs.existsSync(path.join(PLUGINS[name], "hooks", "hooks.json"));
+
+function withDependencies(names) {
+  const ordered = [];
+  const included = new Set();
+  const visiting = new Set();
+
+  const add = (name) => {
+    if (included.has(name)) return;
+    if (visiting.has(name)) throw new Error(`circular plugin dependency involving ${name}`);
+    visiting.add(name);
+    const dependencies = MANIFESTS[name].dependencies || [];
+    if (!Array.isArray(dependencies)) throw new Error(`${name} dependencies must be an array`);
+    for (const dependency of dependencies) {
+      if (!PLUGINS[dependency]) throw new Error(`${name} depends on unknown plugin ${dependency}`);
+      add(dependency);
+    }
+    visiting.delete(name);
+    included.add(name);
+    ordered.push(name);
+  };
+
+  names.forEach(add);
+  return ordered;
+}
 
 const log = (line) => console.log(line);
 
@@ -303,13 +332,14 @@ function main(argv) {
   const all = plugins.length ? plugins : Object.keys(PLUGINS);
 
   if (command === "install") {
-    for (const h of selected) hosts[h].install(all);
+    const required = withDependencies(all);
+    for (const h of selected) hosts[h].install(required);
     linkSelf();
   } else if (command === "sync" || command === "update") {
     if (ROOT === MANAGED_CLONE) run("git", ["-C", ROOT, "pull", "--ff-only"]);
     for (const h of selected) {
       const current = hosts[h].installed().map((p) => p.name);
-      if (current.length) hosts[h].install(current);
+      if (current.length) hosts[h].install(withDependencies(current));
       else log(`${h}: nothing installed yet — hp install`);
     }
   } else if (command === "remove") {

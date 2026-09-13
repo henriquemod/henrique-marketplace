@@ -1,0 +1,196 @@
+{
+  "schema_version": 2,
+  "title": "How an order becomes a shipment",
+  "audience": "A developer new to this example shop",
+  "objective": "Explain how payment controls packing and dispatch.",
+  "project": "project",
+  "summary": [
+    "Payment releases an order for packing. Packing prepares the parcel; dispatch hands it to the carrier. This document describes an illustrative design."
+  ],
+  "sections": [
+    {
+      "id": "boundaries",
+      "title": "The shop prepares the carrier handover",
+      "paragraphs": [
+        "The shop prepares a paid order for dispatch. The carrier takes responsibility for the parcel after the handover."
+      ]
+    },
+    {
+      "id": "payment",
+      "title": "Payment controls dispatch",
+      "paragraphs": [
+        "The shop accepts an order and requests payment. Confirmed payment releases the order for packing.",
+        "Packing prepares the parcel for dispatch. Dispatch completes the work inside the shop."
+      ],
+      "diagram": {
+        "view": "payment",
+        "alt": "Accept order leads right to Confirm payment, down to Pack order, then left to Dispatch parcel.",
+        "caption": "Follow the arrows clockwise from Accept order.",
+        "scope": "This path assumes successful payment.",
+        "grid": [
+          [
+            "shop.accept",
+            "shop.payment"
+          ],
+          [
+            "shop.dispatch",
+            "shop.pack"
+          ]
+        ]
+      },
+      "takeaway": "An order cannot reach dispatch while payment remains unconfirmed."
+    },
+    {
+      "id": "outcomes",
+      "title": "One condition creates two outcomes",
+      "paragraphs": [
+        "The payment result determines the next action. These views compare confirmed and unconfirmed payment for the same order."
+      ]
+    },
+    {
+      "id": "confirmed",
+      "title": "Confirmed payment",
+      "paragraphs": [
+        "The shop releases the order for packing."
+      ],
+      "diagram": {
+        "view": "confirmed",
+        "alt": "Confirm payment releases Pack order.",
+        "caption": "Confirmation permits packing.",
+        "scope": "Successful payment only."
+      }
+    },
+    {
+      "id": "unconfirmed",
+      "title": "Unconfirmed payment",
+      "paragraphs": [
+        "The shop holds the order before packing."
+      ],
+      "diagram": {
+        "view": "unconfirmed",
+        "alt": "Confirm payment leads to Hold order when unconfirmed.",
+        "caption": "The order waits for confirmation.",
+        "scope": "Retry and cancellation are deferred."
+      }
+    },
+    {
+      "id": "handover",
+      "title": "Responsibility changes at dispatch",
+      "paragraphs": [
+        "Both outcomes preserve the same rule: only a paid order can become a dispatched parcel.",
+        "Dispatch hands the parcel to the carrier. Delivery happens after this boundary and needs its own explanation."
+      ],
+      "source_refs": [
+        "example-design"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "example-design",
+      "title": "Example design",
+      "reference": "The accompanying LikeC4 model defines this illustrative flow. Payment before packing is an assumption of the example."
+    }
+  ],
+  "pages": [
+    {
+      "columns": [
+        1,
+        1
+      ],
+      "rows": [
+        2.5,
+        4,
+        0.6
+      ],
+      "cells": [
+        {
+          "row": 0,
+          "column": 0,
+          "colspan": 2,
+          "content": [
+            "intro",
+            "boundaries.text",
+            "payment.text"
+          ]
+        },
+        {
+          "row": 1,
+          "column": 0,
+          "colspan": 2,
+          "content": [
+            "payment.diagram"
+          ]
+        },
+        {
+          "row": 2,
+          "column": 0,
+          "colspan": 2,
+          "content": [
+            "payment.after"
+          ]
+        }
+      ]
+    },
+    {
+      "columns": [
+        1,
+        1
+      ],
+      "rows": [
+        0.8,
+        3.4,
+        1.3,
+        0.8
+      ],
+      "cells": [
+        {
+          "row": 0,
+          "column": 0,
+          "colspan": 2,
+          "content": [
+            "outcomes.text"
+          ]
+        },
+        {
+          "row": 1,
+          "column": 0,
+          "colspan": 1,
+          "content": [
+            "confirmed.text",
+            "confirmed.diagram"
+          ]
+        },
+        {
+          "row": 1,
+          "column": 1,
+          "colspan": 1,
+          "content": [
+            "unconfirmed.text",
+            "unconfirmed.diagram"
+          ]
+        },
+        {
+          "row": 2,
+          "column": 0,
+          "colspan": 2,
+          "content": [
+            "handover.text"
+          ]
+        },
+        {
+          "row": 3,
+          "column": 0,
+          "colspan": 2,
+          "content": [
+            "sources"
+          ]
+        }
+      ]
+    }
+  ],
+  "planning": {
+    "page_choices": "Teach the normal path in a full-width square graph, then compare the two payment outcomes in paired graph cells.",
+    "square_graph": "Four sequential steps wrap clockwise. Rank constraints change placement while preserving every relationship. Compare with LeftRight before selecting the final cell."
+  }
+}

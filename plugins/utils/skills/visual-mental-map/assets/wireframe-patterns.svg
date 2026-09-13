@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="500" viewBox="0 0 1280 500">
+<rect width="1280" height="500" fill="white" />
+<text x="24" y="25" font-family="sans-serif" font-size="18" fill="#243343">Stacked</text>
+<g transform="translate(0,40) scale(0.53)">
+<rect width="100%" height="100%" fill="white" />
+
+<rect x="48" y="48" width="499.27599999999995" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
+
+<rect x="48" y="238.47249999999997" width="499.27599999999995" height="174.4725" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
+
+<rect x="48" y="428.94499999999994" width="499.27599999999995" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
+
+<rect x="48" y="619.4174999999999" width="499.27599999999995" height="174.4725" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
+
+<text x="297.638" y="135.23624999999998" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="297.638" y="325.70874999999995" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="297.638" y="516.18125" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="297.638" y="706.65375" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text></g>
+<text x="344" y="25" font-family="sans-serif" font-size="18" fill="#243343">Paired</text>
+<g transform="translate(320,40) scale(0.53)">
+<rect width="100%" height="100%" fill="white" />
+
+<rect x="48" y="48" width="499.27599999999995" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
+
+<rect x="48" y="238.47249999999997" width="241.63799999999998" height="174.4725" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
+
+<rect x="305.638" y="238.47249999999997" width="241.63799999999998" height="174.4725" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
+
+<rect x="48" y="428.94499999999994" width="499.27599999999995" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
+
+<rect x="48" y="619.4174999999999" width="241.63799999999998" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
+
+<rect x="305.638" y="619.4174999999999" width="241.63799999999998" height="174.4725" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
+
+<text x="297.638" y="135.23624999999998" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="168.819" y="325.70874999999995" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="426.457" y="325.70874999999995" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="297.638" y="516.18125" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="168.819" y="706.65375" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="426.457" y="706.65375" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text></g>
+<text x="664" y="25" font-family="sans-serif" font-size="18" fill="#243343">Mosaic</text>
+<g transform="translate(640,40) scale(0.53)">
+<rect width="100%" height="100%" fill="white" />
+
+<rect x="48" y="48" width="499.27599999999995" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
+
+<rect x="48" y="238.47249999999997" width="241.63799999999998" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
+
+<rect x="305.638" y="238.47249999999997" width="112.81899999999999" height="79.23625" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
+
+<rect x="434.457" y="238.47249999999997" width="112.81899999999999" height="79.23625" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
+
+<rect x="305.638" y="333.70874999999995" width="112.81899999999999" height="79.23625" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
+
+<rect x="434.457" y="333.70874999999995" width="112.81899999999999" height="79.23625" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
+
+<rect x="48" y="428.94499999999994" width="499.27599999999995" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
+
+<rect x="48" y="619.4174999999999" width="499.27599999999995" height="174.4725" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
+
+<text x="297.638" y="135.23624999999998" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="168.819" y="325.70874999999995" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="362.04749999999996" y="278.090625" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="490.8665" y="278.090625" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="362.04749999999996" y="373.326875" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="490.8665" y="373.326875" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="297.638" y="516.18125" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="297.638" y="706.65375" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text></g>
+<text x="984" y="25" font-family="sans-serif" font-size="18" fill="#243343">Tall split</text>
+<g transform="translate(960,40) scale(0.53)">
+<rect width="100%" height="100%" fill="white" />
+
+<rect x="48" y="48" width="499.27599999999995" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
+
+<rect x="48" y="238.47249999999997" width="112.81899999999999" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
+
+<rect x="176.819" y="238.47249999999997" width="112.81899999999999" height="79.23625" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
+
+<rect x="176.819" y="333.70874999999995" width="112.81899999999999" height="79.23625" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
+
+<rect x="305.638" y="238.47249999999997" width="112.81899999999999" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
+
+<rect x="434.457" y="238.47249999999997" width="112.81899999999999" height="79.23625" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
+
+<rect x="434.457" y="333.70874999999995" width="112.81899999999999" height="79.23625" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
+
+<rect x="48" y="428.94499999999994" width="241.63799999999998" height="364.945" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
+
+<rect x="305.638" y="428.94499999999994" width="241.63799999999998" height="364.945" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
+
+<text x="297.638" y="135.23624999999998" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="104.4095" y="325.70874999999995" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="233.2285" y="278.090625" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="233.2285" y="373.326875" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="362.04749999999996" y="325.70874999999995" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="490.8665" y="278.090625" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="490.8665" y="373.326875" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="168.819" y="611.4174999999999" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="426.457" y="611.4174999999999" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text></g>
+</svg>

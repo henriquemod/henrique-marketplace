@@ -66,7 +66,7 @@ Remove a plugin from one host:
 hp remove tlc --host codex
 ```
 
-Host names are `claude`, `codex`, `opencode` and `pi`. Plugin names are the ones in the list below. Without `--host`, `hp` targets every host whose CLI answers `--version`. Without plugin names, it targets every plugin.
+Host names are `claude`, `codex`, `opencode` and `pi`. Plugin names are the ones in the list below. Without `--host`, `hp` targets every host whose CLI answers `--version`. Without plugin names, it targets every plugin. `hp` installs declared plugin dependencies first.
 
 Rerunning `hp install` is safe. It skips what is already at the repo's version.
 
@@ -127,6 +127,8 @@ Claude Code and Codex cache a plugin by its `plugin.json` version. Content pushe
   - Books are grouped under product design, software design, systems architecture, people and process, mental models, and technical writing.
   - See the [complete knowledgebase catalog](./plugins/knowledgebase/README.md).
 - **[utils](./plugins/utils)**: utility skills for day-to-day development.
+  - `likec4-dsl`: exact LikeC4 DSL and CLI guidance for models, views, deployment topology, and exports.
+  - `visual-mental-map`: explains complex ideas through small LikeC4 diagrams and connected prose. Exports Markdown, PDF, and assets. Requires the knowledgebase Simplified Technical English skill.
   - `gh-communication`: formats for PR reviews, PR descriptions, issues and review replies, plus the API mechanics for review threads.
   - `jira-communication`: formats for Jira text at PX. Tickets, comments, transition notes, QA verdicts, announcements, release notes.
   - `unslop`: cuts AI tells from any writing and puts a human voice back in.
