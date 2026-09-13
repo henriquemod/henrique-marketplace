@@ -11,8 +11,11 @@ const makeFixture = () => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), "hp-"));
   const bin = path.join(tmp, "bin");
   const calls = path.join(tmp, "calls.log");
+  const managedClone = path.join(tmp, "home", ".local", "share", "henrique-plugins");
   mkdirSync(bin);
   mkdirSync(path.join(tmp, "home"));
+  mkdirSync(path.dirname(managedClone), { recursive: true });
+  symlinkSync(ROOT, managedClone);
   const stub = (name, answers) =>
     writeFileSync(
       path.join(bin, name),
@@ -52,9 +55,10 @@ test("install links opencode, configures Pi, and drives the Claude and Codex CLI
     path.join(ROOT, "opencode", "henrique-plugins.js"),
   );
   assert.deepEqual(JSON.parse(readFileSync(piSettings, "utf8")).skills, [
-    path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer", "**", "skills"),
-    path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "utils", "**", "skills"),
+    path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer"),
+    path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "utils"),
   ]);
+  assert.equal(existsSync(path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer")), true);
   const made = readFileSync(calls, "utf8");
   assert.match(made, /^claude plugin marketplace add git@github.com:henriquemod\/henrique-marketplace.git$/m);
   assert.match(made, /^claude plugin install engineer@henrique-plugins$/m);
@@ -77,10 +81,19 @@ test("remove drops one opencode link and keeps the rest", () => {
   assert.match(hp("status", "--host", "opencode").stdout, /^opencode: utils \d+\.\d+\.\d+ → /m);
 });
 
-test("install adds each managed Pi skill glob once without replacing settings", () => {
+test("install replaces legacy Pi globs with each real plugin directory once", () => {
   const { hp, piSettings, tmp } = makeFixture();
   mkdirSync(path.dirname(piSettings), { recursive: true });
-  writeFileSync(piSettings, JSON.stringify({ theme: "dark", skills: ["/some/other/skills"] }));
+  writeFileSync(
+    piSettings,
+    JSON.stringify({
+      theme: "dark",
+      skills: [
+        path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer", "**", "skills"),
+        "/some/other/skills",
+      ],
+    }),
+  );
 
   const r = hp("install", "engineer", "--host", "pi");
   assert.equal(r.status, 0, r.stderr);
@@ -90,15 +103,28 @@ test("install adds each managed Pi skill glob once without replacing settings", 
     theme: "dark",
     skills: [
       "/some/other/skills",
-      path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer", "**", "skills"),
+      path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer"),
     ],
   });
 });
 
+test("install maps nested marketplace plugins to their managed Pi directories", () => {
+  const { hp, piSettings, tmp } = makeFixture();
+  const legacy = path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "px-torre-core");
+  const current = path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "px", "px-torre-core");
+  mkdirSync(path.dirname(piSettings), { recursive: true });
+  writeFileSync(piSettings, JSON.stringify({ skills: [legacy] }));
+
+  const r = hp("install", "px-torre-core", "--host", "pi");
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(piSettings, "utf8")).skills, [current]);
+  assert.equal(existsSync(current), true);
+});
+
 test("remove deletes only the selected Pi skill entry", () => {
   const { hp, piSettings, tmp } = makeFixture();
-  const engineer = path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer", "**", "skills");
-  const utils = path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "utils", "**", "skills");
+  const engineer = path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer");
+  const utils = path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "utils");
   mkdirSync(path.dirname(piSettings), { recursive: true });
   writeFileSync(piSettings, JSON.stringify({ theme: "dark", skills: [engineer, utils, "/some/other/skills"] }));
 
@@ -116,7 +142,7 @@ test("status reports Pi plugins from its settings", () => {
   writeFileSync(
     piSettings,
     JSON.stringify({
-      skills: [path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer", "**", "skills")],
+      skills: [path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer")],
     }),
   );
 

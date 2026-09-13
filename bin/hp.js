@@ -5,7 +5,7 @@
 // them hp only drives their own CLIs. OpenCode has no marketplace: hp symlinks
 // the plugin directories into its skills dir, which it scans recursively, and
 // links the adapter that runs the plugins' hooks. Pi reads skill paths from its
-// settings file, so hp adds one managed-clone glob per plugin.
+// settings file, so hp adds one managed-clone directory per plugin.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -73,18 +73,30 @@ function updateJsonFile(at, update) {
 
 const found = (cmd) => spawnSync(cmd, ["--version"], { stdio: "ignore" }).status === 0;
 
-const piSkillRoot = (name) => path.join(MANAGED_CLONE, "plugins", name);
-const piSkillPath = (name) => path.join(piSkillRoot(name), "**", "skills");
+const piSkillRoot = (name) => path.join(MANAGED_CLONE, path.relative(ROOT, PLUGINS[name]));
+const legacyPiSkillRoot = (name) => path.join(MANAGED_CLONE, "plugins", name);
+const piSkillPath = (name) => piSkillRoot(name);
 const expandHome = (value) => {
   if (value === "~") return os.homedir();
   if (value.startsWith("~/")) return path.join(os.homedir(), value.slice(2));
   return value;
 };
+const hasGlob = (value) => typeof value === "string" && /[*?]/.test(value);
 const ownsPiSkillPath = (value, name) => {
   if (typeof value !== "string") return false;
-  const root = path.normalize(piSkillRoot(name));
   const candidate = path.normalize(expandHome(value));
-  return candidate === root || candidate.startsWith(`${root}${path.sep}`);
+  return [piSkillRoot(name), legacyPiSkillRoot(name)].some((root) => {
+    const normalizedRoot = path.normalize(root);
+    return candidate === normalizedRoot || candidate.startsWith(`${normalizedRoot}${path.sep}`);
+  });
+};
+const isLegacyPiSkillPath = (value, name) => {
+  if (typeof value !== "string") return false;
+  const candidate = path.normalize(expandHome(value));
+  const currentRoot = path.normalize(piSkillRoot(name));
+  const legacyRoot = path.normalize(legacyPiSkillRoot(name));
+  if (hasGlob(value)) return ownsPiSkillPath(value, name);
+  return legacyRoot !== currentRoot && (candidate === legacyRoot || candidate.startsWith(`${legacyRoot}${path.sep}`));
 };
 
 function settingsSkills(settings, at) {
@@ -184,10 +196,11 @@ const hosts = {
     install(names) {
       updateJsonFile(this.settings, (settings) => {
         const skills = settingsSkills(settings, this.settings);
+        const current = skills.filter((skill) => !names.some((name) => isLegacyPiSkillPath(skill, name)));
         for (const name of names) {
-          if (!skills.some((skill) => ownsPiSkillPath(skill, name))) skills.push(piSkillPath(name));
+          if (!current.some((skill) => ownsPiSkillPath(skill, name))) current.push(piSkillPath(name));
         }
-        settings.skills = skills;
+        settings.skills = current;
         return settings;
       });
       for (const name of names) log(`pi: ${name} ${version(name)}`);

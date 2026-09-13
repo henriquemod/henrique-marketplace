@@ -2,7 +2,7 @@
 
 Skills for Claude Code, Codex, OpenCode and Pi; hooks and an output style for Claude Code, Codex and OpenCode, installed from one repo with one command.
 
-The repo is a Claude Code plugin marketplace. Codex reads the same manifests, so it gets a marketplace too. OpenCode has no marketplace, so it gets symlinks and a small adapter that runs the same hooks. Pi reads skill paths from `~/.pi/agent/settings.json`, so `hp` adds one stable managed-clone glob per plugin. `bin/hp.js` handles all four.
+The repo is a Claude Code plugin marketplace. Codex reads the same manifests, so it gets a marketplace too. OpenCode has no marketplace, so it gets symlinks and a small adapter that runs the same hooks. Pi reads skill paths from `~/.pi/agent/settings.json`, so `hp` adds one stable managed-clone directory per plugin. `bin/hp.js` handles all four.
 
 ## Install
 
@@ -105,7 +105,7 @@ ln -s ~/.local/share/henrique-plugins/opencode/henrique-plugins.js ~/.config/ope
 
 # Pi — merge one entry per plugin into ~/.pi/agent/settings.json:
 # {
-#   "skills": ["~/.local/share/henrique-plugins/plugins/engineer/**/skills"]
+#   "skills": ["~/.local/share/henrique-plugins/plugins/engineer"]
 # }
 ```
 
