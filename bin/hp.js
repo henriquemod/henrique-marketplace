@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// hp — install and sync henrique-plugins into Claude Code, Codex and OpenCode.
+// hp — install and sync henrique-plugins into Claude Code, Codex, OpenCode and Pi.
 //
 // Claude Code and Codex both read this repo as a plugin marketplace, so for
 // them hp only drives their own CLIs. OpenCode has no marketplace: hp symlinks
 // the plugin directories into its skills dir, which it scans recursively, and
-// links the adapter that runs the plugins' hooks.
+// links the adapter that runs the plugins' hooks. Pi reads skill paths from its
+// settings file, so hp adds one managed-clone glob per plugin.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -13,7 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const USAGE = `usage:
-  hp install [plugin...] [--host claude,codex,opencode]   every plugin and every host found, unless narrowed
+  hp install [plugin...] [--host claude,codex,opencode,pi]   every plugin and every host found, unless narrowed
   hp sync                                                 pull the managed clone, then update what each host has
   hp remove [plugin...] [--host ...]
   hp status`;
@@ -26,6 +27,7 @@ const MANAGED_CLONE = path.join(os.homedir(), ".local", "share", NAME);
 // The user's global OpenCode config dir. OPENCODE_CONFIG_DIR is deliberately
 // not honoured: wrappers such as Orca export it for their own sessions.
 const OPENCODE_DIR = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), "opencode");
+const PI_AGENT_DIR = process.env.PI_CODING_AGENT_DIR || path.join(os.homedir(), ".pi", "agent");
 
 const PLUGINS = Object.fromEntries(MARKETPLACE.plugins.map((p) => [p.name, path.resolve(ROOT, p.source)]));
 const version = (name) =>
@@ -48,7 +50,48 @@ function json(cmd, args) {
   }
 }
 
+function jsonFile(at) {
+  try {
+    return JSON.parse(fs.readFileSync(at, "utf8"));
+  } catch (e) {
+    if (e.code === "ENOENT") return null;
+    throw new Error(`${at} is not valid JSON`);
+  }
+}
+
+function updateJsonFile(at, update) {
+  const current = jsonFile(at);
+  if (current === null && fs.existsSync(at)) throw new Error(`${at} must contain a JSON object`);
+  if (current !== null && (typeof current !== "object" || Array.isArray(current))) {
+    throw new Error(`${at} must contain a JSON object`);
+  }
+  const next = update(current || {});
+  if (next === undefined) return;
+  fs.mkdirSync(path.dirname(at), { recursive: true });
+  fs.writeFileSync(at, `${JSON.stringify(next, null, 2)}\n`);
+}
+
 const found = (cmd) => spawnSync(cmd, ["--version"], { stdio: "ignore" }).status === 0;
+
+const piSkillRoot = (name) => path.join(MANAGED_CLONE, "plugins", name);
+const piSkillPath = (name) => path.join(piSkillRoot(name), "**", "skills");
+const expandHome = (value) => {
+  if (value === "~") return os.homedir();
+  if (value.startsWith("~/")) return path.join(os.homedir(), value.slice(2));
+  return value;
+};
+const ownsPiSkillPath = (value, name) => {
+  if (typeof value !== "string") return false;
+  const root = path.normalize(piSkillRoot(name));
+  const candidate = path.normalize(expandHome(value));
+  return candidate === root || candidate.startsWith(`${root}${path.sep}`);
+};
+
+function settingsSkills(settings, at) {
+  if (settings.skills === undefined) return [];
+  if (!Array.isArray(settings.skills)) throw new Error(`${at} skills must be an array`);
+  return settings.skills;
+}
 
 function link(target, at) {
   let stat = null;
@@ -127,6 +170,39 @@ const hosts = {
       if (!this.installed().length) fs.rmSync(this.adapter, { force: true });
     },
   },
+
+  pi: {
+    settings: path.join(PI_AGENT_DIR, "settings.json"),
+    installed() {
+      const settings = jsonFile(this.settings);
+      const skills =
+        settings && typeof settings === "object" && !Array.isArray(settings) ? settingsSkills(settings, this.settings) : [];
+      return Object.keys(PLUGINS)
+        .filter((name) => skills.some((skill) => ownsPiSkillPath(skill, name)))
+        .map((name) => ({ name, version: version(name) }));
+    },
+    install(names) {
+      updateJsonFile(this.settings, (settings) => {
+        const skills = settingsSkills(settings, this.settings);
+        for (const name of names) {
+          if (!skills.some((skill) => ownsPiSkillPath(skill, name))) skills.push(piSkillPath(name));
+        }
+        settings.skills = skills;
+        return settings;
+      });
+      for (const name of names) log(`pi: ${name} ${version(name)}`);
+    },
+    remove(names) {
+      if (!fs.existsSync(this.settings)) return;
+      updateJsonFile(this.settings, (settings) => {
+        const skills = settingsSkills(settings, this.settings);
+        const remaining = skills.filter((skill) => !names.some((name) => ownsPiSkillPath(skill, name)));
+        if (remaining.length === skills.length) return;
+        settings.skills = remaining;
+        return settings;
+      });
+    },
+  },
 };
 
 function skillDirs(root, depth = 6) {
@@ -159,6 +235,7 @@ function duplicates() {
     path.join(home, ".claude", "skills"),
     path.join(home, ".opencode", "skills"),
     path.join(OPENCODE_DIR, "skills"),
+    path.join(PI_AGENT_DIR, "skills"),
   ];
   return roots
     .flatMap((r) => skillDirs(r))

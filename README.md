@@ -1,8 +1,8 @@
 # henrique-plugins
 
-Skills, hooks and an output style for Claude Code, Codex and OpenCode, installed from one repo with one command.
+Skills for Claude Code, Codex, OpenCode and Pi; hooks and an output style for Claude Code, Codex and OpenCode, installed from one repo with one command.
 
-The repo is a Claude Code plugin marketplace. Codex reads the same manifests, so it gets a marketplace too. OpenCode has no marketplace, so it gets symlinks and a small adapter that runs the same hooks. `bin/hp.js` does all three.
+The repo is a Claude Code plugin marketplace. Codex reads the same manifests, so it gets a marketplace too. OpenCode has no marketplace, so it gets symlinks and a small adapter that runs the same hooks. Pi reads skill paths from `~/.pi/agent/settings.json`, so `hp` adds one stable managed-clone glob per plugin. `bin/hp.js` handles all four.
 
 ## Install
 
@@ -26,6 +26,7 @@ Two steps `hp` cannot do for you:
 
 - Codex runs plugin hooks only after you trust them. Open `codex`, run `/hooks`, and trust the `henrique-plugins` entries. Codex trusts a hook by its hash, so repeat this after any hook changes.
 - OpenCode reads its config at startup. Restart it after `hp install` or `hp sync`.
+- Pi reads its settings at startup. Restart it after `hp install` or `hp sync`.
 
 ## Common cases
 
@@ -65,7 +66,7 @@ Remove a plugin from one host:
 hp remove tlc --host codex
 ```
 
-Host names are `claude`, `codex` and `opencode`. Plugin names are the ones in the list below. Without `--host`, `hp` targets every host whose CLI answers `--version`. Without plugin names, it targets every plugin.
+Host names are `claude`, `codex`, `opencode` and `pi`. Plugin names are the ones in the list below. Without `--host`, `hp` targets every host whose CLI answers `--version`. Without plugin names, it targets every plugin.
 
 Rerunning `hp install` is safe. It skips what is already at the repo's version.
 
@@ -78,10 +79,11 @@ The same skill has a different name on each host.
 | Claude Code | `/engineer:test-principles` | `/utils:to-prd` |
 | Codex | `$engineer:test-principles` | `$utils:to-prd` |
 | OpenCode | `/test-principles` | `/to-prd` |
+| Pi | `/skill:test-principles` | `/skill:to-prd` |
 
-OpenCode drops the plugin prefix. Skills that mention another skill by its prefixed name (`engineer:pr-principles`) still work there; the model drops the prefix.
+OpenCode and Pi drop the plugin prefix. Skills that mention another skill by its prefixed name (`engineer:pr-principles`) still work there; the model drops the prefix.
 
-Hooks run on their own. On Claude Code and Codex the hosts run `hooks/hooks.json` natively. On OpenCode, `opencode/henrique-plugins.js` runs the same scripts.
+Hooks run on their own. On Claude Code and Codex the hosts run `hooks/hooks.json` natively. On OpenCode, `opencode/henrique-plugins.js` runs the same scripts. Pi support currently covers skills; its hook adapter is a separate follow-up.
 
 ## Without hp
 
@@ -100,16 +102,21 @@ codex plugin add engineer@henrique-plugins
 git clone git@github.com:henriquemod/henrique-marketplace.git ~/.local/share/henrique-plugins
 ln -s ~/.local/share/henrique-plugins/plugins/engineer ~/.config/opencode/skills/henrique-plugins/engineer
 ln -s ~/.local/share/henrique-plugins/opencode/henrique-plugins.js ~/.config/opencode/plugins/henrique-plugins.js
+
+# Pi — merge one entry per plugin into ~/.pi/agent/settings.json:
+# {
+#   "skills": ["~/.local/share/henrique-plugins/plugins/engineer/**/skills"]
+# }
 ```
 
 ## How each host loads it
 
-| | Claude Code | Codex | OpenCode |
-| --- | --- | --- | --- |
-| Mechanism | marketplace, native | same `.claude-plugin/` manifests, native | symlinks in `~/.config/opencode/skills/henrique-plugins/` |
-| Hooks | `hooks/hooks.json`, native | same file, native, trusted once via `/hooks` | same file, run by `opencode/henrique-plugins.js` |
-| Plain output style | `output-styles/`, native | injected by the `engineer` session-start hook | same hook, through the adapter |
-| Sees a change | after a `plugin.json` version bump and `hp sync` | same | on the next restart; the links point at the checkout |
+| | Claude Code | Codex | OpenCode | Pi |
+| --- | --- | --- | --- | --- |
+| Mechanism | marketplace, native | same `.claude-plugin/` manifests, native | symlinks in `~/.config/opencode/skills/henrique-plugins/` | `skills` entries in `~/.pi/agent/settings.json` |
+| Hooks | `hooks/hooks.json`, native | same file, native, trusted once via `/hooks` | same file, run by `opencode/henrique-plugins.js` | not yet supported |
+| Plain output style | `output-styles/`, native | injected by the `engineer` session-start hook | same hook, through the adapter | not yet supported |
+| Sees a change | after a `plugin.json` version bump and `hp sync` | same | on the next restart; the links point at the checkout | on the next restart; entries point at the managed clone |
 
 Claude Code and Codex cache a plugin by its `plugin.json` version. Content pushed without a bump never reaches another machine. `hp status` shows which installed versions are behind the repo. `vendor-tlc.py` bumps `tlc` on its own; bump the other plugins by hand.
 
@@ -151,7 +158,7 @@ Claude Code and Codex cache a plugin by its `plugin.json` version. Content pushe
   - See the [plugin README](./plugins/tlc/README.md) for per-skill notes.
   - Add or update with `python3 scripts/vendor-tlc.py`. It bumps the plugin's patch version so `hp sync` reaches other machines.
 
-## Writing for three hosts
+## Writing for four hosts
 
 Where the hosts agree and where they differ. Every plugin here already follows this.
 
@@ -160,14 +167,14 @@ Where the hosts agree and where they differ. Every plugin here already follows t
 - Edits arrive as `Write` or `Edit` with `file_path` on Claude Code and OpenCode, and as `apply_patch` on Codex with the patch text under `tool_input.command`. `pre-edit.sh` reads both.
 - Only Claude Code sets `CLAUDE_PROJECT_DIR` for hooks. A hook that needs to behave differently elsewhere keys off that.
 - Commands are skills with `disable-model-invocation: true`. Codex dropped custom prompts, and OpenCode turns every skill into a slash command anyway.
-- Cross-plugin references such as `engineer:pr-principles` resolve on Claude Code and Codex. On OpenCode the model has to drop the prefix.
-- The OpenCode adapter maps SessionStart, UserPromptSubmit and PreToolUse `additionalContext` into the system prompt, a PreToolUse exit 2 or deny into a refused tool call, and a Stop `{"decision":"block"}` into one follow-up prompt with the reason, then `stop_hook_active: true` on the next stop.
+- Cross-plugin references such as `engineer:pr-principles` resolve on Claude Code and Codex. On OpenCode and Pi the model has to drop the prefix.
+- The OpenCode adapter maps SessionStart, UserPromptSubmit and PreToolUse `additionalContext` into the system prompt, a PreToolUse exit 2 or deny into a refused tool call, and a Stop `{"decision":"block"}` into one follow-up prompt with the reason, then `stop_hook_active: true` on the next stop. Pi has no hook adapter yet.
 
 ## Layout
 
 ```
 .claude-plugin/marketplace.json         # marketplace manifest, read by Claude Code and Codex
-bin/hp.js                               # install / sync / remove / status across the three hosts
+bin/hp.js                               # install / sync / remove / status across the four hosts
 opencode/henrique-plugins.js            # OpenCode adapter: runs each plugin's hooks.json
 plugins/
   knowledgebase/
