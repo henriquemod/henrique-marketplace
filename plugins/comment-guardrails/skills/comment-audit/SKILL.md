@@ -1,6 +1,6 @@
 ---
 name: comment-audit
-description: Repo-wide comment-debt sweep (ranked worklist, no fixes). Triggers: "audit the comments", "how bad are the comments", "find the comment debt", "clean up old comments", "find dead spec references", /comment-audit.
+description: 'Repo-wide comment-debt sweep (ranked worklist, no fixes). Triggers: "audit the comments", "how bad are the comments", "find the comment debt", "clean up old comments", "find dead spec references", /comment-audit.'
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza

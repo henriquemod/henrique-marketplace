@@ -1,6 +1,6 @@
 ---
 name: comment-review
-description: Judges comments in a diff/branch/PR/path against the comment standard (findings only, no edits unless asked). Triggers: "review the comments", "check comments in this diff", "are these comments necessary", "clean up the comments", /comment-review.
+description: 'Judges comments in a diff/branch/PR/path against the comment standard (findings only, no edits unless asked). Triggers: "review the comments", "check comments in this diff", "are these comments necessary", "clean up the comments", /comment-review.'
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza
