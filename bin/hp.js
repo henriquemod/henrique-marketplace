@@ -65,6 +65,15 @@ function withDependencies(names) {
 
 const log = (line) => console.log(line);
 
+// A host can still hold a plugin the marketplace has since dropped; it has no
+// manifest here, so report it instead of looking one up.
+function known(host, list) {
+  for (const p of list) {
+    if (!PLUGINS[p.name]) log(`${host}: ${p.name} is no longer in the marketplace — uninstall it with the ${host} CLI`);
+  }
+  return list.filter((p) => PLUGINS[p.name]);
+}
+
 function run(cmd, args, { quiet = false, ok = false } = {}) {
   const r = spawnSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", quiet ? "pipe" : "inherit"] });
   if (r.status !== 0 && !ok) throw new Error(`${cmd} ${args.join(" ")} failed${r.stderr ? `: ${r.stderr.trim()}` : ""}`);
@@ -289,7 +298,7 @@ function status(selected) {
   for (const host of selected) {
     const list = hosts[host].installed();
     if (!list.length) log(`${host}: nothing installed`);
-    for (const p of list) {
+    for (const p of known(host, list)) {
       const stale = p.version !== version(p.name) ? ` (repo has ${version(p.name)} — hp sync)` : "";
       log(`${host}: ${p.name} ${p.version}${stale}${p.target ? ` → ${p.target}` : ""}`);
     }
@@ -338,7 +347,7 @@ function main(argv) {
   } else if (command === "sync" || command === "update") {
     if (ROOT === MANAGED_CLONE) run("git", ["-C", ROOT, "pull", "--ff-only"]);
     for (const h of selected) {
-      const current = hosts[h].installed().map((p) => p.name);
+      const current = known(h, hosts[h].installed()).map((p) => p.name);
       if (current.length) hosts[h].install(withDependencies(current));
       else log(`${h}: nothing installed yet — hp install`);
     }
