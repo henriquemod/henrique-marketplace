@@ -8,6 +8,7 @@
 import argparse
 from html import escape
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -196,6 +197,12 @@ def check_view(view, diagram):
     return {"blocks": len(nodes), "arrows": len(edges), "warnings": warnings}
 
 
+def smallest_label_height(view):
+    """Smallest label box in the view; an unlabeled arrow has none and is skipped."""
+    heights = [(item.get("labelBBox") or {}).get("height", 0) for item in [*view["nodes"], *view["edges"]]]
+    return min((h for h in heights if h > 0), default=0)
+
+
 def space_arrow_labels(views, diagrams, project):
     config = json.loads((project / "likec4.config.json").read_text(encoding="utf-8"))
     folder = (project / config.get("manualLayouts", {}).get("outDir", ".likec4")).resolve()
@@ -223,7 +230,10 @@ def space_arrow_labels(views, diagrams, project):
             x0, y0 = min(bounds["x"], box["x"] - 8), min(bounds["y"], box["y"] - 8)
             x1 = max(bounds["x"] + bounds["width"], box["x"] + box["width"] + 8)
             y1 = max(bounds["y"] + bounds["height"], box["y"] + box["height"] + 8)
-            bounds.update(x=x0, y=y0, width=x1 - x0, height=y1 - y0)
+            # Playwright rejects a fractional viewport, and a label midpoint
+            # between two odd coordinates produces one.
+            x0, y0 = math.floor(x0), math.floor(y0)
+            bounds.update(x=x0, y=y0, width=math.ceil(x1) - x0, height=math.ceil(y1) - y0)
         view["_layout"] = "manual"
         (folder / f'{view["id"]}.likec4.snap').write_text(json.dumps(view, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -480,9 +490,7 @@ def build_bundle(manifest, destination, command, font_dir=None):
                 raise ValueError(f"Manifest references missing LikeC4 view: {name}")
             quality[name] = check_view(views[name], diagram)
             quality[name]["view_bounds"] = views[name]["bounds"]
-            label_heights = [item.get("labelBBox", {}).get("height", 0)
-                             for item in [*views[name]["nodes"], *views[name]["edges"]]]
-            quality[name]["native_label_box_height"] = min((h for h in label_heights if h > 0), default=0)
+            quality[name]["native_label_box_height"] = smallest_label_height(views[name])
             section = next(s for s in data["sections"] if s.get("diagram") == diagram)
             layout, fraction = section.get("layout", "stacked"), section.get("image_fraction", 0.62)
             quality[name].update(layout=layout, image_fraction=fraction,
@@ -510,11 +518,9 @@ def build_bundle(manifest, destination, command, font_dir=None):
                 settings = quality[name]
                 figure_width, figure_height = figure_geometry(settings["page_orientation"], settings["layout"], settings["image_fraction"])
                 scale = min(figure_width / bounds["width"], figure_height / bounds["height"])
-                labels = [item.get("labelBBox", {}).get("height", 0)
-                          for item in [*views[name]["nodes"], *views[name]["edges"]]]
-                heights = [height * scale for height in labels if height > 0]
-                if heights:
-                    estimate = round(min(heights), 1)
+                smallest = smallest_label_height(views[name])
+                if smallest:
+                    estimate = round(smallest * scale, 1)
                     quality[name]["smallest_label_box_pt_estimate"] = estimate
                     if estimate < 14:
                         quality[name]["warnings"].append("Small label box at PDF scale; inspect at 100% and reflow or split if unreadable")
