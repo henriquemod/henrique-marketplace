@@ -19,7 +19,7 @@ def apply_grid(view, rows):
         pairs.add(pair)
     node_width = max(n["width"] for n in nodes)
     node_height = max(n["height"] for n in nodes)
-    horizontal_labels = [e.get("labelBBox", {}).get("width", 0) for e in view["edges"]
+    horizontal_labels = [(e.get("labelBBox") or {}).get("width", 0) for e in view["edges"]
                          if positions[e["source"]][0] == positions[e["target"]][0]]
     column_gap = max(60, max(horizontal_labels, default=0) + 24)
     row_gap = max(100, node_width + column_gap - node_height)

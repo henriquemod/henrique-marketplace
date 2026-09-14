@@ -40,6 +40,8 @@ The `cells` array specifies reading order. Use top-to-bottom bands and left-to-r
 
 The builder rejects graph label boxes below an estimated 14 points. This approximates a 10-point font with padding; it is not a measured glyph size. The estimate uses the PNG dimensions, including padding, and the pinned exporter's 2× pixel ratio. Wrapped labels can still make it optimistic. Inspect at 100% and enlarge or reflow a graph when its actual text looks too small. A passing number never overrules the rendered page.
 
+Plan the graph around the label sizes LikeC4 1.53 actually produces. An arrow label box is 18 points high at native scale regardless of block style, so it passes the 14-point check only when the image is drawn at 39% or more of its exported width; three `size xs` blocks side by side on an A4 portrait band already fall below that. A block with `size xs` hides its description and has an 18-point label box too. A block with `size sm` and `textSize md` shows the description and has a label box of about 47 points with a description, 24 without. Give every block a description, and drop arrow labels on wide graphs so the caption carries their meaning.
+
 Prefer common visual scale for paired figures with the same vocabulary. Their captions should begin on a shared baseline when lengths permit. If different shapes force different scales, revise the shapes or explain the meaningful difference. Do not stretch images to match cell dimensions.
 
 ## Choose the graph shape for its cell
