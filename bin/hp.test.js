@@ -102,6 +102,25 @@ test("sync installs dependencies missing from a configured host", () => {
   );
 });
 
+test("sync and status skip a plugin the marketplace has dropped instead of crashing", () => {
+  const { hp, tmp } = makeFixture();
+  writeFileSync(
+    path.join(tmp, "bin", "claude"),
+    `#!/bin/sh\ncase "$*" in\n*"plugin list --json"*) echo '[{"id":"productivity@henrique-plugins","version":"0.2.0"},{"id":"utils@henrique-plugins","version":"0.8.1"}]' ;;\n*"marketplace list --json"*) echo '[{"name":"henrique-plugins"}]' ;;\nesac\nexit 0\n`,
+    { mode: 0o755 },
+  );
+
+  const sync = hp("sync", "--host", "claude");
+  const status = hp("status", "--host", "claude");
+
+  assert.equal(sync.status, 0, sync.stderr);
+  assert.match(sync.stdout, /claude: productivity is no longer in the marketplace/);
+  assert.match(sync.stdout, /claude: utils /);
+  assert.equal(status.status, 0, status.stderr);
+  assert.match(status.stdout, /claude: productivity is no longer in the marketplace/);
+  assert.doesNotMatch(status.stdout, /productivity 0\.2\.0/);
+});
+
 test("remove drops one opencode link and keeps the rest", () => {
   const { hp, skills } = makeFixture();
   mkdirSync(skills, { recursive: true });
