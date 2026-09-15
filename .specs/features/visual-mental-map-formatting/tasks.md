@@ -30,7 +30,7 @@ Commit: `fix(utils): compose report blocks with consistent spacing`
 
 ### Measured diagnostics and review
 
-Status: pending
+Status: complete
 Depends on: Consistent block composition
 Where: scripts/document_quality.py, scripts/build_output.py, scripts/typst/report.typ, scripts/tests/test_document_quality.py.
 Tests: Declared groups, fit and non-fit candidates, measured warnings, preserved preview, accepted reasons, stale and incomplete review rejection.
@@ -61,10 +61,36 @@ Commit: `docs(utils): require measured document review before delivery`
 
 | Requirement | Assertion evidence | Expected outcome |
 | --- | --- | --- |
-| Natural title spacing | scripts/tests/test_formatting.py:28, assertLess | Word gap below 8pt |
+| Natural title spacing | scripts/tests/test_formatting.py:27, assertLess | Word gap below 8pt |
 | Measured block spacing | scripts/tests/test_formatting.py:35, assertEqual; :39, assertAlmostEqual | Gaps 0, 6, 6pt and matching PDF displacement |
-| Current figure header | scripts/tests/test_formatting.py:58, assertEqual | Current topic |
-| No heading hyphenation | scripts/tests/test_formatting.py:66, assertEqual | Original complete words |
-| Width overflow | scripts/tests/test_formatting.py:70, assertRaisesRegex | Build rejects escaped text |
+| Current figure header | scripts/tests/test_formatting.py:57, assertEqual | Current topic |
+| No heading hyphenation | scripts/tests/test_formatting.py:65, assertEqual | Original complete words |
+| Width overflow | scripts/tests/test_formatting.py:69, assertRaisesRegex | Build rejects escaped text |
 
 Every new composition test maps to its row above; none tests an unrelated behavior. Existing height overflow and missing-content checks remain green. Named task headings follow the user's instruction; the stock task validator reports no parseable coded task names, so dependencies and gate fields were inspected directly.
+
+## Diagnostics verification
+
+The 17 added tests map to measured editorial diagnostics and its listed input/review boundaries. All 17 matching behavior mutations were killed in temporary skill copies. No real-tree production files were mutated.
+
+| Behavior and requirement | Assertion evidence | Keep |
+| --- | --- | --- |
+| unknown group content is rejected | scripts/tests/test_document_quality.py:49, `self.assertRaisesRegex(ValueError, 'unknown content.*missing.text')` | Yes |
+| duplicate group members are rejected | scripts/tests/test_document_quality.py:54, `self.assertRaisesRegex(ValueError, 'unique content')` | Yes |
+| blank group names are rejected | scripts/tests/test_document_quality.py:59, `self.assertRaisesRegex(ValueError, 'nonempty name')` | Yes |
+| a split explanation reports a measured fresh page candidate | scripts/tests/test_document_quality.py:68, `self.assertEqual(warning['pages'], [1, 2])`; scripts/tests/test_document_quality.py:69, `self.assertEqual(warning['content'], ['payment.text', 'payment.diagram'])`; scripts/tests/test_document_quality.py:70, `self.assertTrue(warning['measurements']['fits_fresh_page'])`; scripts/tests/test_document_quality.py:71, `self.assertAlmostEqual(warning['measurements']['width_pt'], 487.276, places=2)`; scripts/tests/test_document_quality.py:72, `self.assertLess(warning['measurements']['height_pt'], warning['measurements']['available_height_pt'])` | Yes |
+| an explanation larger than a page requests a meaningful split | scripts/tests/test_document_quality.py:81, `self.assertFalse(warning['measurements']['fits_fresh_page'])`; scripts/tests/test_document_quality.py:82, `self.assertIn('meaningful boundary', warning['suggestion'])` | Yes |
+| measurement retains oversized content and reports structural errors | scripts/tests/test_document_quality.py:87, `self.assertTrue(any((d['severity'] == 'error' for d in report['diagnostics'])))`; scripts/tests/test_document_quality.py:89, `self.assertEqual(doc['pages'][0]['cells'][0]['items'][1]['paragraphs'], self.data['summary'])` | Yes |
+| sparse cells and large gaps have measurements and repairs | scripts/tests/test_document_quality.py:95, `self.assertLess(sparse['measurements']['used_fraction'], 0.45)`; scripts/tests/test_document_quality.py:96, `self.assertGreater(gap['measurements']['gap_pt'], 36)`; scripts/tests/test_document_quality.py:97, `self.assertIn('row', gap['suggestion'])`; scripts/tests/test_document_quality.py:98, `self.assertEqual(report['review_status'], 'pending')` | Yes |
+| large text blocks are editorial warnings | scripts/tests/test_document_quality.py:104, `self.assertEqual(warning['severity'], 'warning')`; scripts/tests/test_document_quality.py:105, `self.assertGreater(warning['measurements']['height_pt'], warning['measurements']['recommended_max_pt'])` | Yes |
+| headings longer than three lines are editorial warnings | scripts/tests/test_document_quality.py:111, `self.assertEqual(warning['content'], ['intro'])`; scripts/tests/test_document_quality.py:112, `self.assertGreater(warning['measurements']['height_pt'], warning['measurements']['three_line_height_pt'])` | Yes |
+| accepting every warning records reasons and a ready verdict | scripts/tests/test_document_quality.py:119, `self.assertEqual(result['status'], 'ready')`; scripts/tests/test_document_quality.py:120, `self.assertEqual(result['decisions'], review['decisions'])`; scripts/tests/test_document_quality.py:121, `self.assertEqual(json.loads((output / 'assets/review-status.json').read_text())['status'], 'ready')` | Yes |
+| missing reasons cannot be accepted | scripts/tests/test_document_quality.py:128, `self.assertRaisesRegex(ValueError, 'reason')` | Yes |
+| an omitted warning cannot be accepted | scripts/tests/test_document_quality.py:136, `self.assertRaisesRegex(ValueError, 'every warning exactly once')` | Yes |
+| a duplicate decision cannot stand in for another warning | scripts/tests/test_document_quality.py:144, `self.assertRaisesRegex(ValueError, 'every warning exactly once')` | Yes |
+| structural errors cannot be accepted with a reason | scripts/tests/test_document_quality.py:157, `self.assertRaisesRegex(ValueError, 'Structural errors cannot be accepted')` | Yes |
+| visual inspection is required even when reasons are filled | scripts/tests/test_document_quality.py:165, `self.assertRaisesRegex(ValueError, 'visual inspection')` | Yes |
+| a changed pdf invalidates previous acceptance | scripts/tests/test_document_quality.py:177, `self.assertEqual(json.loads((output / 'assets/review-status.json').read_text())['status'], 'pending')`; scripts/tests/test_document_quality.py:175, `self.assertRaisesRegex(ValueError, 'changed|stale')` | Yes |
+| measurement only cannot be certified as deliverable | scripts/tests/test_document_quality.py:182, `self.assertRaisesRegex(ValueError, 'full build')` | Yes |
+
+All tests assert the named spec outcome. Unit validation checks stay below the renderer; fit and PDF review tests cross the real Typst and filesystem boundaries.

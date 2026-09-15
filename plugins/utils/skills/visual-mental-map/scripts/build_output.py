@@ -18,6 +18,7 @@ import tempfile
 from urllib.parse import urlparse
 from wireframes import validate_pages, content_parts, page_geometry, page_lints, write_preview, MARGIN, PADDING
 from graph_layout import apply_grid
+from document_quality import validate_groups, explanation_candidates, write_diagnostics
 
 SKILL = Path(__file__).resolve().parent.parent
 TEMPLATE = Path(__file__).resolve().parent / "typst" / "report.typ"
@@ -150,6 +151,7 @@ def validate_manifest(data):
     if len({d['view'] for d in diagrams}) != len(diagrams):
         raise ValueError("Use each view once; synthesize in prose or create a distinct focused view")
     validate_pages(data)
+    validate_groups(data)
     return diagrams
 
 
@@ -392,10 +394,12 @@ def build_items(data, diagrams, views, images, legend):
     language = data.get("language", "en")
     lang, _, region = language.partition("-")
     title = data["title"]
-    return {"title": title, "short_title": title if len(title) <= 60 else title[:57].rstrip() + "…",
+    document = {"title": title, "short_title": title if len(title) <= 60 else title[:57].rstrip() + "…",
             "audience": data["audience"], "objective": data["objective"], "subtitle": data.get("subtitle"), "date": data.get("date"),
             "style": data.get("style", "progressive"), "cover": bool(data.get("cover")), "toc": bool(data.get("toc")),
             "lang": lang, "region": region.upper() or None, "labels": document_labels(data), "pages": pages}
+    document["groups"] = explanation_candidates(data, document)
+    return document
 
 
 def write_markdown(document, output):
@@ -457,6 +461,8 @@ def compose_pdf(document, output, font_dir, measure_only=False):
         if not measure_only:
             typst.compile(str(template), output=str(output / "report.pdf"), **options)
         measured = json.loads(typst.query(str(template), "<cell-layout>", field="value", **options))
+        if document.get("groups"):
+            measured[0]["groups"] = json.loads(typst.query(str(template), "<group-layout>", field="value", **options))
     except (RuntimeError, typst.TypstError) as error:
         raise ValueError(f"PDF composition failed: {error}") from error
     if not measure_only:
@@ -488,6 +494,7 @@ def write_layout_report(data, document, measured, quality, output):
             entry = {"content": cell["content"], "box_pt": cell["box_pt"],
                      "text_height_pt": round(record["text_height_pt"], 2),
                      "used_height_fraction": round(record["used_height_fraction"], 3), "warnings": []}
+            entry["blocks"] = record.get("blocks", [])
             if record["used_height_fraction"] < 0.45 and not all(ref.endswith(".after") for ref in cell["content"]):
                 entry["warnings"].append("Less than 45% of cell height used; review the row weights or intentional whitespace")
             if record["text_height_pt"] > cell["h"] - 2 * PADDING:
@@ -547,6 +554,7 @@ def measure_bundle(manifest, destination, font_dir=None, model_path=None):
         measured = compose_pdf(document, output, (font_dir or FONTS).resolve(), measure_only=True)
         quality["document"]["warnings"] += write_layout_report(data, document, measured, quality, output)
         (output / "assets" / "quality.json").write_text(json.dumps(quality, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        write_diagnostics(data, document, measured, quality, output, True)
         output.rename(destination)
     return quality
 
@@ -564,6 +572,11 @@ def print_cell_summary(output, quality):
                   f"{image} | {cell['used_height_fraction']:.0%} | {label if label is not None else '-'} | {'; '.join(warnings) or '-'}")
     for warning in quality["document"]["warnings"]:
         print(warning)
+    diagnostics_path = output / "assets" / "diagnostics.json"
+    if diagnostics_path.exists():
+        for entry in json.loads(diagnostics_path.read_text())["diagnostics"]:
+            print(f"{entry['severity'].upper()}: {entry['message']} | {entry.get('content', entry.get('view', 'document'))} | "
+                  f"{entry['measurements']} | {entry['suggestion']}")
 
 
 def build_bundle(manifest, destination, command, font_dir=None):
@@ -663,6 +676,7 @@ def build_bundle(manifest, destination, command, font_dir=None):
         measured = compose_pdf(document, output, font_dir)
         quality["document"]["warnings"] += write_layout_report(data, document, measured, quality, output)
         (assets / "quality.json").write_text(json.dumps(quality, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        write_diagnostics(data, document, measured, quality, output, False)
         output.rename(destination)
     return quality
 
@@ -691,7 +705,8 @@ def main():
         return 1
     print(json.dumps({"output": str(args.output.resolve()), "quality": quality,
                       "measure_only": args.measure_only,
-                      "next": "Run a full build before delivery." if args.measure_only else "Render report.pdf and inspect every page before delivery."}, indent=2, ensure_ascii=False))
+                      "next": "Run a full build before delivery." if args.measure_only else
+                      "Inspect every PDF page, complete assets/review.json, then run document_quality.py --review before delivery."}, indent=2, ensure_ascii=False))
     return 0
 
 

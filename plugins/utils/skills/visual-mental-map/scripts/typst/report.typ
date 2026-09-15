@@ -227,13 +227,33 @@
       }
       place(top + left, dy: cursor, block(width: width, breakable: false, body))
       blocks.push((ref: item.at("ref", default: c.content.first()), kind: item.kind,
-        width_pt: width / 1pt, height_pt: height / 1pt, y_pt: cursor / 1pt, gap_pt: gaps.at(index) / 1pt))
+        width_pt: width / 1pt, height_pt: height / 1pt, y_pt: cursor / 1pt, gap_pt: gaps.at(index) / 1pt,
+        heading_limit_pt: if item.kind in ("heading", "title") {
+          measure(block(width: width, render((..item, text: [Ag#linebreak()Ag#linebreak()Ag])))).height / 1pt
+        } else { none }))
       cursor += height
     }
     [#metadata((page: page-no, order: c.order, content: c.content, text_height_pt: text-height / 1pt,
       blocks: blocks, image_pt: image-size.map(v => v / 1pt), label_box_pt: label-box,
       used_height_fraction: used / size.height)) <cell-layout>]
   })))
+
+#let measure-group(group) = {
+  let width = pt(group.width_pt)
+  let height = 0pt
+  let labels-fit = true
+  for (index, item) in group.items.enumerate() {
+    height += block-gap(group.items, index)
+    if item.kind == "figure" {
+      let required-scale = if item.native_label_h > 0 { 7 / item.native_label_h } else { 0.5 }
+      let scale = calc.min(width / pt(item.px.at(0)), required-scale, 0.5)
+      if item.native_label_h > 0 and item.native_label_h * 2 * scale < 14 { labels-fit = false }
+      height += pt(item.px.at(1)) * scale + 6pt + measure(block(width: width, caption-block(item))).height
+    } else { height += measure(block(width: width, render(item))).height }
+  }
+  [#metadata((name: group.name, content: group.content, pages: group.pages, width_pt: group.width_pt,
+    available_height_pt: group.available_height_pt, height_pt: height / 1pt, labels_fit: labels-fit)) <group-layout>]
+}
 
 #set page(paper: "a4", margin: 48pt, header: running-header(), footer: running-footer,
   header-ascent: 14pt, footer-descent: 16pt)
@@ -269,5 +289,8 @@
   } else if first.kind == "sources_title" { L.sources } else { none }
   page(flipped: p.orientation == "landscape", header: running-header(opening: opening), {
     for c in p.cells { cell(p.number, c) }
+    if p.number == 1 {
+      context { for group in doc.at("groups", default: ()) { measure-group(group) } }
+    }
   })
 }
