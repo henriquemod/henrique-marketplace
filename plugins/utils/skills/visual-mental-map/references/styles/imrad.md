@@ -14,13 +14,13 @@ For a reader who has to weigh evidence. Set `"style": "imrad"` in the manifest.
 
 **Opening paragraph must contain.** The question, why it matters, and the headline finding. A reader who stops here knows what was learned.
 
-**Prose rules.** Separate observation from interpretation by section, never within a sentence. Give every finding its evidence source. Numbers appear with their unit and their comparison point. Write "we observed" or "the log shows", not "it seems". Captions state the finding; the scope line states the limit of that finding.
+**Prose rules.** Separate observation from interpretation by section, never within a sentence. Give every finding its evidence source. Numbers appear with their unit and their comparison point. Write "we observed" or "the log shows", not "it seems". Captions state the finding and may carry its limit; add a separate scope line only for a qualification not already stated beside the figure.
 
 **Views that fit.** One method view showing where evidence was taken, then one view per finding, then a discussion view only if it adds a relationship the findings did not show.
 
 **Layouts that fit.** `figure-first` for findings, `comparison` for before-and-after, `margin-notes` for limits, `closing` for discussion.
 
-**Builder furniture.** Section headings are numbered. Each figure's scope line is labeled with `labels.limits`.
+**Builder furniture.** Section headings are numbered. A figure's scope line, when supplied, is labeled with `labels.limits`.
 
 **Self-check.**
 

@@ -4,12 +4,12 @@ description: Turn a dense explanation into a readable visual paper with small Li
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza
-  version: 2.2.0
+  version: 2.3.0
 ---
 
 # Visual mental map
 
-Teach one idea at a time. Build a document whose text and diagrams form a continuous explanation. A correct graph that the reader cannot read fails the task.
+Explain what this reader needs to understand or decide. Build a document whose text and diagrams form a continuous explanation. A correct graph that the reader cannot read fails the task.
 
 Use only `utils:likec4-dsl` for diagrams. Read the sibling [LikeC4 skill](../likec4-dsl/SKILL.md) before writing any DSL and follow its validation and export contracts. Do not substitute Mermaid, Graphviz source, image generation, or hand-drawn boxes. LikeC4's own layout engine is fine.
 
@@ -18,6 +18,8 @@ This skill also depends on `utils:unslop` and `knowledgebase:simplified-technica
 ## Establish what the reader needs
 
 Extract the question, audience, prior knowledge, language, source material, and desired outcome from the request. Ask only for missing information that changes the explanation. Otherwise assume a technical colleague who is new to this particular subject, write in the user's language, and proceed.
+
+Treat prior knowledge as an exclusion rule. Introduce only concepts needed for the question that this audience does not already know. Being new to a framework does not imply being new to its tools. Record assumed knowledge in `planning`; print it only when it clarifies a material boundary.
 
 Read the supplied material. Inspect the relevant code for a repository question. Separate observed facts, proposed designs, assumptions, and unresolved questions. Cite sources beside the claims they support. Describe an analogy as an analogy; do not turn resemblance into a factual relationship.
 
@@ -33,13 +35,17 @@ With no prior decision, infer the style from the request's verbs using the refer
 
 ## Plan the explanation before the graphs
 
-Read [references/decomposition.md](references/decomposition.md) before planning the views. Create a working outline with one row per section: its role in the chosen style, the reader's question, its answer, familiar anchor, new concepts, view ID if useful, view type and graph shape, page and cell allocation, and details deferred to another named section. This outline is working material, not a mandatory table in the document.
+Read [references/decomposition.md](references/decomposition.md) before planning the views. Create a working outline with one row per section: its role in the chosen style, the reader's question, its answer, familiar anchor, new concepts, view ID if useful, view type and graph shape, and details deferred to supporting material. Allocate pages and cells after the deletion pass below. This outline is working material, not a mandatory table in the document.
 
 Follow the style's section order. Continue in prerequisite order inside it. Move from the whole to one part, or follow a concrete scenario through time. End with the style's closing role: consequences, lesson, synthesis, or discussion.
 
 Preserve continuity. Reuse names, element IDs, colors, shapes, and the meaning of arrows. Reintroduce one familiar element or explicit parent context when moving to a new view. Explain where the reader is before introducing details. If an overview block hides meaningful detail, point to the section that expands it.
 
 Do not show a giant graph first, last, or in an appendix. Do not split arbitrarily into batches of six. Each section must teach a coherent idea. A simple subject can use one graph; do not pad it into a series.
+
+Before page planning, draft the content and run a deletion pass. For each paragraph and proposed diagram, ask what the reader loses if it is removed. Cut generic definitions, repeated conclusions, and prose already carried by a figure. Merge or remove sections with no remaining contribution. Judge information needed for the question, not a page, word, or paragraph quota.
+
+Keep research depth separate from reading depth. Put diagnostic details and secondary caveats in named supporting notes with their sources. Keep their consequence and citation in the main document, along with qualifications that could change the reader's decision. Link supporting notes when readers need access; `planning` alone is not reader-facing material.
 
 ## Give every visual device one meaning
 
@@ -71,21 +77,21 @@ Start from the layouts in `assets/layouts.json`, whose sheet is `assets/wirefram
 
 Draft two different page plans for the outline, preview both with `scripts/wireframes.py`, read the rhythm and measure lints it prints, pick one, and record why in `planning.page_choices`. Then compare each graph's horizontal, vertical, and compact alternatives at its allocated size. Do not combine unrelated lessons to fill a grid.
 
-Keep each caption and scope inside its graph cell. If content does not fit, enlarge or merge its cells, revise the graph shape, shorten redundant prose, or move a coherent lesson to another planned page. Preserve useful content. Do not let pagination break the wireframe or shrink text to make it fit.
+Keep each caption and any separate scope inside its graph cell. If content does not fit, enlarge or merge its cells, revise the graph shape, shorten redundant prose, or move a coherent lesson to another planned page. Preserve useful content. Do not let pagination break the wireframe or shrink text to make it fit.
 
 ## Write the prose
 
 Read [utils:unslop](../unslop/SKILL.md) and load `knowledgebase:simplified-technical-english`, especially its descriptive-writing chapter, before writing any prose.
 
-For each visual section, provide a short explanation, a graph with caption and scope, and its consequence or connection to the next section. Choose which leads from the page's reading order. Write text-only sections for definitions, caveats, or conclusions when a graph adds no information.
+For each visual section, provide a graph and caption. Add explanation, separate scope, takeaway, or transition only when it adds information. A figure with a caption alone is valid; keep any qualification needed to prevent a misleading claim in the caption or adjacent prose. Choose which leads from the page's reading order. Write text-only sections when prose answers the question without a graph.
 
 Apply Simplified Technical English's gradual explanation, stable names, active voice, and one topic per paragraph. For English, keep descriptions within 25 words per sentence and paragraphs within six sentences; keep procedural sentences within 20 words. Apply unslop afterward without replacing stable technical names with synonyms. For other languages, preserve these clarity principles without forcing English grammar. Set `language` in the manifest so hyphenation and the fixed labels follow the document's language. Do not claim full ASD-STE100 compliance without checking the controlled dictionary.
 
-The prose explains why a relationship matters, a condition it depends on, or its consequence. It must not merely recite every arrow. Avoid unexplained acronyms and giant opening glossaries. Introduce terms where they become useful. Captions state what the figure teaches and carry its number; the scope line names the limit.
+The prose explains why a relationship matters, a condition it depends on, or its consequence. It must not merely recite every arrow. Avoid unexplained acronyms and giant opening glossaries. Introduce unfamiliar terms where they become useful. Captions state what the figure teaches and carry its number; use a separate scope line only for a limit not already stated beside the figure.
 
 ## Build the deliverable
 
-Read [references/output-contract.md](references/output-contract.md) before creating the manifest or running the exporter. It describes the schema, the page plan, and the three runnable manifests under [assets/example/](assets/example/), which demonstrate choices rather than mandatory story templates.
+Read [references/output-contract.md](references/output-contract.md) before creating the manifest or running the exporter. It describes the schema, the page plan, and the runnable manifests under [assets/example/](assets/example/), including a concise example for experienced readers. They demonstrate choices rather than mandatory story templates.
 
 Prepare `analysis.json` and an isolated LikeC4 project. Preserve source references and the outline in the manifest's `sources` and `planning` fields. `audience` and `objective` stay in the working context; use optional `subtitle` for text intended for the cover. Preview and refine the views with the LikeC4 skill.
 
@@ -97,6 +103,8 @@ Use a fresh output folder, normally `output/visual-mental-map/<topic>/`. The scr
 
 Render the PDF pages with `pdftoppm` and inspect every page and graph at normal reading size. Read `assets/quality.json` and `assets/page-layout.json` and resolve warnings. Compare the finished pages with `assets/wireframes/`. Check clipped text, tiny labels, label backgrounds touching connectors, ambiguous arrow crossings, detached captions, excessive blank space, repeated grids, running headers, the legend against the figures, broken links, and continuity between sections. Aim for diagram labels at least 10 points at final page size. Counts alone do not prove readability.
 
+Repeat the deletion pass on the rendered document, including captions and transitions. Check what each paragraph and diagram adds for the stated audience, whether known concepts slipped back in, and whether conclusions repeat. Preserve sources and material caveats; rebuild if cuts change the page plan. A clean `quality.json` checks layout and graph rules, not semantic relevance.
+
 If a graph is unreadable, revise its decomposition or layout and run the script again. Do not shrink labels or rely on reader zoom. After three unsuccessful layout revisions for the same view, change the decomposition. If source information or a tool failure prevents completion, report the precise blocker and preserve the inputs; do not claim the PDF or QA passed.
 
 Finish only when the page count matches the plan, all cells pass visual review, both files exist, images resolve locally in the Markdown, the PDF displays them correctly, and the story answers the original question in the chosen style. Link the Markdown, PDF, and output folder. Keep the chat response short; the explanation belongs in the document.
@@ -106,6 +114,7 @@ Finish only when the page count matches the plan, all cells pass visual review, 
 - "Should we split the checkout service?" Pyramid. Page 1 states the recommendation in the answer box beside a tall boundary figure. Each argument gets a focused view; the options page compares two figures under one question; the closing column holds consequences, the legend, and sources.
 - "Walk me through what happened in the payment outage." Narrative. Open with the one order that failed, follow it through numbered block steps, put the critical exchange in a three-lifeline sequence on a landscape page, and end with the lesson in the same names.
 - "Help me digest this architecture with 25 services." Progressive. Identify a few responsibilities, create a small overview with a group boundary, expand each responsibility in a sidebar layout, then explain the important cross-boundary flow. Preserve all relevant services in the source model without placing them in one view.
+- "Explain TLC Spec-Driven and compare it with our current workflow. We already use Git and coding agents." Start with adaptive planning, execution choices, verification, comparative differences, and material limitations. Omit the definition of a skill and the generic agent/repo diagram. Use the [experienced-reader example](assets/example/experienced.json) for how a caption can carry a figure's point and qualification without repeating them in paragraphs.
 - "Why does the nightly job miss its deadline?" IMRaD-lite. State the question and the headline finding, show where the timings were taken, give one numbered figure per finding with its limit, and discuss what the evidence rules out.
 
 A request for "the exact LikeC4 PNG export command", "fix this Mermaid syntax", or "define idempotency in one sentence" belongs to another workflow.

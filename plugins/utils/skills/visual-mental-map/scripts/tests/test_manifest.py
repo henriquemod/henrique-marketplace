@@ -25,6 +25,24 @@ def manifest():
 
 
 class ManifestContract(unittest.TestCase):
+    def test_a_visual_section_accepts_an_empty_paragraph_array(self):
+        data = manifest()
+        data["sections"][0]["paragraphs"] = []
+        self.assertEqual(validate_manifest(data), [data["sections"][0]["diagram"]])
+
+    def test_a_text_only_section_still_requires_paragraphs(self):
+        data = manifest()
+        data["sections"].append({"id": "empty", "title": "No explanation"})
+        data["pages"][0]["cells"][1]["content"].append("empty.text")
+        with self.assertRaisesRegex(ValueError, "section.paragraphs must be a non-empty array"):
+            validate_manifest(data)
+
+    def test_an_optional_scope_cannot_be_blank_when_supplied(self):
+        data = manifest()
+        data["sections"][0]["diagram"]["scope"] = " "
+        with self.assertRaisesRegex(ValueError, "diagram.scope must be a non-empty string"):
+            validate_manifest(data)
+
     def test_a_version_1_manifest_is_refused_with_the_last_skill_that_built_it(self):
         with self.assertRaisesRegex(ValueError, "version 1.1.0"):
             validate_manifest(dict(manifest(), schema_version=1))
@@ -59,7 +77,7 @@ class ManifestContract(unittest.TestCase):
 
     def test_every_shipped_example_manifest_still_validates(self):
         examples = sorted((SKILL / "assets" / "example").glob("*.json"))
-        self.assertEqual([p.name for p in examples], ["analysis.json", "mosaic.json", "pyramid.json"])
+        self.assertEqual([p.name for p in examples], ["analysis.json", "experienced.json", "mosaic.json", "pyramid.json"])
         rejected = []
         for path in examples:
             try:

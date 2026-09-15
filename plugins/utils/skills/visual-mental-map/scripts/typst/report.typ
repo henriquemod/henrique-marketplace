@@ -123,7 +123,9 @@
   set text(font: sans, size: 9.5pt, fill: muted)
   block(above: 7pt, {
     par([#text(weight: "semibold", fill: ink)[#L.figure #f.number.] #f.caption])
-    par(if doc.style == "imrad" { [#text(weight: "semibold")[#L.limits:] #f.scope] } else { f.scope })
+    if f.scope != "" {
+      par(if doc.style == "imrad" { [#text(weight: "semibold")[#L.limits:] #f.scope] } else { f.scope })
+    }
   })
 }
 

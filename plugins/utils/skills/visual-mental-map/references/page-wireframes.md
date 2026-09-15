@@ -8,7 +8,7 @@ A4 pages have 48-point margins, 16-point gutters, and 6-point cell padding. The 
 
 Track weights shape the grid: `[1, 2]` gives the second column twice the usable width; `[1.2, 3, 0.8]` makes a short band, a tall panel, and a footer band. A span includes the gutters between the tracks it spans. Every page can have its own tracks and orientation.
 
-A cell groups content the reader should read together. A text cell can hold several parts. A graph cell holds one graph, its numbered caption and scope, and optionally the prose before it. The `legend` and `sources` parts are text cells.
+A cell groups content the reader should read together. A text cell can hold several parts. A graph cell holds one graph and its numbered caption, with separate scope or prose only when they add information. The `legend` and `sources` parts are text cells.
 
 ## Six composition principles
 
@@ -59,7 +59,7 @@ Read the SVGs as a reader would: where does the eye land, does each page have on
 1. Write the section questions and rough prose. Assign every content part to a page cell through `pages` in the [output contract](output-contract.md).
 2. Generate the SVG wireframes and read the lints.
 3. Run `build_output.py --measure-only` for actual wrapped text heights. Supply `--model` from a previous build for graph placeholder dimensions; without it, graph fit is provisional. Then export graph candidates.
-4. Run the builder. It measures wrapped text in Typst, reserves caption and scope height, and fits the graph in the remaining rectangle without stretching it. Overflow fails; a label box under 14 points fails. Neither creates an unplanned page.
+4. Run the builder. It measures wrapped text in Typst, reserves caption height and any separate scope height, and fits the graph in the remaining rectangle without stretching it. Overflow fails; a label box under 14 points fails. Neither creates an unplanned page.
 5. Render the PDF and compare every page with `assets/wireframes/`. Use `assets/page-layout.json` to find sparse cells and `assets/quality.json` for actual graph dimensions. Revise row weights, spans, or content placement, then rebuild to a fresh folder.
 
 ## Choose the graph shape for its cell

@@ -65,7 +65,7 @@ Do not use a single unlabeled arrow to combine a request, ownership, and causal 
 
 Plan the page in cells before exporting graphs. A stacked layout leads with context; adjacent prose and a graph invite comparison. A mosaic can compare small states or related mechanisms, provided each remains legible in its own cell. Span rows for a tall view and columns for a wide view. Use the [page recipes](page-wireframes.md) to choose proportions and reading order.
 
-Captions consume real cell space. Compare graph alternatives using the remaining width and height, not the page width. A compact graph often preserves larger labels than a horizontal strip in a narrow cell. When neither shape fits, merge cells or move the explanation to another page. Keep one graph's caption and scope with its image.
+Captions consume real cell space. Compare graph alternatives using the remaining width and height, not the page width. A compact graph often preserves larger labels than a horizontal strip in a narrow cell. When neither shape fits, merge cells or move the explanation to another page. Keep one graph's caption and any separate scope with its image.
 
 Markdown preserves the declared cell sequence and all content. The PDF is the reference for exact page composition.
 

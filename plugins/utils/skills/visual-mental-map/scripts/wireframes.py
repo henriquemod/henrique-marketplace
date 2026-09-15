@@ -22,7 +22,7 @@ def content_parts(data):
     for section in data["sections"]:
         name = section["id"]
         text = [("section", section),
-                *[("paragraph", p) for p in section["paragraphs"]],
+                *[("paragraph", p) for p in section.get("paragraphs", [])],
                 *[("bullet", p) for p in section.get("bullets", [])]]
         if section.get("source_refs"):
             text.append(("citations", [sources[s] for s in section["source_refs"]]))
