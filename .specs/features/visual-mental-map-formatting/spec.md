@@ -67,7 +67,7 @@ Acceptance Criteria:
 
 ## Requirement Traceability
 
-Named acceptance criteria above map to the matching tasks and test assertions recorded in validation.md. Requirement codes are omitted at the user's request.
+All named acceptance criteria are verified in validation.md, with assertion evidence and independent fault injection. Requirement codes are omitted at the user's request.
 
 ## Success Criteria
 

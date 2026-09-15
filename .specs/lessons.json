@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "promote_threshold": 2,
+  "window_days": 45,
+  "quarantine_threshold": 2,
+  "next_id": 3,
+  "lessons": [
+    {
+      "id": "L-001",
+      "key": "surviving_mutant::check wrapped list and reference spacing in the generated pdf separately from heading spacing",
+      "text": "Check wrapped list and reference spacing in the generated PDF separately from heading spacing.",
+      "signal": "surviving_mutant",
+      "scope": "plugins/utils/skills/visual-mental-map",
+      "status": "candidate",
+      "features": [
+        "visual-mental-map-formatting"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "plugins/utils/skills/visual-mental-map/scripts/typst/report.typ:21 (plugins/utils/skills/visual-mental-map)"
+      ],
+      "created": "2026-09-15T19:30:48Z",
+      "last_seen": "2026-09-15T19:30:48Z"
+    },
+    {
+      "id": "L-002",
+      "key": "surviving_mutant::check legend colors in the generated pdf because correct metadata can be discarded during rendering",
+      "text": "Check legend colors in the generated PDF because correct metadata can be discarded during rendering.",
+      "signal": "surviving_mutant",
+      "scope": "plugins/utils/skills/visual-mental-map",
+      "status": "candidate",
+      "features": [
+        "visual-mental-map-formatting"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "plugins/utils/skills/visual-mental-map/scripts/typst/report.typ:134 (plugins/utils/skills/visual-mental-map)"
+      ],
+      "created": "2026-09-15T19:30:48Z",
+      "last_seen": "2026-09-15T19:30:48Z"
+    }
+  ]
+}

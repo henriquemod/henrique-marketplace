@@ -132,3 +132,7 @@ The independent verifier found that restoring justified body text and forcing lo
 | Drawn local symbol appearance | scripts/tests/test_local_legends.py, test_local_keys_draw_each_figures_actual_color | First key draws blue and later key draws amber |
 
 Both tests trace directly to the consistent rendered blocks and local diagram keys requirements. No unrelated assertions were added.
+
+## Completion
+
+Independent re-verification passed 94 tests and killed all three selected faults. Both initial coverage gaps are resolved. The completion validator passes. Rebuilding the archived example produced byte-identical PDF, Markdown, page measurements, and group measurements. The example review remains ready for its current artifacts.
