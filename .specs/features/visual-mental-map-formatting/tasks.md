@@ -114,3 +114,21 @@ Each assertion maps to local diagram keys in the spec. Real PDF and Markdown out
 The skill validator passes. The full regression suite passes 92 tests, up from 65 before the feature, with none skipped or deleted. The experienced-reader manifest exported through real LikeC4 into `output/visual-mental-map/formatting-example`; its one-page PDF was rendered and inspected. Its diagnostics contain no warnings and the review command records ready after the visual inspection. The example demonstrates one coherent group, natural heading spacing, a measured local key, and the source in the same column.
 
 The updated output contract documents the executable defaults and limits. The plugin version is 0.13.0; the skill version is 2.4.0. Independent feature verification follows the implementation commits.
+
+## Rendered typography and legend color coverage
+
+Status: complete
+Depends on: Skill workflow and rendered example
+Where: scripts/tests/test_formatting.py and scripts/tests/test_local_legends.py.
+Tests: PDF word coordinates reject stretched body, list, and reference spacing; PDF vector fills match the blue and amber diagram symbols.
+Gate: `npm run test:visual-mental-map` passes 94 tests.
+Commit: `test(utils): verify rendered text spacing and legend colors`
+
+The independent verifier found that restoring justified body text and forcing local keys to one color survived the original suite. Both faults now fail the added PDF assertions in isolated copies. The implementation already renders both correctly; the correction strengthens the tests.
+
+| Requirement | Assertion evidence | Expected outcome |
+| --- | --- | --- |
+| Natural body/list/reference spacing | scripts/tests/test_formatting.py, test_body_lists_and_references_keep_natural_word_spacing | Maximum word gap below 4pt; preserved font sizes |
+| Drawn local symbol appearance | scripts/tests/test_local_legends.py, test_local_keys_draw_each_figures_actual_color | First key draws blue and later key draws amber |
+
+Both tests trace directly to the consistent rendered blocks and local diagram keys requirements. No unrelated assertions were added.

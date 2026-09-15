@@ -106,6 +106,16 @@ class LocalLegends(unittest.TestCase):
         figure = doc["pages"][1]["cells"][0]["items"][2]
         self.assertEqual([r["color"] for r in figure["key"]["relationships"]], ["#b45309"])
 
+    def test_local_keys_draw_each_figures_actual_color(self):
+        self.add_later_figure()
+        self.views["later"]["nodes"][0]["color"] = "amber"
+        self.build()
+        with pymupdf.open(self.output / "report.pdf") as pdf:
+            first_fills = [tuple(round(c, 3) for c in d["fill"]) for d in pdf[0].get_drawings() if d["fill"]]
+            later_fills = [tuple(round(c, 3) for c in d["fill"]) for d in pdf[1].get_drawings() if d["fill"]]
+        self.assertIn((0.231, 0.51, 0.965), first_fills)
+        self.assertIn((0.639, 0.345, 0.161), later_fills)
+
 
 if __name__ == "__main__":
     unittest.main()

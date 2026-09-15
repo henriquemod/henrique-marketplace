@@ -69,6 +69,20 @@ class ReportFormatting(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "text exceeds.*width"):
             compose_pdf(doc, self.output, FONTS)
 
+    def test_body_lists_and_references_keep_natural_word_spacing(self):
+        prose = "This short report explains how a payment releases the order for packing and dispatch."
+        doc = document([{"kind": "paragraph", "text": prose},
+                        {"kind": "bullet", "text": prose},
+                        {"kind": "source", "number": 1, "url": None, "title": "Reference", "reference": prose}], w=180, h=400)
+        compose_pdf(doc, self.output, FONTS)
+        with pymupdf.open(self.output / "report.pdf") as pdf:
+            words = pdf[0].get_text("words", clip=pymupdf.Rect(80, 48, 228, 448))
+            spans = [s for b in pdf[0].get_text("dict")["blocks"] if b["type"] == 0
+                     for line in b["lines"] for s in line["spans"] if s["bbox"][1] < 448]
+        gaps = [right[0] - left[2] for left, right in zip(words, words[1:]) if left[5:7] == right[5:7]]
+        self.assertLess(max(gaps), 4, "Body, bullet, and source text must not stretch word spacing")
+        self.assertEqual({s["size"] for s in spans}, {10.5, 9.5, 9})
+
 
 if __name__ == "__main__":
     unittest.main()
