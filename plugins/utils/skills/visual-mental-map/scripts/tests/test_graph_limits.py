@@ -69,6 +69,11 @@ class GraphLimits(unittest.TestCase):
         warnings = check_view({"nodes": view_nodes, "edges": []}, {"view": "store"})["warnings"]
         self.assertTrue(any("description over 8 words" in w for w in warnings), warnings)
 
+    def test_an_eight_word_block_description_needs_no_warning(self):
+        view_nodes = [{"id": "db", "title": "Orders DB", "level": 0,
+                       "description": {"txt": "Stores every order record accepted by the shop"}}]
+        self.assertEqual(check_view({"nodes": view_nodes, "edges": []}, {"view": "store"})["warnings"], [])
+
     def test_warns_about_an_icon_beside_a_one_word_title(self):
         view_nodes = [{"id": "db", "title": "Database", "level": 0, "icon": "tech:postgresql"}]
         warnings = check_view({"nodes": view_nodes, "edges": []}, {"view": "store"})["warnings"]

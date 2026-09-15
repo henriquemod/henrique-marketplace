@@ -4,7 +4,7 @@ description: Turn a dense explanation into a readable visual paper with small Li
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza
-  version: 2.0.0
+  version: 2.1.0
 ---
 
 # Visual mental map
@@ -27,7 +27,9 @@ Write one sentence that states what the reader will understand or decide. Use it
 
 Read [references/writing-styles.md](references/writing-styles.md). Four styles ship: Pyramid answers first and argues after, for decisions and reviews; Narrative follows one concrete scenario through time, for flows and incidents; Progressive teaches concepts in prerequisite order, for learning a system; IMRaD-lite separates question, method, results, and discussion, for investigations with evidence.
 
-Infer the style from the request's verbs using the table in that reference, then ask one question with `AskUserQuestion`: the inferred style first, marked recommended, the other three as options with one line each on the reader effect. Skip the question when the user names a style. Record the choice as `style` in the manifest and the reason in `planning`. The style sets the section roles, what the opening paragraph must contain, the prose rules, and the layouts and views that fit. Run its self-check before building.
+Use the style the user names, including command arguments such as `/utils:visual-mental-map --style progressive ...`. Accepted values are `progressive`, `pyramid`, `narrative`, and `imrad`. Otherwise reuse an explicit `style` from an existing manifest for the same output folder or topic. Do not reuse a decision from an unrelated document.
+
+With no prior decision, infer the style from the request's verbs using the reference table. In an interactive session, ask one style question: the inferred style first, marked recommended, and the other three as options with one line each on the reader effect. In an autonomous session, use the inferred style and proceed. Record the choice and whether it was explicit, reused, or inferred in `planning`, and set `style` in the manifest. The style sets section roles, the opening paragraph, prose rules, and suitable layouts and views. Run its self-check before building.
 
 ## Plan the explanation before the graphs
 
@@ -72,7 +74,7 @@ If a view fails, divide it by responsibility, stage, decision, or abstraction le
 
 Read [references/page-wireframes.md](references/page-wireframes.md) before composing pages. Treat the printable page as a grid of cells. Allocate prose, graphs, captions, transitions, legend, and sources to cells before final graph layout. Apply the six composition principles: a text measure of 45 to 75 characters, a different grid on consecutive pages, one dominant element per page, the figure where the eye lands after its question, planned whitespace, and a layout that matches the section's role.
 
-Start from the twelve layouts in `assets/layouts.json`, whose sheet is `assets/wireframe-patterns.svg`: openers, sidebars, margin notes, zigzags, step ladders, comparisons, mosaics, full-page figures, tall figures, two-column essays, and a closing column. Copy a page object, rename its placeholder section IDs, and adjust track weights to the measured content. They are starting geometry, not templates to reproduce; a document that uses the same layout on every page has not been composed.
+Start from the layouts in `assets/layouts.json`, whose sheet is `assets/wireframe-patterns.svg`: openers, sidebars, margin notes, zigzags, step ladders, comparisons, mosaics, full-page figures, tall figures, two-column essays, and a closing column. `spine-opener` puts the introduction and first explanation beside a tall three- or four-block vertical chain. Copy a page object, rename its placeholder section IDs, and adjust track weights to the measured content. They are starting geometry, not templates to reproduce; a document that uses the same layout on every page has not been composed.
 
 Draft two different page plans for the outline, preview both with `scripts/wireframes.py`, read the rhythm and measure lints it prints, pick one, and record why in `planning.page_choices`. Then compare each graph's horizontal, vertical, and compact alternatives at its allocated size. Do not combine unrelated lessons to fill a grid.
 
@@ -90,7 +92,9 @@ The prose explains why a relationship matters, a condition it depends on, or its
 
 Read [references/output-contract.md](references/output-contract.md) before creating the manifest or running the exporter. Three runnable manifests exercise the contract with the same project: [assets/example/analysis.json](assets/example/analysis.json) (Progressive, compact grid, paired comparison), [assets/example/mosaic.json](assets/example/mosaic.json) (landscape mosaic of states), and [assets/example/pyramid.json](assets/example/pyramid.json) (Pyramid with cover, sequence view, relationship kinds, deployment view, legend). They demonstrate choices, not mandatory story templates.
 
-Prepare `analysis.json` and an isolated LikeC4 project. Preserve source references and the outline in the manifest's `sources` and `planning` fields. Preview and refine the views with the LikeC4 skill.
+Prepare `analysis.json` and an isolated LikeC4 project. Preserve source references and the outline in the manifest's `sources` and `planning` fields. `audience` and `objective` stay in the working context; use optional `subtitle` for text intended for the cover. Preview and refine the views with the LikeC4 skill.
+
+Use `build_output.py --measure-only` to measure wrapped prose before exporting diagrams. Add `--model /path/to/previous/assets/model.json` to size placeholders from a previous build. Read the per-cell summary and adjust the plan from measured heights, not character counts. A cached full build is also fast enough for direct iteration; measurement alone does not prove graph readability.
 
 Run [scripts/build_output.py](scripts/build_output.py) as the final construction step. It validates the project, exports computed views and PNGs through LikeC4, checks block, arrow, lifeline, color, shape, nesting, and legend rules, computes the page geometry, and composes `report.pdf` with Typst from `scripts/typst/report.typ` and `report.md` from the same items. It rejects overlapping cells, missing content, text overflow, and graph label boxes below its readability threshold. It copies the manifest, the LikeC4 source, the drawn `document.json`, and the template under `assets/` for reproducibility. The Python code and the template assemble the document; they never draw a substitute graph.
 

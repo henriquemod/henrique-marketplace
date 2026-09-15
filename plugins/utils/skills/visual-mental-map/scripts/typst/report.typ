@@ -4,6 +4,7 @@
 
 #let doc = json(sys.inputs.at("document", default: "/assets/document.json"))
 #let L = doc.labels
+#let measure-only = sys.inputs.at("measure-only", default: "false") == "true"
 
 #let ink = rgb("#243343")
 #let muted = rgb("#42566a")
@@ -26,12 +27,12 @@
 
 #let small-label(body) = text(font: sans, size: 8pt, weight: "semibold", fill: muted, tracking: 0.08em, upper(body))
 
-#let running-header = context {
+#let running-header(opening: none) = context {
   if counter(page).get().first() > 1 {
     let seen = query(selector(heading.where(level: 2)).before(here()))
     set text(font: sans, size: 8pt, fill: muted)
     grid(columns: (1fr, auto), align: (left, right), doc.short_title,
-      if seen.len() > 0 { seen.last().body } else { [] })
+      if opening != none { opening } else if seen.len() > 0 { seen.last().body } else { [] })
     v(5pt)
     line(length: 100%, stroke: 0.5pt + hairline)
   }
@@ -177,7 +178,7 @@
     let tb = height-of(before-c)
     let ta = height-of(after-c)
     if idx == none {
-      if tb > size.height {
+      if tb > size.height and not measure-only {
         panic(context-name + ": text needs " + repr(tb) + ", cell has " + repr(size.height) + ". Enlarge or split the cell; do not shrink type.")
       }
       before-c
@@ -189,10 +190,10 @@
       let tc = height-of(cap)
       let gap = if tb > 0pt { 6pt } else { 0pt }
       let avail = size.height - tb - tc - ta - gap
-      if avail <= 0pt { panic(context-name + ": caption and prose leave no room for the graph") }
-      let scale = calc.min(size.width / pt(f.px.at(0)), avail / pt(f.px.at(1)), 0.5)
+      if avail <= 0pt and not measure-only { panic(context-name + ": caption and prose leave no room for the graph") }
+      let scale = calc.max(0, calc.min(size.width / pt(f.px.at(0)), avail / pt(f.px.at(1)), 0.5))
       let label-box = f.native_label_h * 2 * scale
-      if f.native_label_h > 0 and label-box < 14 {
+      if f.native_label_h > 0 and label-box < 14 and not measure-only {
         panic(context-name + ": graph " + f.view + " has an estimated label box of " + str(calc.round(label-box, digits: 1))
           + "pt. Enlarge its cell or reflow the graph; minimum is 14pt.")
       }
@@ -200,7 +201,8 @@
       let ih = pt(f.px.at(1)) * scale
       before-c
       v(gap)
-      align(center, image(f.image, width: iw, height: ih, alt: f.alt))
+      if measure-only { rect(width: iw, height: ih, stroke: none) }
+      else { align(center, image(f.image, width: iw, height: ih, alt: f.alt)) }
       cap
       after-c
       [#metadata((page: page-no, order: c.order, content: c.content, text_height_pt: (tb + tc + ta) / 1pt,
@@ -209,7 +211,7 @@
     }
   })))
 
-#set page(paper: "a4", margin: 48pt, header: running-header, footer: running-footer,
+#set page(paper: "a4", margin: 48pt, header: running-header(), footer: running-footer,
   header-ascent: 14pt, footer-descent: 16pt)
 
 #if doc.cover {
@@ -219,11 +221,11 @@
     v(14pt)
     line(length: 64pt, stroke: 1.5pt + accent)
     v(16pt)
-    text(size: 12.5pt, doc.objective)
+    if doc.at("subtitle", default: none) != none { text(size: 12.5pt, doc.subtitle) }
     v(1fr)
-    grid(columns: (auto, 1fr), row-gutter: 8pt, column-gutter: 14pt, align: (left, left),
-      small-label(L.audience), doc.audience,
-      ..if doc.date != none { (small-label(L.date), doc.date) } else { () })
+    if doc.date != none {
+      grid(columns: (auto, 1fr), column-gutter: 14pt, small-label(L.date), doc.date)
+    }
     v(36pt)
   })
 }
@@ -237,7 +239,11 @@
 }
 
 #for p in doc.pages {
-  page(flipped: p.orientation == "landscape", {
+  let first = p.cells.first().items.first()
+  let opening = if first.kind == "heading" {
+    if first.number != none { [#first.number#h(0.45em)#first.text] } else { first.text }
+  } else if first.kind == "sources_title" { L.sources } else { none }
+  page(flipped: p.orientation == "landscape", header: running-header(opening: opening), {
     for c in p.cells { cell(p.number, c) }
   })
 }

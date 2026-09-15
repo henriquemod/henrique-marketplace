@@ -88,8 +88,9 @@ def validate_manifest(data):
     for key in ("cover", "toc", "legend"):
         if not isinstance(data.get(key, False), bool):
             raise ValueError(f"{key} must be true or false")
-    if "date" in data:
-        require_text(data["date"], "date")
+    for key in ("date", "subtitle"):
+        if key in data:
+            require_text(data[key], key)
     language = data.get("language", "en")
     if not isinstance(language, str) or not re.fullmatch(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})*", language):
         raise ValueError("language must be a BCP-47 tag such as en, pt-BR, or es")
@@ -360,8 +361,11 @@ def build_items(data, diagrams, views, images, legend):
                     elif kind == "diagram":
                         figure += 1
                         view = views[value["view"]]
-                        with Raster.open(images / f'{value["view"]}.png') as raster:
-                            px = list(raster.size)
+                        if images is None:
+                            px = [2 * view["bounds"][key] for key in ("width", "height")]
+                        else:
+                            with Raster.open(images / f'{value["view"]}.png') as raster:
+                                px = list(raster.size)
                         items.append({"kind": "figure", "view": value["view"], "number": figure,
                                       "image": f'/assets/images/{value["view"]}.png', "px": px,
                                       "native_label_h": smallest_label_height(view),
@@ -381,7 +385,7 @@ def build_items(data, diagrams, views, images, legend):
     lang, _, region = language.partition("-")
     title = data["title"]
     return {"title": title, "short_title": title if len(title) <= 60 else title[:57].rstrip() + "…",
-            "audience": data["audience"], "objective": data["objective"], "date": data.get("date"),
+            "audience": data["audience"], "objective": data["objective"], "subtitle": data.get("subtitle"), "date": data.get("date"),
             "style": data.get("style", "progressive"), "cover": bool(data.get("cover")), "toc": bool(data.get("toc")),
             "lang": lang, "region": region.upper() or None, "labels": document_labels(data), "pages": pages}
 
@@ -432,16 +436,17 @@ def write_markdown(document, output):
     (output / "report.md").write_text("\n\n".join(lines) + "\n", encoding="utf-8")
 
 
-def compose_pdf(document, output, font_dir):
+def compose_pdf(document, output, font_dir, measure_only=False):
     import typst
     template = output / "assets" / "typst" / "report.typ"
     template.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(TEMPLATE, template)
     (output / "assets" / "document.json").write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     options = dict(root=str(output), font_paths=[str(font_dir)], ignore_system_fonts=True,
-                   sys_inputs={"document": "/assets/document.json"})
+                   sys_inputs={"document": "/assets/document.json", "measure-only": str(measure_only).lower()})
     try:
-        typst.compile(str(template), output=str(output / "report.pdf"), **options)
+        if not measure_only:
+            typst.compile(str(template), output=str(output / "report.pdf"), **options)
         measured = json.loads(typst.query(str(template), "<cell-layout>", field="value", **options))
     except (RuntimeError, typst.TypstError) as error:
         raise ValueError(f"PDF composition failed: {error}") from error
@@ -461,19 +466,82 @@ def write_layout_report(data, document, measured, quality, output):
             entry = {"content": cell["content"], "box_pt": cell["box_pt"],
                      "text_height_pt": round(record["text_height_pt"], 2),
                      "used_height_fraction": round(record["used_height_fraction"], 3), "warnings": []}
-            if record["used_height_fraction"] < 0.45:
+            if record["used_height_fraction"] < 0.45 and not all(ref.endswith(".after") for ref in cell["content"]):
                 entry["warnings"].append("Less than 45% of cell height used; review the row weights or intentional whitespace")
+            if record["text_height_pt"] > cell["h"] - 2 * PADDING:
+                entry["warnings"].append("Text exceeds the cell height; enlarge or split the cell")
             figure = next((i for i in cell["items"] if i["kind"] == "figure"), None)
             if figure:
+                entry["view"] = figure["view"]
                 entry["image_pt"] = [round(v, 2) for v in record["image_pt"]]
+                entry["smallest_label_box_pt_estimate"] = round(record["label_box_pt"], 1) if figure["native_label_h"] else None
+                if min(record["image_pt"]) <= 0:
+                    entry["warnings"].append("Caption and prose leave no room for the graph")
+                if figure["native_label_h"] and record["label_box_pt"] < MIN_LABEL_PT:
+                    entry["warnings"].append(f"Graph label box below {MIN_LABEL_PT}pt; enlarge its cell or reflow the graph")
                 quality[figure["view"]].update(page=page["number"], page_orientation=page["orientation"], figure=figure["number"],
                                                image_width_pt=entry["image_pt"][0], image_height_pt=entry["image_pt"][1],
-                                               smallest_label_box_pt_estimate=round(record["label_box_pt"], 1))
+                                               smallest_label_box_pt_estimate=entry["smallest_label_box_pt_estimate"])
             report["cells"].append(entry)
         layout.append(report)
         write_preview(data["pages"][page["number"] - 1], page["number"], output / "assets" / "wireframes" / f"page-{page['number']}.svg")
     (output / "assets" / "page-layout.json").write_text(json.dumps(layout, indent=2) + "\n", encoding="utf-8")
     return [f"Page {number}: {message}" for number, message in lints]
+
+
+def measure_bundle(manifest, destination, font_dir=None, model_path=None):
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    diagrams = validate_manifest(data)
+    if destination.exists():
+        raise ValueError(f"Output already exists: {destination}. Choose a fresh directory.")
+    if model_path is None:
+        model_path = next((p for p in (manifest.parent / "model.json", manifest.parent / "assets" / "model.json") if p.is_file()), None)
+    model = {}
+    if model_path is not None:
+        payload = json.loads(model_path.read_text(encoding="utf-8"))
+        config = (manifest.parent / data["project"]) / "likec4.config.json"
+        project_name = json.loads(config.read_text(encoding="utf-8"))["name"]
+        model = exported_model(payload, project_name)
+    views = dict(model.get("views", {}))
+    quality = {}
+    for diagram in diagrams:
+        name = diagram["view"]
+        warnings = []
+        if name not in views:
+            views[name] = {"bounds": {"width": 400, "height": 250}, "nodes": [], "edges": []}
+            warnings.append("No cached view bounds; using a provisional 400 x 250pt placeholder. Export the current model to check graph fit.")
+        quality[name] = {"warnings": warnings, "view_bounds": views[name]["bounds"],
+                         "native_label_box_height": smallest_label_height(views[name])}
+    elements, relationships = legend_entries(views, diagrams, model.get("specification") or {})
+    quality["document"] = {"warnings": ["Measurement only: graph dimensions use cached or provisional bounds; run a full build before delivery."],
+                           "legend": {"elements": elements, "relationships": relationships}}
+    if data.get("legend") and (not model or any(d["view"] not in model["views"] for d in diagrams)):
+        quality["document"]["warnings"].append("Legend is incomplete without all cached views; its text height is provisional.")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".visual-map-", dir=destination.parent) as temporary:
+        output = Path(temporary) / "measurement"
+        (output / "assets" / "wireframes").mkdir(parents=True)
+        document = build_items(data, diagrams, views, None, quality["document"]["legend"])
+        measured = compose_pdf(document, output, (font_dir or FONTS).resolve(), measure_only=True)
+        quality["document"]["warnings"] += write_layout_report(data, document, measured, quality, output)
+        (output / "assets" / "quality.json").write_text(json.dumps(quality, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        output.rename(destination)
+    return quality
+
+
+def print_cell_summary(output, quality):
+    layout = json.loads((output / "assets" / "page-layout.json").read_text(encoding="utf-8"))
+    print("Page | Content | Cell h pt | Text h pt | Image pt | Used | Label pt | Warnings")
+    for page in layout:
+        for cell in page["cells"]:
+            image = " x ".join(f"{v:.1f}" for v in cell.get("image_pt", [])) or "-"
+            label = cell.get("smallest_label_box_pt_estimate")
+            figure = quality.get(cell.get("view"), {})
+            warnings = [*page["warnings"], *cell["warnings"], *figure.get("warnings", [])]
+            print(f"{page['page']} | {', '.join(cell['content'])} | {cell['box_pt'][3]:.1f} | {cell['text_height_pt']:.1f} | "
+                  f"{image} | {cell['used_height_fraction']:.0%} | {label if label is not None else '-'} | {'; '.join(warnings) or '-'}")
+    for warning in quality["document"]["warnings"]:
+        print(warning)
 
 
 def build_bundle(manifest, destination, command, font_dir=None):
@@ -583,14 +651,25 @@ def main():
     parser.add_argument("--output", required=True, type=Path, help="fresh output folder")
     parser.add_argument("--likec4-command", default="npx --yes likec4@1.53.0", help="CLI launcher, parsed without a shell")
     parser.add_argument("--font-dir", type=Path, help="directory with the Inter and Source Serif 4 files; defaults to the skill's assets/fonts")
+    parser.add_argument("--measure-only", action="store_true", help="measure text with placeholders; skip LikeC4 and PDF/PNG export")
+    parser.add_argument("--model", type=Path, help="cached model.json for --measure-only; defaults to model.json beside the manifest or in assets/")
+    parser.add_argument("--json", action="store_true", help="print only JSON, without the cell summary table")
     args = parser.parse_args()
+    if args.model and not args.measure_only:
+        parser.error("--model requires --measure-only")
     try:
-        quality = build_bundle(args.manifest.resolve(), args.output.resolve(), args.likec4_command, args.font_dir)
+        if args.measure_only:
+            quality = measure_bundle(args.manifest.resolve(), args.output.resolve(), args.font_dir, args.model)
+        else:
+            quality = build_bundle(args.manifest.resolve(), args.output.resolve(), args.likec4_command, args.font_dir)
+        if not args.json:
+            print_cell_summary(args.output, quality)
     except (ValueError, OSError, subprocess.TimeoutExpired, ImportError) as error:
         print(f"Build failed: {error}", file=sys.stderr)
         return 1
     print(json.dumps({"output": str(args.output.resolve()), "quality": quality,
-                      "next": "Render report.pdf and inspect every page before delivery."}, indent=2, ensure_ascii=False))
+                      "measure_only": args.measure_only,
+                      "next": "Run a full build before delivery." if args.measure_only else "Render report.pdf and inspect every page before delivery."}, indent=2, ensure_ascii=False))
     return 0
 
 

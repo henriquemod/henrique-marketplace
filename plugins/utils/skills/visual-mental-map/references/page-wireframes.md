@@ -16,18 +16,19 @@ A cell groups content the reader should read together. A text cell can hold seve
 2. **Rhythm.** Two consecutive pages with the same grid read as a template. Alternate dense and open pages; alternate figure-left and figure-right; follow a full-page figure with a text-heavy page (Jan White, *Editing by Design*). The builder warns on an identical grid signature on consecutive pages.
 3. **One dominant element per page.** The eye needs somewhere to land first: the hero figure, the answer box, or the section heading. Two equal figures are a comparison, which is one element. Three equal figures are a list; make one larger or split the page.
 4. **The figure sits where the eye lands after its question.** Reading gravity runs top-left to bottom-right. A graph before its interpretation is allowed and often better: the reader sees the shape, then reads why (Tufte on integrating evidence with text). A caption belongs to its figure, in the same cell, never in another column.
-5. **Whitespace is planned.** An empty cell at the end of a closing column is a rest. An empty half page after a small figure is a mistake in row weights. The builder flags cells under 45% used; decide which kind each one is.
+5. **Whitespace is planned.** An empty cell at the end of a closing column is a rest. An empty half page after a small figure is a mistake in row weights. The builder flags cells under 45% used, except cells containing only `.after` parts, whose takeaway and bridge leave margin space by design.
 6. **Layout follows the section's role.** Opening pages orient; teaching pages pair one figure with its prose; comparison pages set figures side by side under one question; closing pages narrow the column and slow the reader. The catalogue tags each layout with a role.
 
 Sources: Robert Bringhurst, *The Elements of Typographic Style*, section 2.1.2; Matthew Butterick, *Practical Typography*, "Line length"; WCAG 2.1 success criterion 1.4.8; Josef Müller-Brockmann, *Grid Systems in Graphic Design*; Timothy Samara, *Making and Breaking the Grid*; Edward Tufte, *Beautiful Evidence* and the Tufte-LaTeX side-note convention; Jan V. White, *Editing by Design*.
 
 ## The layout catalogue
 
-[assets/layouts.json](../assets/layouts.json) holds twelve named page plans. Each entry has a `purpose`, a `role` (`open`, `teach`, `compare`, `close`), and a complete `page` object with placeholder section IDs `a` to `e`. Copy the `page` object into `pages`, rename the placeholders to your section IDs, drop parts you do not have, and adjust row weights to your measured text. [assets/wireframe-patterns.svg](../assets/wireframe-patterns.svg) is drawn from the same file, so the sheet and the JSON never disagree.
+[assets/layouts.json](../assets/layouts.json) holds thirteen named page plans. Each entry has a `purpose`, a `role` (`open`, `teach`, `compare`, `close`), and a complete `page` object with placeholder section IDs `a` to `e`. Copy the `page` object into `pages`, rename the placeholders to your section IDs, drop parts you do not have, and adjust row weights to your measured text. [assets/wireframe-patterns.svg](../assets/wireframe-patterns.svg) is drawn from the same file, so the sheet and the JSON never disagree.
 
 | Layout | Role | Reader effect | Watch for |
 | --- | --- | --- | --- |
 | `opener` | open | Title and lede, one wide orientation figure, first lesson beneath | Only a two- or three-block figure fits the full-width band |
+| `spine-opener` | open | Introduction above the first explanation on the left, full-height pipeline on the right | Only a three- or four-block vertical chain fits |
 | `figure-first` | teach | The graph before the reasoning | Caption must stand alone |
 | `sidebar` | teach | Narrow prose column, figure beside it, two lessons per page | Half-column figures need small graphs |
 | `margin-notes` | teach | Wide reading column, takeaway in the outer margin, figure below | Keep margin notes short |
@@ -57,7 +58,7 @@ Read the SVGs as a reader would: where does the eye land, does each page have on
 
 1. Write the section questions and rough prose. Assign every content part to a page cell through `pages` in the [output contract](output-contract.md).
 2. Generate the SVG wireframes and read the lints.
-3. Estimate text space at the final type sizes, then export graph candidates.
+3. Run `build_output.py --measure-only` for actual wrapped text heights. Supply `--model` from a previous build for graph placeholder dimensions; without it, graph fit is provisional. Then export graph candidates.
 4. Run the builder. It measures wrapped text in Typst, reserves caption and scope height, and fits the graph in the remaining rectangle without stretching it. Overflow fails; a label box under 14 points fails. Neither creates an unplanned page.
 5. Render the PDF and compare every page with `assets/wireframes/`. Use `assets/page-layout.json` to find sparse cells and `assets/quality.json` for actual graph dimensions. Revise row weights, spans, or content placement, then rebuild to a fresh folder.
 

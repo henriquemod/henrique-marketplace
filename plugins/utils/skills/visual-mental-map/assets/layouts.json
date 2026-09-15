@@ -13,6 +13,19 @@
       ]
     }
   },
+  "spine-opener": {
+    "purpose": "Introduction and first lesson beside a tall spine; only a three- or four-block vertical chain fits.",
+    "role": "open",
+    "page": {
+      "columns": [1.1, 1],
+      "rows": [0.72, 1.28],
+      "cells": [
+        {"row": 0, "column": 0, "content": ["intro"]},
+        {"row": 1, "column": 0, "content": ["a.text", "a.after"]},
+        {"row": 0, "column": 1, "rowspan": 2, "content": ["a.diagram"]}
+      ]
+    }
+  },
   "figure-first": {
     "purpose": "Show the graph before the reasoning; the reader sees the shape, then reads why.",
     "role": "teach",

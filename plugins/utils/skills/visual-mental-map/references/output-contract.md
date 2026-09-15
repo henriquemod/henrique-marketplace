@@ -15,6 +15,17 @@ Without `uv`, install `typst>=0.15,<0.16` and `Pillow>=11,<13` in a virtual envi
 
 Use a fresh output directory. The builder constructs the bundle in a temporary sibling directory and publishes it only after both documents succeed. On failure, the original manifest and project remain intact. Regenerate revisions to a new directory.
 
+For a text preflight without LikeC4 or PNG export:
+
+```bash
+uv run /path/to/visual-mental-map/scripts/build_output.py /path/to/analysis.json \
+  --measure-only --model /path/to/previous/assets/model.json --output /tmp/topic-measure
+```
+
+`--model` is optional. Measurement looks for `model.json` beside the manifest, then in its `assets/` directory. It uses cached view bounds for placeholders; missing views use a provisional 400 × 250pt rectangle and have no label estimate. Cached bounds may be stale after graph edits. With missing views, legend height is also provisional. Prose wrapping uses the same Typst template, fonts, widths, and captions as a full build. Overflow and undersized labels become report warnings so every cell can be measured. This mode writes `document.json`, `page-layout.json`, `quality.json`, the template, and wireframes under `assets/`; it produces no PDF, Markdown, or images and does not validate the current LikeC4 source.
+
+Both modes print a table before the result JSON: one row per cell with page, content references, cell height, text height, image dimensions, used fraction, smallest label estimate, and warnings. `--json` suppresses the table for tooling. Use real measurements instead of character-count estimates. A cached LikeC4 1.53.0 build took about 20 seconds in the reported 13-page case, fast enough to iterate directly; this is not a fixed runtime guarantee or a 90-second minimum.
+
 ## Manifest
 
 The input is UTF-8 JSON, `schema_version: 2`. All prose fields are plain text; the builder escapes Markdown punctuation and Typst reads strings verbatim. Use `bullets` for lists and `sources` for citations; do not put Markdown, HTML, or code fences inside prose strings.
@@ -22,7 +33,7 @@ The input is UTF-8 JSON, `schema_version: 2`. All prose fields are plain text; t
 Required root fields:
 
 - `schema_version`: integer `2`.
-- `title`, `audience`, `objective`: non-empty strings. Audience and objective appear on the cover when `cover` is on; otherwise they remain working context.
+- `title`, `audience`, `objective`: non-empty strings. Audience and objective remain working context and are archived, but never printed automatically.
 - `project`: path to the isolated LikeC4 project, relative to the manifest or absolute.
 - `summary`: non-empty array of opening paragraphs. In the Pyramid style this is the answer.
 - `sections`: ordered, non-empty array. At least one section has a diagram.
@@ -34,7 +45,8 @@ Optional root fields:
 - `language`: BCP-47 tag, default `en`. Sets Typst hyphenation and picks the label table. Tables exist for `en`, `pt-BR`, and `es`.
 - `labels`: overrides for `figure`, `sources`, `answer`, `limits`, `legend`, `contents`, `audience`, `date`. Use it for other languages or house terms. `sources_title` still works as an alias for `labels.sources`.
 - `legend`: `true` adds the `legend` content part, which must then be placed in a cell. Every element, deployment node, and relationship kind used in the document's views needs a `notation`.
-- `cover`: `true` adds a cover page with title, objective, audience, and `date`.
+- `cover`: `true` adds a cover page with title, optional `subtitle`, and optional `date`.
+- `subtitle`: non-empty text intended for the cover. To print the working objective, explicitly copy it here.
 - `toc`: `true` adds a contents page listing the section headings. The PDF outline exists regardless.
 - `date`: free text shown on the cover.
 - `sources`, `planning`: as below.
@@ -92,7 +104,7 @@ Three runnable manifests share the [example project](../assets/example/project/m
 
 Use a self-contained directory with a root `likec4.config.json` and `.c4` or `.likec4` files. No symlinks or nested project configurations. The builder copies the project while excluding `.git`, `node_modules`, `dist`, `.venv`, and `__pycache__`. Keep the complete source model if needed, but select small views explicitly and define a small `index`.
 
-The builder validates all source files and checks the computed views against the [visual grammar](visual-grammar.md#builder-rules): block, arrow, lifeline, message, color, and shape limits, nesting depth, stale snapshots, unknown views, dense views without a reason, and legend notation. In LikeC4 1.53.0, a clean validation reports zero `filteredFiles`; the builder checks `totalFiles` against the source count and requires zero `totalErrors`.
+The builder validates all source files and checks the computed views against the [visual grammar](visual-grammar.md#builder-rules): block, arrow, lifeline, message, color, and shape limits, nesting depth, stale snapshots, unknown views, dense views without a reason, and legend notation. It checks `totalFiles` against the source count and requires zero `totalErrors`. `filteredFiles` depends on the CLI's file selection and is not an error count.
 
 Block views get native `.likec4.snap` files that offset arrow labels from their connectors. Sequence views are exported with the CLI's `--seq` flag and keep LikeC4's own layout. Label backgrounds stay clear of connectors, but nearby nodes and other arrows still need visual inspection.
 
@@ -119,7 +131,7 @@ topic/
 
 The PDF contains the optional cover and contents pages followed by exactly the planned pages. It embeds images and fonts, carries a PDF outline of the section headings, a running header with the document title and current section, and page numbers. Markdown uses the declared reading order with relative image links, figure numbers, numbered sources, and a text legend; it does not reproduce cell geometry. Move the whole folder to preserve the images.
 
-`document.json` is what Typst drew: every item in every cell with its geometry in points, figure numbers, label heights, legend entries, and labels. `assets/typst/report.typ` is the template that drew it, copied for reproducibility. `quality.json` records computed counts, colors, shapes, warnings, final graph dimensions, page assignment, the smallest label-box estimate, and the document-level legend and warnings. `page-layout.json` records cell rectangles, text height, image size, used-height fractions, cells under 45% use, and the page lints for rhythm and measure. `wireframes/` shows planned cell boundaries and reading order.
+`document.json` is what Typst drew: every item in every cell with its geometry in points, figure numbers, label heights, legend entries, and labels. `assets/typst/report.typ` is the template that drew it, copied for reproducibility. `quality.json` records computed counts, colors, shapes, warnings, final graph dimensions, page assignment, the smallest label-box estimate, and the document-level legend and warnings. `page-layout.json` records cell rectangles, text height, image size, used-height fractions, smallest label estimates, and the page lints for rhythm and measure. Cells under 45% use trigger a warning except those containing only `.after` parts. `wireframes/` shows planned cell boundaries and reading order.
 
 Text overflow fails. A graph label-box estimate below 14 points fails; enlarge or merge cells, reflow the graph, or split the explanation. The estimate uses the PNG dimensions, the exporter's 2× pixel ratio, and the drawn size; it is a proxy for readable type, not proof of actual font size. Inspect captions, labels, connectors, and page balance at normal reading size. A passing metric alone is not visual QA.
 
@@ -131,10 +143,10 @@ pdftoppm -r 110 -png /path/to/topic/report.pdf /tmp/visual-map-page
 
 Rebuild from `assets/analysis.json` into a fresh folder to check portability. Its project path points to the adjacent archived project. `build-log.json` contains CLI diagnostics for provenance.
 
-Run the regression checks with the two Python dependencies available:
+Run the regression checks with Typst, Pillow, and PyMuPDF for PDF text assertions:
 
 ```bash
-uv run --with 'typst>=0.15,<0.16' --with 'Pillow>=11,<13' python -m unittest discover \
+uv run --with 'typst>=0.15,<0.16' --with 'Pillow>=11,<13' --with pymupdf python -m unittest discover \
   -s /path/to/visual-mental-map/scripts/tests -v
 ```
 
