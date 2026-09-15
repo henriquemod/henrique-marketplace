@@ -56,7 +56,7 @@ Block variant, the default, numbers each step on the arrow and keeps the block v
 
 `variant sequence` draws lifelines and belongs to one ordered scenario: at most four lifelines and eight messages. Use it when the order of messages is the lesson, as with a gate, a retry, or a handshake. LikeC4 1.53 has no `alt` branches; show a branch as two block views. The builder exports sequence views with the CLI's `--seq` flag; you do not.
 
-Participants styled `size xs` produce 18-unit labels that never reach 14 points on any A4 page in a sequence. Set `style participant { size sm }` inside the view. Three lifelines fit a full-width portrait or landscape row; four lifelines need a landscape page to themselves.
+Participants styled `size xs` produce 18-unit labels that never reach 14 points on any A4 page in a sequence. Set `style participant { size sm }` inside the view. Three `size sm` lifelines fit a landscape page to themselves (about 1550 PNG pixels wide); a fourth lifeline pushes the PNG past 2300 pixels and fails the 14-point check at every A4 size, so the builder's limit of four is reachable only with unlabeled participants. Split the scenario or drop a participant instead.
 
 ## Where things run: deployment views
 

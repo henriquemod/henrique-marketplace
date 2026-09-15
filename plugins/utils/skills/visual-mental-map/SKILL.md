@@ -45,7 +45,7 @@ Read [references/visual-grammar.md](references/visual-grammar.md) before writing
 
 Declare every element, deployment node, and relationship kind in the specification with a short `notation`. Set `legend: true` in the manifest when the document uses more than one shape or any relationship kind, and place the `legend` part, usually on the closing page. The builder draws the legend from the kinds actually shown and fails when one lacks a notation.
 
-Use the view type the question needs: an element view for parts and boundaries, a block dynamic view with numbered steps for a scenario, `variant sequence` for one ordered exchange of up to four lifelines and eight messages, a deployment view for where things run. Sequence participants need `size sm` or larger inside the view; deployment views with zones need a full portrait page. The grammar reference has the label arithmetic.
+Use the view type the question needs: an element view for parts and boundaries, a block dynamic view with numbered steps for a scenario, `variant sequence` for one ordered exchange of up to four lifelines and eight messages, a deployment view for where things run. Sequence participants need `size sm` inside the view and three lifelines already need a landscape page; deployment views with zones need a full portrait page. The grammar reference has the label arithmetic.
 
 ## Keep every view readable
 
