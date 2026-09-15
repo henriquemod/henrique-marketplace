@@ -1,0 +1,169 @@
+{
+  "opener": {
+    "purpose": "First page: title and lede, one orientation figure, then the first lesson beneath it.",
+    "role": "open",
+    "page": {
+      "columns": [1, 1],
+      "rows": [1.1, 2.3, 1],
+      "cells": [
+        {"row": 0, "column": 0, "colspan": 2, "content": ["intro"]},
+        {"row": 1, "column": 0, "colspan": 2, "content": ["a.diagram"]},
+        {"row": 2, "column": 0, "content": ["a.text"]},
+        {"row": 2, "column": 1, "content": ["a.after"]}
+      ]
+    }
+  },
+  "figure-first": {
+    "purpose": "Show the graph before the reasoning; the reader sees the shape, then reads why.",
+    "role": "teach",
+    "page": {
+      "columns": [1, 1],
+      "rows": [2, 1.4],
+      "cells": [
+        {"row": 0, "column": 0, "colspan": 2, "content": ["a.diagram"]},
+        {"row": 1, "column": 0, "content": ["a.text"]},
+        {"row": 1, "column": 1, "content": ["a.after", "b.text"]}
+      ]
+    }
+  },
+  "sidebar": {
+    "purpose": "Prose in a narrow left column at a comfortable measure, its figure beside it; two lessons per page.",
+    "role": "teach",
+    "page": {
+      "columns": [1.1, 2],
+      "rows": [1, 1],
+      "cells": [
+        {"row": 0, "column": 0, "content": ["a.text", "a.after"]},
+        {"row": 0, "column": 1, "content": ["a.diagram"]},
+        {"row": 1, "column": 0, "content": ["b.text", "b.after"]},
+        {"row": 1, "column": 1, "content": ["b.diagram"]}
+      ]
+    }
+  },
+  "margin-notes": {
+    "purpose": "Wide reading column with the takeaway in the outer margin, Tufte style; the figure follows below.",
+    "role": "teach",
+    "page": {
+      "columns": [2.2, 1],
+      "rows": [1.3, 1.7],
+      "cells": [
+        {"row": 0, "column": 0, "content": ["a.text"]},
+        {"row": 0, "column": 1, "content": ["a.after"]},
+        {"row": 1, "column": 0, "content": ["a.diagram"]},
+        {"row": 1, "column": 1, "content": ["b.text"]}
+      ]
+    }
+  },
+  "zigzag": {
+    "purpose": "Text and figure alternate sides down the page; three short lessons with a moving eye path.",
+    "role": "teach",
+    "page": {
+      "columns": [1, 1],
+      "rows": [1, 1, 1],
+      "cells": [
+        {"row": 0, "column": 0, "content": ["a.text"]},
+        {"row": 0, "column": 1, "content": ["a.diagram"]},
+        {"row": 1, "column": 0, "content": ["b.diagram"]},
+        {"row": 1, "column": 1, "content": ["b.text"]},
+        {"row": 2, "column": 0, "content": ["c.text"]},
+        {"row": 2, "column": 1, "content": ["c.diagram"]}
+      ]
+    }
+  },
+  "step-ladder": {
+    "purpose": "Three steps of one process, each a small figure with its prose beside it, read top to bottom.",
+    "role": "teach",
+    "page": {
+      "columns": [1.3, 1],
+      "rows": [1, 1, 1],
+      "cells": [
+        {"row": 0, "column": 0, "content": ["a.text"]},
+        {"row": 0, "column": 1, "content": ["a.diagram"]},
+        {"row": 1, "column": 0, "content": ["b.text"]},
+        {"row": 1, "column": 1, "content": ["b.diagram"]},
+        {"row": 2, "column": 0, "content": ["c.text"]},
+        {"row": 2, "column": 1, "content": ["c.diagram"]}
+      ]
+    }
+  },
+  "comparison": {
+    "purpose": "Two figures side by side under one question; the shared band beneath explains both outcomes.",
+    "role": "compare",
+    "page": {
+      "columns": [1, 1],
+      "rows": [0.8, 2.2, 1],
+      "cells": [
+        {"row": 0, "column": 0, "colspan": 2, "content": ["a.text"]},
+        {"row": 1, "column": 0, "content": ["b.diagram"]},
+        {"row": 1, "column": 1, "content": ["c.diagram"]},
+        {"row": 2, "column": 0, "colspan": 2, "content": ["b.text", "c.text", "c.after"]}
+      ]
+    }
+  },
+  "mosaic": {
+    "purpose": "Four one-block states beside one explanation; only for figures that stay legible when tiny.",
+    "role": "compare",
+    "page": {
+      "orientation": "landscape",
+      "columns": [1, 1, 1, 1],
+      "rows": [0.8, 1.6, 1.6],
+      "cells": [
+        {"row": 0, "column": 0, "colspan": 4, "content": ["a.text"]},
+        {"row": 1, "column": 0, "rowspan": 2, "colspan": 2, "content": ["b.text", "c.text", "d.text", "e.text"]},
+        {"row": 1, "column": 2, "content": ["b.diagram"]},
+        {"row": 1, "column": 3, "content": ["c.diagram"]},
+        {"row": 2, "column": 2, "content": ["d.diagram"]},
+        {"row": 2, "column": 3, "content": ["e.diagram"]}
+      ]
+    }
+  },
+  "full-figure": {
+    "purpose": "One wide graph gets the whole landscape page; the short band above frames the question.",
+    "role": "teach",
+    "page": {
+      "orientation": "landscape",
+      "columns": [1],
+      "rows": [0.8, 3.2],
+      "cells": [
+        {"row": 0, "column": 0, "content": ["a.text"]},
+        {"row": 1, "column": 0, "content": ["a.diagram"]}
+      ]
+    }
+  },
+  "tall-figure": {
+    "purpose": "A vertical hierarchy or long path beside its full explanation; one lesson per page.",
+    "role": "teach",
+    "page": {
+      "columns": [1, 1.3],
+      "rows": [1],
+      "cells": [
+        {"row": 0, "column": 0, "content": ["a.text", "a.after"]},
+        {"row": 0, "column": 1, "content": ["a.diagram"]}
+      ]
+    }
+  },
+  "two-column-essay": {
+    "purpose": "Text-only page in two reading columns; a definition or caveat section in each.",
+    "role": "close",
+    "page": {
+      "columns": [1, 1],
+      "rows": [1],
+      "cells": [
+        {"row": 0, "column": 0, "content": ["a.text", "a.after"]},
+        {"row": 0, "column": 1, "content": ["b.text", "b.after"]}
+      ]
+    }
+  },
+  "closing": {
+    "purpose": "Synthesis in a centered narrow column, then the legend and sources; whitespace on both sides marks the end.",
+    "role": "close",
+    "page": {
+      "columns": [1, 2.4, 1],
+      "rows": [1.4, 1],
+      "cells": [
+        {"row": 0, "column": 1, "content": ["a.text", "a.after"]},
+        {"row": 1, "column": 1, "content": ["legend", "sources"]}
+      ]
+    }
+  }
+}

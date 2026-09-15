@@ -4,6 +4,8 @@
   "audience": "A developer new to this example shop",
   "objective": "Explain how payment controls packing and dispatch.",
   "project": "project",
+  "language": "en",
+  "legend": true,
   "summary": [
     "Payment releases an order for packing. Packing prepares the parcel; dispatch hands it to the carrier. This document describes an illustrative design."
   ],
@@ -99,9 +101,9 @@
         1
       ],
       "rows": [
-        2.5,
-        4,
-        0.6
+        1.45,
+        4.4,
+        0.55
       ],
       "cells": [
         {
@@ -139,9 +141,9 @@
       ],
       "rows": [
         0.8,
-        3.4,
-        1.3,
-        0.8
+        3.2,
+        1.2,
+        1.1
       ],
       "cells": [
         {
@@ -183,6 +185,7 @@
           "column": 0,
           "colspan": 2,
           "content": [
+            "legend",
             "sources"
           ]
         }

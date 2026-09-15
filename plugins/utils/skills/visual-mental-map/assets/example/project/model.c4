@@ -1,7 +1,43 @@
 specification {
-  element actor { style { color muted; size xs } }
-  element system { style { color primary; size xs } }
-  element step { style { color secondary; size xs } }
+  element actor {
+    notation 'Person outside the shop'
+    style { shape person; color muted; size sm; textSize md }
+  }
+  element system {
+    notation 'The shop as a whole'
+    style { color primary; size sm; textSize md }
+  }
+  element step {
+    notation 'A step the shop performs'
+    style { color primary; size xs }
+  }
+  element store {
+    notation 'Data at rest'
+    style { shape storage; color gray; size sm; textSize md }
+  }
+  element buffer {
+    notation 'Queue of events, many consumers'
+    style { shape queue; color amber; size sm; textSize md; multiple true }
+  }
+  relationship async {
+    notation 'Asynchronous message'
+    line dashed
+    head vee
+    color amber
+  }
+  relationship reads {
+    notation 'Reads stored data'
+    line dotted
+    head odiamond
+    color gray
+  }
+  deploymentNode zone {
+    notation 'Network zone'
+    style { color slate }
+  }
+  deploymentNode host {
+    notation 'Host machine'
+  }
 }
 
 model {
@@ -17,7 +53,22 @@ model {
     pack -> dispatch 'Prepares'
   }
   carrier = actor 'Carrier'
+  buyer = actor 'Buyer' 'Places orders online'
+  orders = store 'Orders DB' 'One record per order'
+  events = buffer 'Order events' 'Fan-out to workers'
+  buyer -> shop.accept 'Places order'
+  shop.accept -[async]-> events 'Publishes'
+  shop.pack -[reads]-> orders 'Loads order'
   shop.dispatch -> carrier 'Hands over'
+}
+
+deployment {
+  zone edge {
+    host web { instanceOf shop }
+  }
+  zone data {
+    host db { instanceOf orders }
+  }
 }
 
 views {
@@ -48,20 +99,27 @@ views {
     include shop.dispatch, carrier
     autoLayout TopBottom 45 25
   }
-}
-
-specification {
-  element state { style { color secondary; size xs; textSize lg } }
-}
-model {
-  accepted = state 'Accepted'
-  paid = state 'Paid'
-  packed = state 'Packed'
-  dispatched = state 'Dispatched'
-}
-views {
-  view accepted { include accepted }
-  view paid { include paid }
-  view packed { include packed }
-  view dispatched { include dispatched }
+  view boundary {
+    title 'The shop sits between buyer and carrier'
+    include buyer, shop, carrier
+    autoLayout TopBottom 60 30
+  }
+  view sideEffects {
+    title 'Accepting an order has two side effects'
+    include shop, events, orders
+    autoLayout TopBottom 60 40
+  }
+  dynamic view checkout {
+    title 'One checkout, three messages'
+    variant sequence
+    buyer -> shop.accept 'Places order'
+    shop.accept -> shop.payment 'Requests'
+    shop.accept <- shop.payment 'Confirmed'
+    style shop.accept, shop.payment { size sm }
+  }
+  deployment view placement {
+    title 'Where the shop and its data run'
+    include edge.*, data.*
+    include edge, data
+  }
 }

@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["reportlab>=4.4,<5", "Pillow>=11,<13"]
+# dependencies = ["typst>=0.15,<0.16", "Pillow>=11,<13"]
 # ///
 """Build a portable Markdown/PDF explanation from prose and a LikeC4 project."""
 
 import argparse
-from html import escape
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -18,42 +16,43 @@ import subprocess
 import sys
 import tempfile
 from urllib.parse import urlparse
-from wireframes import validate_pages, page_blocks, write_grid_pdf
+from wireframes import validate_pages, content_parts, page_geometry, page_lints, write_preview, MARGIN, PADDING
 from graph_layout import apply_grid
 
+SKILL = Path(__file__).resolve().parent.parent
+TEMPLATE = Path(__file__).resolve().parent / "typst" / "report.typ"
+FONTS = SKILL / "assets" / "fonts"
 MAX_BLOCKS = 6
 MAX_ARROWS = 6
-PAGE_WIDTH = 595.276
-PAGE_HEIGHT = 841.89
-MARGIN = 48
-FIGURE_WIDTH = PAGE_WIDTH - 2 * MARGIN - 12
-FIGURE_HEIGHT = 420
-
-
-def page_geometry(orientation):
-    width, height = (PAGE_HEIGHT, PAGE_WIDTH) if orientation == "landscape" else (PAGE_WIDTH, PAGE_HEIGHT)
-    return width, height, width - 2 * MARGIN - 12, 260 if orientation == "landscape" else FIGURE_HEIGHT
-
-
-def figure_geometry(orientation, layout="stacked", image_fraction=0.62):
-    _, _, width, height = page_geometry(orientation)
-    if layout != "stacked":
-        width = (width - 16) * image_fraction
-    return width, height
-
-
-def diagram_orientation(view, preference="auto", layout="stacked", image_fraction=0.62):
-    if preference != "auto":
-        return preference
-    bounds = view.get("bounds", {})
-    width, height = bounds.get("width", 0), bounds.get("height", 0)
-    if width <= 0 or height <= 0:
-        return "portrait"
-    portrait_width, portrait_height = figure_geometry("portrait", layout, image_fraction)
-    portrait = min(portrait_width / width, portrait_height / height)
-    wide_width, wide_height = figure_geometry("landscape", layout, image_fraction)
-    landscape = min(wide_width / width, wide_height / height)
-    return "landscape" if landscape > portrait * 1.15 else "portrait"
+MAX_LIFELINES = 4
+MAX_MESSAGES = 8
+MAX_COLORS = 3
+MAX_SHAPES = 3
+MAX_DESCRIPTION_WORDS = 8
+MIN_LABEL_PT = 14
+STYLES = ("progressive", "pyramid", "narrative", "imrad")
+LABEL_KEYS = ("figure", "sources", "answer", "limits", "legend", "contents", "audience", "date")
+LABELS = {
+    "en": {"figure": "Figure", "sources": "Sources", "answer": "Answer", "limits": "Limits", "legend": "Legend",
+           "contents": "Contents", "audience": "Audience", "date": "Date"},
+    "pt-BR": {"figure": "Figura", "sources": "Fontes", "answer": "Resposta", "limits": "Limites", "legend": "Legenda",
+              "contents": "Sumário", "audience": "Público", "date": "Data"},
+    "es": {"figure": "Figura", "sources": "Fuentes", "answer": "Respuesta", "limits": "Límites", "legend": "Leyenda",
+           "contents": "Índice", "audience": "Público", "date": "Fecha"},
+}
+LABELS["pt"] = LABELS["pt-BR"]
+# LikeC4 1.53.0 palette from @likec4/core styles: element fill and stroke, relationship line.
+ELEMENT_COLORS = {
+    "primary": ("#3b82f6", "#2563eb"), "blue": ("#3b82f6", "#2563eb"),
+    "secondary": ("#0284c7", "#0369a1"), "sky": ("#0284c7", "#0369a1"),
+    "muted": ("#64748b", "#475569"), "slate": ("#64748b", "#475569"),
+    "gray": ("#737373", "#525252"), "red": ("#AC4D39", "#853A2D"), "green": ("#428a4f", "#2d5d39"),
+    "amber": ("#A35829", "#7E451D"), "indigo": ("#6366f1", "#4f46e5"),
+}
+RELATIONSHIP_COLORS = {
+    "primary": "#3b82f6", "blue": "#3b82f6", "secondary": "#0ea5e9", "sky": "#0ea5e9", "muted": "#64748b",
+    "slate": "#64748b", "gray": "#8D8D8D", "red": "#AC4D39", "green": "#15803d", "amber": "#b45309", "indigo": "#6366f1",
+}
 
 
 def require_text(value, field):
@@ -76,11 +75,29 @@ def identifier(value, field):
 
 
 def validate_manifest(data):
-    if not isinstance(data, dict) or data.get("schema_version") not in (1, 2):
-        raise ValueError("Expected an object with schema_version: 1 or 2")
+    if isinstance(data, dict) and data.get("schema_version") == 1:
+        raise ValueError("Schema version 1 is no longer supported since visual-mental-map 2.0.0. "
+                         "Rebuild archived reports with skill version 1.1.0, or migrate the manifest to a version 2 page plan.")
+    if not isinstance(data, dict) or data.get("schema_version") != 2:
+        raise ValueError("Expected an object with schema_version: 2")
     for key in ("title", "audience", "objective", "project"):
         require_text(data.get(key), key)
     text_list(data.get("summary"), "summary", required=True)
+    if data.get("style", "progressive") not in STYLES:
+        raise ValueError(f"style must be one of {', '.join(STYLES)}")
+    for key in ("cover", "toc", "legend"):
+        if not isinstance(data.get(key, False), bool):
+            raise ValueError(f"{key} must be true or false")
+    if "date" in data:
+        require_text(data["date"], "date")
+    language = data.get("language", "en")
+    if not isinstance(language, str) or not re.fullmatch(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})*", language):
+        raise ValueError("language must be a BCP-47 tag such as en, pt-BR, or es")
+    labels = data.get("labels", {})
+    if not isinstance(labels, dict) or set(labels) - set(LABEL_KEYS) or any(not isinstance(v, str) or not v.strip() for v in labels.values()):
+        raise ValueError(f"labels must map a subset of {', '.join(LABEL_KEYS)} to non-empty strings")
+    if "sources_title" in data:
+        require_text(data["sources_title"], "sources_title")
     sources = data.get("sources", [])
     sections = data.get("sections")
     if not isinstance(sources, list) or not isinstance(sections, list) or not sections:
@@ -109,15 +126,6 @@ def validate_manifest(data):
             raise ValueError(f"Duplicate section ID: {section['id']}")
         section_ids.add(section["id"])
         require_text(section.get("title"), "section.title")
-        if section.get("page_orientation", "auto") not in ("auto", "portrait", "landscape"):
-            raise ValueError("section.page_orientation must be auto, portrait, or landscape")
-        if section.get("layout", "stacked") not in ("stacked", "text-left", "text-right"):
-            raise ValueError("section.layout must be stacked, text-left, or text-right")
-        fraction = section.get("image_fraction", 0.62)
-        if isinstance(fraction, bool) or not isinstance(fraction, (int, float)) or not 0.45 <= fraction <= 0.70:
-            raise ValueError("section.image_fraction must be a number from 0.45 to 0.70")
-        if section.get("layout", "stacked") != "stacked" and not section.get("diagram"):
-            raise ValueError("Side-by-side layouts need a diagram")
         text_list(section.get("paragraphs"), "section.paragraphs", required=True)
         text_list(section.get("bullets", []), "section.bullets")
         text_list(section.get("source_refs", []), "section.source_refs")
@@ -138,11 +146,17 @@ def validate_manifest(data):
         raise ValueError("A visual mental map needs at least one LikeC4 diagram")
     if len({d['view'] for d in diagrams}) != len(diagrams):
         raise ValueError("Use each view once; synthesize in prose or create a distinct focused view")
-    if data["schema_version"] == 2:
-        validate_pages(data)
-    elif "pages" in data:
-        raise ValueError("Page wireframes require schema_version: 2")
+    validate_pages(data)
     return diagrams
+
+
+def document_labels(data):
+    language = data.get("language", "en")
+    labels = dict(LABELS.get(language) or LABELS.get(language.split("-")[0]) or LABELS["en"])
+    if data.get("sources_title"):
+        labels["sources"] = data["sources_title"]
+    labels.update(data.get("labels", {}))
+    return labels
 
 
 def run_cli(command, args, cwd, log):
@@ -157,12 +171,16 @@ def run_cli(command, args, cwd, log):
     return result.stdout
 
 
-def exported_views(payload, project_name):
+def exported_model(payload, project_name):
     models = payload if isinstance(payload, list) else [payload]
     matches = [m for m in models if isinstance(m, dict) and m.get("projectId") == project_name]
     if len(matches) != 1 or not isinstance(matches[0].get("views"), dict):
         raise ValueError("Unsupported LikeC4 JSON export: expected one selected project with views")
-    return matches[0]["views"]
+    return matches[0]
+
+
+def is_sequence(view):
+    return view.get("variant") == "sequence"
 
 
 def check_view(view, diagram):
@@ -172,34 +190,58 @@ def check_view(view, diagram):
     if not isinstance(nodes, list) or not isinstance(edges, list):
         raise ValueError(f"View {diagram['view']} lacks computed nodes/edges")
     name = diagram["view"]
-    if not 1 <= len(nodes) <= MAX_BLOCKS:
-        raise ValueError(f"View {name} has {len(nodes)} visible blocks; maximum is {MAX_BLOCKS}. Split it.")
-    if len(edges) > MAX_ARROWS:
-        raise ValueError(f"View {name} has {len(edges)} arrows; maximum is {MAX_ARROWS}. Split it.")
+    sequence = is_sequence(view)
+    if sequence:
+        if not 1 <= len(nodes) <= MAX_LIFELINES:
+            raise ValueError(f"View {name} has {len(nodes)} lifelines; maximum is {MAX_LIFELINES}. Split the scenario.")
+        if len(edges) > MAX_MESSAGES:
+            raise ValueError(f"View {name} has {len(edges)} messages; maximum is {MAX_MESSAGES}. Split the scenario.")
+        if "grid" in diagram:
+            raise ValueError(f"View {name} is a sequence; diagram.grid applies to block views only")
+    else:
+        if not 1 <= len(nodes) <= MAX_BLOCKS:
+            raise ValueError(f"View {name} has {len(nodes)} visible blocks; maximum is {MAX_BLOCKS}. Split it.")
+        if len(edges) > MAX_ARROWS:
+            raise ValueError(f"View {name} has {len(edges)} arrows; maximum is {MAX_ARROWS}. Split it.")
     if any(n.get("level", 0) > 1 for n in nodes):
         raise ValueError(f"View {name} has nested containers. Expand the child in a separate view.")
-    if view.get("variant") == "sequence":
-        raise ValueError(f"View {name} uses sequence lifelines; use LikeC4's block diagram variant")
+    colors = sorted({n.get("color", "primary") for n in nodes})
+    shapes = sorted({n.get("shape", "rectangle") for n in nodes if n.get("kind") != "@group"})
+    if len(colors) > MAX_COLORS:
+        raise ValueError(f"View {name} uses {len(colors)} colors ({', '.join(colors)}); maximum is {MAX_COLORS}. One meaning per color.")
+    if len(shapes) > MAX_SHAPES:
+        raise ValueError(f"View {name} uses {len(shapes)} shapes ({', '.join(shapes)}); maximum is {MAX_SHAPES}. Split the question.")
     warnings = []
-    if len(nodes) >= 5:
+    if not sequence and len(nodes) >= 5:
         require_text(diagram.get("density_reason"), f"{name}.density_reason for 5–6 blocks")
         warnings.append("5–6 blocks: inspect the stated reason and page readability")
-    if len(edges) > len(nodes):
+    if not sequence and len(edges) > len(nodes):
         warnings.append("More arrows than blocks: consider separate scenarios")
     for node in nodes:
-        if len(node.get("title", "").split()) > 5:
-            warnings.append(f"Long block title: {node.get('title')}")
-        if node.get("description"):
-            warnings.append(f"Description inside block {node['id']}: move explanatory text into prose")
+        title = node.get("title") or ""
+        if len(title.split()) > 5:
+            warnings.append(f"Long block title: {title}")
+        description = node.get("description")
+        if isinstance(description, dict):
+            description = description.get("txt") or description.get("md") or ""
+        if description and len(description.split()) > MAX_DESCRIPTION_WORDS:
+            warnings.append(f"Block {node['id']} description over {MAX_DESCRIPTION_WORDS} words: keep it to a phrase, explain in prose")
+        if node.get("icon") and len(title.split()) == 1:
+            warnings.append(f"Block {node['id']} has an icon next to a one-word title; check that it adds information")
     for edge in edges:
         if len((edge.get("label") or "").split()) > 4:
             warnings.append(f"Long arrow label: {edge['label']}")
-    return {"blocks": len(nodes), "arrows": len(edges), "warnings": warnings}
+    return {"blocks": len(nodes), "arrows": len(edges), "sequence": sequence,
+            "colors": colors, "shapes": shapes, "warnings": warnings}
 
 
 def smallest_label_height(view):
     """Smallest label box in the view; an unlabeled arrow has none and is skipped."""
-    heights = [(item.get("labelBBox") or {}).get("height", 0) for item in [*view["nodes"], *view["edges"]]]
+    boxes = [item.get("labelBBox") for item in [*view["nodes"], *view["edges"]]]
+    if is_sequence(view):
+        boxes = [n.get("labelBBox") for n in view["nodes"]]
+        boxes += [s.get("labelBBox") for s in (view.get("sequenceLayout") or {}).get("steps", [])]
+    heights = [(box or {}).get("height", 0) for box in boxes]
     return min((h for h in heights if h > 0), default=0)
 
 
@@ -211,6 +253,8 @@ def space_arrow_labels(views, diagrams, project):
     folder.mkdir(parents=True, exist_ok=True)
     for diagram in diagrams:
         view = views[diagram["view"]]
+        if is_sequence(view):
+            continue
         if "grid" in diagram:
             apply_grid(view, diagram["grid"])
         for edge in view["edges"]:
@@ -232,213 +276,215 @@ def space_arrow_labels(views, diagrams, project):
             y1 = max(bounds["y"] + bounds["height"], box["y"] + box["height"] + 8)
             # Playwright rejects a fractional viewport, and a label midpoint
             # between two odd coordinates produces one.
-            x0, y0 = math.floor(x0), math.floor(y0)
-            bounds.update(x=x0, y=y0, width=math.ceil(x1) - x0, height=math.ceil(y1) - y0)
+            x0, y0 = int(x0 // 1), int(y0 // 1)
+            bounds.update(x=x0, y=y0, width=int(-(-x1 // 1)) - x0, height=int(-(-y1 // 1)) - y0)
         view["_layout"] = "manual"
         (folder / f'{view["id"]}.likec4.snap').write_text(json.dumps(view, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def color_values(token, spec):
+    custom = (spec.get("customColors") or {}).get(token) or {}
+    fill, stroke = ELEMENT_COLORS.get(token, (None, None))
+    elements = custom.get("elements") or {}
+    line = RELATIONSHIP_COLORS.get(token) or (custom.get("relationships") or {}).get("line")
+    return elements.get("fill") or fill or "#737373", elements.get("stroke") or stroke or "#525252", line or "#8D8D8D"
+
+
+def legend_entries(views, diagrams, spec):
+    elements, relationships = {}, {}
+    for diagram in diagrams:
+        view = views[diagram["view"]]
+        for node in view["nodes"]:
+            kind = node.get("kind")
+            if not kind or kind == "@group" or kind in elements:
+                continue
+            declared = (spec.get("elements") or {}).get(kind) or (spec.get("deployments") or {}).get(kind) or {}
+            fill, stroke, _ = color_values(node.get("color", "primary"), spec)
+            elements[kind] = {"kind": kind, "notation": declared.get("notation"), "shape": node.get("shape", "rectangle"),
+                              "color": node.get("color", "primary"), "fill": fill, "stroke": stroke,
+                              "multiple": bool((node.get("style") or {}).get("multiple"))}
+        for edge in view["edges"]:
+            kind = edge.get("kind")
+            if not kind or kind == "@step" or kind in relationships:
+                continue
+            declared = (spec.get("relationships") or {}).get(kind) or {}
+            _, _, line = color_values(edge.get("color", "gray"), spec)
+            relationships[kind] = {"kind": kind, "notation": declared.get("notation"), "line": edge.get("line", "dashed"),
+                                   "head": edge.get("head") or "normal", "color": line}
+    return list(elements.values()), list(relationships.values())
+
+
+def check_legend(data, elements, relationships):
+    warnings = []
+    missing = [e["kind"] for e in [*elements, *relationships] if not e.get("notation")]
+    if data.get("legend"):
+        if missing:
+            raise ValueError(f"The legend needs a notation for every kind in the document; missing: {', '.join(missing)}")
+    else:
+        shapes = {e["shape"] for e in elements}
+        if len(shapes) >= 3 or relationships:
+            warnings.append("Document uses several shapes or relationship kinds without a legend; add notation to the specification and set legend: true")
+    return warnings
 
 
 def md_text(value):
     return re.sub(r"([\\`*_\[\]<>])", r"\\\1", value)
 
 
-def blocks(data):
-    if data["schema_version"] == 2:
-        yield from page_blocks(data)
-        return
-    yield "title", data["title"]
-    for paragraph in data["summary"]:
-        yield "paragraph", paragraph
-    for section in data["sections"]:
-        yield "section", section
-        if section.get("layout", "stacked") != "stacked":
-            yield "visual_row", section
-            if section.get("bridge"):
-                yield "paragraph", section["bridge"]
-            continue
-        for paragraph in section["paragraphs"]:
-            yield "paragraph", paragraph
-        for bullet in section.get("bullets", []):
-            yield "bullet", bullet
-        if section.get("diagram"):
-            yield "diagram", section["diagram"]
-        for key in ("takeaway", "bridge"):
-            if section.get(key):
-                yield "paragraph", section[key]
-        for source_id in section.get("source_refs", []):
-            source = next(s for s in data["sources"] if s["id"] == source_id)
-            yield "citation", source
-    if data.get("sources"):
-        yield "sources_title", data.get("sources_title", "Sources")
-        for source in data["sources"]:
-            yield "source", source
+def build_items(data, diagrams, views, images, legend):
+    """Turn the page plan into drawable items shared by the PDF template and the Markdown writer."""
+    from PIL import Image as Raster
+    parts = content_parts(data)
+    sources = {s["id"]: n for n, s in enumerate(data.get("sources", []), 1)}
+    section_numbers = {s["id"]: str(n) for n, s in enumerate(data["sections"], 1)} if data.get("style") == "imrad" else {}
+    figure = 0
+    pages = []
+    for number, page in enumerate(data["pages"], 1):
+        width, height, boxes = page_geometry(page)
+        cells = []
+        for order, (cell, (x, y, w, h)) in enumerate(zip(page["cells"], boxes), 1):
+            items = []
+            for ref in cell["content"]:
+                if ref == "intro":
+                    items.append({"kind": "title", "text": data["title"]})
+                    items.append({"kind": "summary", "paragraphs": list(data["summary"])})
+                    continue
+                for kind, value in parts[ref]:
+                    if kind == "section":
+                        items.append({"kind": "heading", "id": value["id"], "text": value["title"],
+                                      "number": section_numbers.get(value["id"])})
+                    elif kind in ("paragraph", "bullet", "takeaway", "bridge"):
+                        items.append({"kind": kind, "text": value})
+                    elif kind == "citations":
+                        items.append({"kind": "citations", "refs": [{"id": s["id"], "number": sources[s["id"]], "title": s["title"]} for s in value]})
+                    elif kind == "diagram":
+                        figure += 1
+                        view = views[value["view"]]
+                        with Raster.open(images / f'{value["view"]}.png') as raster:
+                            px = list(raster.size)
+                        items.append({"kind": "figure", "view": value["view"], "number": figure,
+                                      "image": f'/assets/images/{value["view"]}.png', "px": px,
+                                      "native_label_h": smallest_label_height(view),
+                                      "alt": value["alt"], "caption": value["caption"], "scope": value["scope"]})
+                    elif kind == "legend":
+                        items.append({"kind": "legend", **legend})
+                    elif kind == "sources_title":
+                        items.append({"kind": "sources_title"})
+                    elif kind == "source":
+                        items.append({"kind": "source", "id": value["id"], "number": sources[value["id"]],
+                                      "title": value["title"], "reference": value["reference"], "url": value.get("url")})
+            cells.append({"order": order, "content": cell["content"], "x": round(x - MARGIN, 3), "y": round(y - MARGIN, 3),
+                          "w": round(w, 3), "h": round(h, 3), "box_pt": [round(v, 2) for v in (x, y, w, h)], "items": items})
+        pages.append({"number": number, "orientation": page.get("orientation", "portrait"),
+                      "width": round(width, 3), "height": round(height, 3), "cells": cells})
+    language = data.get("language", "en")
+    lang, _, region = language.partition("-")
+    title = data["title"]
+    return {"title": title, "short_title": title if len(title) <= 60 else title[:57].rstrip() + "…",
+            "audience": data["audience"], "objective": data["objective"], "date": data.get("date"),
+            "style": data.get("style", "progressive"), "cover": bool(data.get("cover")), "toc": bool(data.get("toc")),
+            "lang": lang, "region": region.upper() or None, "labels": document_labels(data), "pages": pages}
 
 
-def write_markdown(data, output):
+def write_markdown(document, output):
+    labels, style = document["labels"], document["style"]
     lines = []
-    for kind, value in blocks(data):
-        if kind == "title":
-            lines.append(f"# {md_text(value)}")
-        elif kind in ("paragraph", "bullet"):
-            lines.append(("- " if kind == "bullet" else "") + md_text(value))
-        elif kind == "section":
-            lines.append(f'<a id="{value["id"]}"></a>\n\n## {md_text(value["title"])}')
-        elif kind == "diagram":
-            lines.extend([f'![{md_text(value["alt"])}](assets/images/{value["view"]}.png)',
-                          md_text(value["caption"]), md_text(value["scope"])])
-        elif kind == "visual_row":
-            diagram = value["diagram"]
-            prose = "".join(f"<p>{escape(p)}</p>" for p in value["paragraphs"])
-            if value.get("bullets"):
-                prose += "<ul>" + "".join(f"<li>{escape(p)}</li>" for p in value["bullets"]) + "</ul>"
-            if value.get("takeaway"):
-                prose += f'<p>{escape(value["takeaway"])}</p>'
-            for source_id in value.get("source_refs", []):
-                source = next(s for s in data["sources"] if s["id"] == source_id)
-                prose += f'<p><a href="#source-{source_id}">{escape(source["title"])}</a></p>'
-            figure = (f'<img src="assets/images/{diagram["view"]}.png" alt="{escape(diagram["alt"], quote=True)}" width="100%">'
-                      f'<p>{escape(diagram["caption"])}</p><p>{escape(diagram["scope"])}</p>')
-            fraction = round(value.get("image_fraction", 0.62) * 100)
-            cells = [f'<td width="{100-fraction}%" valign="top">{prose}</td>',
-                     f'<td width="{fraction}%" valign="top">{figure}</td>']
-            if value["layout"] == "text-right":
-                cells.reverse()
-            lines.append("<table>\n<tr>\n" + "\n".join(cells) + "\n</tr>\n</table>")
-        elif kind == "citation":
-            lines.append(f'[{md_text(value["title"])}](#source-{value["id"]})')
-        elif kind == "sources_title":
-            lines.append(f"## {md_text(value)}")
-        elif kind == "source":
-            label = md_text(value["title"])
-            if value.get("url"):
-                label = f'[{label}](<{value["url"]}>)'
-            lines.append(f'<a id="source-{value["id"]}"></a>\n\n{label}. {md_text(value["reference"])}')
+    for page in document["pages"]:
+        for cell in page["cells"]:
+            for item in cell["items"]:
+                kind = item["kind"]
+                if kind == "title":
+                    lines.append(f"# {md_text(item['text'])}")
+                elif kind == "summary":
+                    if style == "pyramid":
+                        lines.append(f"> **{md_text(labels['answer'])}.** " + "\n>\n> ".join(md_text(p) for p in item["paragraphs"]))
+                    else:
+                        lines.extend(md_text(p) for p in item["paragraphs"])
+                elif kind == "heading":
+                    number = f"{item['number']} " if item.get("number") else ""
+                    lines.append(f'<a id="{item["id"]}"></a>\n\n## {number}{md_text(item["text"])}')
+                elif kind == "paragraph":
+                    lines.append(md_text(item["text"]))
+                elif kind == "bullet":
+                    lines.append("- " + md_text(item["text"]))
+                elif kind == "citations":
+                    lines.append(" ".join(f"[\\[{r['number']}\\]](#source-{r['number']})" for r in item["refs"]))
+                elif kind == "figure":
+                    scope = f"*{md_text(labels['limits'])}:* {md_text(item['scope'])}" if style == "imrad" else md_text(item["scope"])
+                    lines.extend([f'![{md_text(item["alt"])}](assets/images/{item["view"]}.png)',
+                                  f"**{md_text(labels['figure'])} {item['number']}.** {md_text(item['caption'])}", scope])
+                elif kind == "takeaway":
+                    lines.append("> " + md_text(item["text"]))
+                elif kind == "bridge":
+                    lines.append(f"*{md_text(item['text'])}*")
+                elif kind == "legend":
+                    rows = [f"**{md_text(labels['legend'])}**"]
+                    rows += [f"- {md_text(e['kind'])} ({e['shape']}, {e['color']}): {md_text(e['notation'] or '')}" for e in item["elements"]]
+                    rows += [f"- {md_text(r['kind'])} ({r['line']} line, {r['head']} head): {md_text(r['notation'] or '')}" for r in item["relationships"]]
+                    lines.append("\n".join(rows))
+                elif kind == "sources_title":
+                    lines.append(f"## {md_text(labels['sources'])}")
+                elif kind == "source":
+                    label = md_text(item["title"])
+                    if item.get("url"):
+                        label = f'[{label}](<{item["url"]}>)'
+                    lines.append(f'<a id="source-{item["number"]}"></a>\n\n\\[{item["number"]}\\] {label}. {md_text(item["reference"])}')
     (output / "report.md").write_text("\n\n".join(lines) + "\n", encoding="utf-8")
 
 
-def write_pdf(data, output, quality, font_dir=None):
-    import reportlab
-    from PIL import Image as Raster
-    from reportlab.lib import colors
-    from reportlab.lib.styles import ParagraphStyle
-    from reportlab.pdfbase import pdfmetrics
-    from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.platypus import BaseDocTemplate, Frame, PageTemplate, NextPageTemplate, Paragraph, Image, KeepTogether, PageBreak, Table, TableStyle
-    from reportlab.platypus.doctemplate import LayoutError
-
-    if font_dir:
-        regular, bold = font_dir / "DejaVuSans.ttf", font_dir / "DejaVuSans-Bold.ttf"
-    else:
-        system = Path("/usr/share/fonts/truetype/dejavu")
-        bundled = Path(reportlab.__file__).parent / "fonts"
-        regular, bold = ((system / "DejaVuSans.ttf", system / "DejaVuSans-Bold.ttf")
-                         if (system / "DejaVuSans.ttf").exists()
-                         else (bundled / "Vera.ttf", bundled / "VeraBd.ttf"))
-    pdfmetrics.registerFont(TTFont("Document", str(regular)))
-    pdfmetrics.registerFont(TTFont("DocumentBold", str(bold)))
-    prose = " ".join(json.dumps(v, ensure_ascii=False) for k, v in blocks(data) if k != "diagram")
-    prose += " ".join(d[k] for s in data["sections"] if (d := s.get("diagram"))
-                      for k in ("caption", "scope"))
-    for font in ("Document", "DocumentBold"):
-        missing = sorted({c for c in prose if not c.isspace()
-                          and ord(c) not in pdfmetrics.getFont(font).face.charToGlyph})
-        if missing:
-            raise ValueError(f"PDF font lacks characters {''.join(missing)!r}; supply --font-dir with suitable DejaVuSans.ttf and DejaVuSans-Bold.ttf")
-    body = ParagraphStyle("Body", fontName="Document", fontSize=10.5, leading=15,
-                          textColor=colors.HexColor("#243343"), spaceAfter=9)
-    title = ParagraphStyle("Title", parent=body, fontName="DocumentBold", fontSize=23,
-                           leading=28, spaceAfter=14, keepWithNext=True)
-    heading = ParagraphStyle("Heading", parent=title, fontSize=16, leading=21, spaceBefore=10)
-    caption = ParagraphStyle("Caption", parent=body, fontSize=9.5, leading=13,
-                             textColor=colors.HexColor("#42566a"))
-    bullet = ParagraphStyle("Bullet", parent=body, leftIndent=12, firstLineIndent=-9)
-
-    if data["schema_version"] == 2:
-        write_grid_pdf(data, output, quality,
-                       dict(body=body, title=title, heading=heading, caption=caption, bullet=bullet))
-        return
-
-    def diagram_flowables(diagram):
-        path = output / "assets" / "images" / f'{diagram["view"]}.png'
-        with Raster.open(path) as raster:
-            width, height = raster.size
-        settings = quality[diagram["view"]]
-        figure_width, figure_height = figure_geometry(settings["page_orientation"], settings["layout"], settings["image_fraction"])
-        scale = min(figure_width / width, figure_height / height)
-        picture = Image(str(path), width=width * scale, height=height * scale)
-        return [picture, Paragraph(escape(diagram["caption"]), caption), Paragraph(escape(diagram["scope"]), caption)]
-
-    story = []
-    seen_section = False
-    first_diagram = data["sections"][0].get("diagram")
-    initial_orientation = quality[first_diagram["view"]]["page_orientation"] if first_diagram else "portrait"
-    orientation = initial_orientation
-    for kind, value in blocks(data):
-        if kind in ("title", "paragraph", "bullet", "sources_title"):
-            style = {"title": title, "sources_title": heading, "bullet": bullet}.get(kind, body)
-            story.append(Paragraph(("• " if kind == "bullet" else "") + escape(value), style))
-        elif kind == "section":
-            if seen_section and value.get("diagram"):
-                orientation = quality[value["diagram"]["view"]]["page_orientation"]
-                story.append(NextPageTemplate(orientation))
-                story.append(PageBreak())
-            seen_section = True
-            story.append(Paragraph(f'<a name="{value["id"]}"/>' + escape(value["title"]), heading))
-        elif kind == "diagram":
-            story.append(KeepTogether(diagram_flowables(value)))
-        elif kind == "visual_row":
-            prose = [Paragraph(escape(p), body) for p in value["paragraphs"]]
-            prose.extend(Paragraph("• " + escape(p), bullet) for p in value.get("bullets", []))
-            if value.get("takeaway"):
-                prose.append(Paragraph(escape(value["takeaway"]), body))
-            for source_id in value.get("source_refs", []):
-                source = next(s for s in data["sources"] if s["id"] == source_id)
-                prose.append(Paragraph(f'<link href="#source-{source_id}" color="#245e91">{escape(source["title"])}</link>', caption))
-            _, _, row_width, _ = page_geometry(orientation)
-            image_width = (row_width - 16) * value.get("image_fraction", 0.62)
-            text_width = row_width - 16 - image_width
-            cells = [prose, [], diagram_flowables(value["diagram"])]
-            widths = [text_width, 16, image_width]
-            if value["layout"] == "text-right":
-                cells.reverse()
-                widths.reverse()
-            row = Table([cells], colWidths=widths, hAlign="LEFT")
-            row.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
-                                     ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                                     ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 9)]))
-            story.append(row)
-        elif kind == "citation":
-            story.append(Paragraph(f'<link href="#source-{value["id"]}" color="#245e91">{escape(value["title"])}</link>', caption))
-        elif kind == "source":
-            label = escape(value["title"])
-            if value.get("url"):
-                label = f'<link href="{escape(value["url"], quote=True)}" color="#245e91">{label}</link>'
-            story.append(Paragraph(f'<a name="source-{value["id"]}"/>{label}. {escape(value["reference"])}', body))
-
-    def footer(canvas, document):
-        canvas.saveState()
-        canvas.setFont("Document", 8)
-        canvas.setFillColor(colors.HexColor("#5d6d7e"))
-        canvas.drawRightString(document.pageTemplate.pagesize[0] - MARGIN, 27, str(document.page))
-        canvas.restoreState()
-
-    document = BaseDocTemplate(str(output / "report.pdf"), title=data["title"], author="")
-    for name in (initial_orientation, "portrait" if initial_orientation == "landscape" else "landscape"):
-        width, height, _, _ = page_geometry(name)
-        frame = Frame(MARGIN, MARGIN, width - 2 * MARGIN, height - MARGIN - 38, id=name)
-        document.addPageTemplates(PageTemplate(id=name, frames=[frame], onPage=footer, pagesize=(width, height)))
+def compose_pdf(document, output, font_dir):
+    import typst
+    template = output / "assets" / "typst" / "report.typ"
+    template.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(TEMPLATE, template)
+    (output / "assets" / "document.json").write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    options = dict(root=str(output), font_paths=[str(font_dir)], ignore_system_fonts=True,
+                   sys_inputs={"document": "/assets/document.json"})
     try:
-        document.build(story)
-    except LayoutError as error:
-        raise ValueError("A section does not fit the page. Shorten or split it, or change its layout; do not shrink text.") from error
+        typst.compile(str(template), output=str(output / "report.pdf"), **options)
+        measured = json.loads(typst.query(str(template), "<cell-layout>", field="value", **options))
+    except (RuntimeError, typst.TypstError) as error:
+        raise ValueError(f"PDF composition failed: {error}") from error
+    return measured
+
+
+def write_layout_report(data, document, measured, quality, output):
+    lints = page_lints(data)
+    layout = []
+    for page in document["pages"]:
+        report = {"page": page["number"], "orientation": page["orientation"], "cells": [],
+                  "warnings": [message for number, message in lints if number == page["number"]]}
+        for cell in page["cells"]:
+            record = next((m for m in measured if m["page"] == page["number"] and m["order"] == cell["order"]), None)
+            if record is None:
+                raise ValueError(f"Page {page['number']}, cell {cell['order']} was not composed")
+            entry = {"content": cell["content"], "box_pt": cell["box_pt"],
+                     "text_height_pt": round(record["text_height_pt"], 2),
+                     "used_height_fraction": round(record["used_height_fraction"], 3), "warnings": []}
+            if record["used_height_fraction"] < 0.45:
+                entry["warnings"].append("Less than 45% of cell height used; review the row weights or intentional whitespace")
+            figure = next((i for i in cell["items"] if i["kind"] == "figure"), None)
+            if figure:
+                entry["image_pt"] = [round(v, 2) for v in record["image_pt"]]
+                quality[figure["view"]].update(page=page["number"], page_orientation=page["orientation"], figure=figure["number"],
+                                               image_width_pt=entry["image_pt"][0], image_height_pt=entry["image_pt"][1],
+                                               smallest_label_box_pt_estimate=round(record["label_box_pt"], 1))
+            report["cells"].append(entry)
+        layout.append(report)
+        write_preview(data["pages"][page["number"] - 1], page["number"], output / "assets" / "wireframes" / f"page-{page['number']}.svg")
+    (output / "assets" / "page-layout.json").write_text(json.dumps(layout, indent=2) + "\n", encoding="utf-8")
+    return [f"Page {number}: {message}" for number, message in lints]
 
 
 def build_bundle(manifest, destination, command, font_dir=None):
     data = json.loads(manifest.read_text(encoding="utf-8"))
     diagrams = validate_manifest(data)
     project = (manifest.parent / data["project"]).resolve()
+    font_dir = (font_dir or FONTS).resolve()
     if not project.is_dir():
         raise ValueError(f"LikeC4 project directory does not exist: {project}")
+    if not (font_dir / "Inter-Regular.ttf").is_file() or not (font_dir / "SourceSerif4-Regular.otf").is_file():
+        raise ValueError(f"Font directory needs Inter and Source Serif 4 files: {font_dir}")
     if destination.exists():
         raise ValueError(f"Output already exists: {destination}. Choose a fresh directory.")
     if destination == project or project in destination.parents:
@@ -462,6 +508,7 @@ def build_bundle(manifest, destination, command, font_dir=None):
         assets = output / "assets"
         images = assets / "images"
         images.mkdir(parents=True)
+        (assets / "wireframes").mkdir()
         copied_project = assets / "project"
         shutil.copytree(project, copied_project, ignore=shutil.ignore_patterns("node_modules", "dist", ".git", ".venv", "__pycache__"))
         log = []
@@ -482,7 +529,8 @@ def build_bundle(manifest, destination, command, font_dir=None):
         run_cli(command, ["export", "json", "--pretty", "--project", project_name,
                           "-o", dump, copied_project], copied_project, log)
         model_data = json.loads(dump.read_text(encoding="utf-8"))
-        views = exported_views(model_data, project_name)
+        model = exported_model(model_data, project_name)
+        views = model["views"]
         quality = {}
         for diagram in diagrams:
             name = diagram["view"]
@@ -491,17 +539,20 @@ def build_bundle(manifest, destination, command, font_dir=None):
             quality[name] = check_view(views[name], diagram)
             quality[name]["view_bounds"] = views[name]["bounds"]
             quality[name]["native_label_box_height"] = smallest_label_height(views[name])
-            section = next(s for s in data["sections"] if s.get("diagram") == diagram)
-            layout, fraction = section.get("layout", "stacked"), section.get("image_fraction", 0.62)
-            quality[name].update(layout=layout, image_fraction=fraction,
-                                 page_orientation=diagram_orientation(views[name], section.get("page_orientation", "auto"), layout, fraction))
+        elements, relationships = legend_entries(views, diagrams, model.get("specification") or {})
+        quality["document"] = {"warnings": check_legend(data, elements, relationships),
+                               "legend": {"elements": elements, "relationships": relationships}}
         space_arrow_labels(views, diagrams, copied_project)
         for diagram in diagrams:
             quality[diagram["view"]]["view_bounds"] = dict(views[diagram["view"]]["bounds"])
         dump.write_text(json.dumps(model_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        filters = [argument for diagram in diagrams for argument in ("-f", diagram["view"])]
-        run_cli(command, ["export", "png", *filters, "--project", project_name, "--flat", "--theme", "light",
-                          "--max-attempts", "1", "--outdir", images, copied_project], copied_project, log)
+        block_views = [d["view"] for d in diagrams if not is_sequence(views[d["view"]])]
+        sequence_views = [d["view"] for d in diagrams if is_sequence(views[d["view"]])]
+        for names, extra in ((block_views, []), (sequence_views, ["--seq"])):
+            if names:
+                filters = [argument for name in names for argument in ("-f", name)]
+                run_cli(command, ["export", "png", *filters, *extra, "--project", project_name, "--flat", "--theme", "light",
+                                  "--max-attempts", "1", "--outdir", images, copied_project], copied_project, log)
         from PIL import Image as Raster
         for diagram in diagrams:
             name = diagram["view"]
@@ -513,24 +564,15 @@ def build_bundle(manifest, destination, command, font_dir=None):
                 shutil.move(str(matches[0]), target)
             with Raster.open(target) as raster:
                 raster.verify()
-            bounds = views[name].get("bounds", {})
-            if bounds.get("width", 0) > 0 and bounds.get("height", 0) > 0:
-                settings = quality[name]
-                figure_width, figure_height = figure_geometry(settings["page_orientation"], settings["layout"], settings["image_fraction"])
-                scale = min(figure_width / bounds["width"], figure_height / bounds["height"])
-                smallest = smallest_label_height(views[name])
-                if smallest:
-                    estimate = round(smallest * scale, 1)
-                    quality[name]["smallest_label_box_pt_estimate"] = estimate
-                    if estimate < 14:
-                        quality[name]["warnings"].append("Small label box at PDF scale; inspect at 100% and reflow or split if unreadable")
+        document = build_items(data, diagrams, views, images, quality["document"]["legend"])
         archived = dict(data, project="project")
         (assets / "analysis.json").write_text(json.dumps(archived, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         (assets / "build-log.json").write_text(json.dumps(log, indent=2) + "\n", encoding="utf-8")
         shutil.rmtree(copied_project / "dist", ignore_errors=True)
-        write_markdown(data, output)
-        write_pdf(data, output, quality, font_dir)
-        (assets / "quality.json").write_text(json.dumps(quality, indent=2) + "\n", encoding="utf-8")
+        write_markdown(document, output)
+        measured = compose_pdf(document, output, font_dir)
+        quality["document"]["warnings"] += write_layout_report(data, document, measured, quality, output)
+        (assets / "quality.json").write_text(json.dumps(quality, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         output.rename(destination)
     return quality
 
@@ -540,7 +582,7 @@ def main():
     parser.add_argument("manifest", type=Path, help="analysis.json with prose and a relative LikeC4 project path")
     parser.add_argument("--output", required=True, type=Path, help="fresh output folder")
     parser.add_argument("--likec4-command", default="npx --yes likec4@1.53.0", help="CLI launcher, parsed without a shell")
-    parser.add_argument("--font-dir", type=Path, help="directory containing DejaVuSans.ttf and DejaVuSans-Bold.ttf")
+    parser.add_argument("--font-dir", type=Path, help="directory with the Inter and Source Serif 4 files; defaults to the skill's assets/fonts")
     args = parser.parse_args()
     try:
         quality = build_bundle(args.manifest.resolve(), args.output.resolve(), args.likec4_command, args.font_dir)
@@ -548,7 +590,7 @@ def main():
         print(f"Build failed: {error}", file=sys.stderr)
         return 1
     print(json.dumps({"output": str(args.output.resolve()), "quality": quality,
-                      "next": "Render report.pdf and inspect every page before delivery."}, indent=2))
+                      "next": "Render report.pdf and inspect every page before delivery."}, indent=2, ensure_ascii=False))
     return 0
 
 

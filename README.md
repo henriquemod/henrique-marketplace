@@ -128,7 +128,7 @@ Claude Code and Codex cache a plugin by its `plugin.json` version. Content pushe
   - See the [complete knowledgebase catalog](./plugins/knowledgebase/README.md).
 - **[utils](./plugins/utils)**: utility skills for day-to-day development.
   - `likec4-dsl`: exact LikeC4 DSL and CLI guidance for models, views, deployment topology, and exports.
-  - `visual-mental-map`: explains complex ideas through small LikeC4 diagrams and connected prose. Exports Markdown, PDF, and assets. Requires the knowledgebase Simplified Technical English skill.
+  - `visual-mental-map`: explains complex ideas through small LikeC4 diagrams and connected prose in one of four writing styles. Composes the PDF with Typst on page wireframes; exports Markdown and assets. Requires the knowledgebase Simplified Technical English skill.
   - `gh-communication`: formats for PR reviews, PR descriptions, issues and review replies, plus the API mechanics for review threads.
   - `jira-communication`: formats for Jira text at PX. Tickets, comments, transition notes, QA verdicts, announcements, release notes.
   - `unslop`: cuts AI tells from any writing and puts a human voice back in.

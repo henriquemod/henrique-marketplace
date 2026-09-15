@@ -1,0 +1,20 @@
+specification {
+  element state {
+    notation 'Order state'
+    style { color secondary; size xs; textSize lg }
+  }
+}
+
+model {
+  accepted = state 'Accepted'
+  paid = state 'Paid'
+  packed = state 'Packed'
+  dispatched = state 'Dispatched'
+}
+
+views {
+  view accepted { include accepted }
+  view paid { include paid }
+  view packed { include packed }
+  view dispatched { include dispatched }
+}

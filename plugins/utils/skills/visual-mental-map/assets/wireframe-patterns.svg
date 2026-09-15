@@ -1,77 +1,211 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="500" viewBox="0 0 1280 500">
-<rect width="1280" height="500" fill="white" />
-<text x="24" y="25" font-family="sans-serif" font-size="18" fill="#243343">Stacked</text>
-<g transform="translate(0,40) scale(0.53)">
-<rect width="100%" height="100%" fill="white" />
-
-<rect x="48" y="48" width="499.27599999999995" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
-
-<rect x="48" y="238.47249999999997" width="499.27599999999995" height="174.4725" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
-
-<rect x="48" y="428.94499999999994" width="499.27599999999995" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
-
-<rect x="48" y="619.4174999999999" width="499.27599999999995" height="174.4725" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
-
-<text x="297.638" y="135.23624999999998" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="297.638" y="325.70874999999995" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="297.638" y="516.18125" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="297.638" y="706.65375" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text></g>
-<text x="344" y="25" font-family="sans-serif" font-size="18" fill="#243343">Paired</text>
-<g transform="translate(320,40) scale(0.53)">
-<rect width="100%" height="100%" fill="white" />
-
-<rect x="48" y="48" width="499.27599999999995" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
-
-<rect x="48" y="238.47249999999997" width="241.63799999999998" height="174.4725" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
-
-<rect x="305.638" y="238.47249999999997" width="241.63799999999998" height="174.4725" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
-
-<rect x="48" y="428.94499999999994" width="499.27599999999995" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
-
-<rect x="48" y="619.4174999999999" width="241.63799999999998" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
-
-<rect x="305.638" y="619.4174999999999" width="241.63799999999998" height="174.4725" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
-
-<text x="297.638" y="135.23624999999998" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="168.819" y="325.70874999999995" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="426.457" y="325.70874999999995" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="297.638" y="516.18125" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="168.819" y="706.65375" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="426.457" y="706.65375" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text></g>
-<text x="664" y="25" font-family="sans-serif" font-size="18" fill="#243343">Mosaic</text>
-<g transform="translate(640,40) scale(0.53)">
-<rect width="100%" height="100%" fill="white" />
-
-<rect x="48" y="48" width="499.27599999999995" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
-
-<rect x="48" y="238.47249999999997" width="241.63799999999998" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
-
-<rect x="305.638" y="238.47249999999997" width="112.81899999999999" height="79.23625" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
-
-<rect x="434.457" y="238.47249999999997" width="112.81899999999999" height="79.23625" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
-
-<rect x="305.638" y="333.70874999999995" width="112.81899999999999" height="79.23625" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
-
-<rect x="434.457" y="333.70874999999995" width="112.81899999999999" height="79.23625" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
-
-<rect x="48" y="428.94499999999994" width="499.27599999999995" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
-
-<rect x="48" y="619.4174999999999" width="499.27599999999995" height="174.4725" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
-
-<text x="297.638" y="135.23624999999998" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="168.819" y="325.70874999999995" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="362.04749999999996" y="278.090625" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="490.8665" y="278.090625" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="362.04749999999996" y="373.326875" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="490.8665" y="373.326875" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="297.638" y="516.18125" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="297.638" y="706.65375" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text></g>
-<text x="984" y="25" font-family="sans-serif" font-size="18" fill="#243343">Tall split</text>
-<g transform="translate(960,40) scale(0.53)">
-<rect width="100%" height="100%" fill="white" />
-
-<rect x="48" y="48" width="499.27599999999995" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
-
-<rect x="48" y="238.47249999999997" width="112.81899999999999" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
-
-<rect x="176.819" y="238.47249999999997" width="112.81899999999999" height="79.23625" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
-
-<rect x="176.819" y="333.70874999999995" width="112.81899999999999" height="79.23625" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
-
-<rect x="305.638" y="238.47249999999997" width="112.81899999999999" height="174.4725" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
-
-<rect x="434.457" y="238.47249999999997" width="112.81899999999999" height="79.23625" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
-
-<rect x="434.457" y="333.70874999999995" width="112.81899999999999" height="79.23625" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
-
-<rect x="48" y="428.94499999999994" width="241.63799999999998" height="364.945" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0" />
-
-<rect x="305.638" y="428.94499999999994" width="241.63799999999998" height="364.945" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44" />
-
-<text x="297.638" y="135.23624999999998" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="104.4095" y="325.70874999999995" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="233.2285" y="278.090625" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="233.2285" y="373.326875" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="362.04749999999996" y="325.70874999999995" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="490.8665" y="278.090625" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="490.8665" y="373.326875" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text><text x="168.819" y="611.4174999999999" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#2870a0">Text</text><text x="426.457" y="611.4174999999999" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="24" fill="#ac3f44">Graph</text></g>
+<svg xmlns="http://www.w3.org/2000/svg" width="1039" height="827">
+<rect width="100%" height="100%" fill="#f6f7f9"/>
+<text x="12" y="22" font-family="sans-serif" font-size="11" font-weight="bold" fill="#243343">opener</text>
+<text x="12" y="34" font-family="sans-serif" font-size="8" fill="#42566a">First page: title and lede, one orientation figure, then the first les</text>
+<svg xmlns="http://www.w3.org/2000/svg" x="12" y="40" width="166.7" height="235.7" viewBox="0 0 595.276 841.89">
+<rect width="100%" height="100%" fill="white" stroke="#c6d0d8"/>
+<rect x="48.0" y="48.0" width="499.3" height="178.5" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="64.0" font-family="sans-serif" font-size="9" fill="#2870a0">opener, reading order 1</text>
+<text x="54.0" y="76.0" font-family="sans-serif" font-size="9" fill="#2870a0">intro</text>
+<rect x="48.0" y="242.5" width="499.3" height="373.2" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="54.0" y="258.5" font-family="sans-serif" font-size="9" fill="#ac3f44">opener, reading order 2</text>
+<text x="54.0" y="270.5" font-family="sans-serif" font-size="9" fill="#ac3f44">a.diagram</text>
+<rect x="48.0" y="631.6" width="241.6" height="162.2" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="647.6" font-family="sans-serif" font-size="9" fill="#2870a0">opener, reading order 3</text>
+<text x="54.0" y="659.6" font-family="sans-serif" font-size="9" fill="#2870a0">a.text</text>
+<rect x="305.6" y="631.6" width="241.6" height="162.2" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="311.6" y="647.6" font-family="sans-serif" font-size="9" fill="#2870a0">opener, reading order 4</text>
+<text x="311.6" y="659.6" font-family="sans-serif" font-size="9" fill="#2870a0">a.after</text>
+</svg>
+<text x="272" y="22" font-family="sans-serif" font-size="11" font-weight="bold" fill="#243343">figure-first</text>
+<text x="272" y="34" font-family="sans-serif" font-size="8" fill="#42566a">Show the graph before the reasoning; the reader sees the shape, then r</text>
+<svg xmlns="http://www.w3.org/2000/svg" x="272" y="40" width="166.7" height="235.7" viewBox="0 0 595.276 841.89">
+<rect width="100%" height="100%" fill="white" stroke="#c6d0d8"/>
+<rect x="48.0" y="48.0" width="499.3" height="429.3" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="54.0" y="64.0" font-family="sans-serif" font-size="9" fill="#ac3f44">figure-first, reading order 1</text>
+<text x="54.0" y="76.0" font-family="sans-serif" font-size="9" fill="#ac3f44">a.diagram</text>
+<rect x="48.0" y="493.3" width="241.6" height="300.5" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="509.3" font-family="sans-serif" font-size="9" fill="#2870a0">figure-first, reading order 2</text>
+<text x="54.0" y="521.3" font-family="sans-serif" font-size="9" fill="#2870a0">a.text</text>
+<rect x="305.6" y="493.3" width="241.6" height="300.5" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="311.6" y="509.3" font-family="sans-serif" font-size="9" fill="#2870a0">figure-first, reading order 3</text>
+<text x="311.6" y="521.3" font-family="sans-serif" font-size="9" fill="#2870a0">a.after</text>
+<text x="311.6" y="533.3" font-family="sans-serif" font-size="9" fill="#2870a0">b.text</text>
+</svg>
+<text x="531" y="22" font-family="sans-serif" font-size="11" font-weight="bold" fill="#243343">sidebar</text>
+<text x="531" y="34" font-family="sans-serif" font-size="8" fill="#42566a">Prose in a narrow left column at a comfortable measure, its figure bes</text>
+<svg xmlns="http://www.w3.org/2000/svg" x="531" y="40" width="166.7" height="235.7" viewBox="0 0 595.276 841.89">
+<rect width="100%" height="100%" fill="white" stroke="#c6d0d8"/>
+<rect x="48.0" y="48.0" width="171.5" height="364.9" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="64.0" font-family="sans-serif" font-size="9" fill="#2870a0">sidebar, reading order 1</text>
+<text x="54.0" y="76.0" font-family="sans-serif" font-size="9" fill="#2870a0">a.text</text>
+<text x="54.0" y="88.0" font-family="sans-serif" font-size="9" fill="#2870a0">a.after</text>
+<rect x="235.5" y="48.0" width="311.8" height="364.9" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="241.5" y="64.0" font-family="sans-serif" font-size="9" fill="#ac3f44">sidebar, reading order 2</text>
+<text x="241.5" y="76.0" font-family="sans-serif" font-size="9" fill="#ac3f44">a.diagram</text>
+<rect x="48.0" y="428.9" width="171.5" height="364.9" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="444.9" font-family="sans-serif" font-size="9" fill="#2870a0">sidebar, reading order 3</text>
+<text x="54.0" y="456.9" font-family="sans-serif" font-size="9" fill="#2870a0">b.text</text>
+<text x="54.0" y="468.9" font-family="sans-serif" font-size="9" fill="#2870a0">b.after</text>
+<rect x="235.5" y="428.9" width="311.8" height="364.9" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="241.5" y="444.9" font-family="sans-serif" font-size="9" fill="#ac3f44">sidebar, reading order 4</text>
+<text x="241.5" y="456.9" font-family="sans-serif" font-size="9" fill="#ac3f44">b.diagram</text>
+</svg>
+<text x="791" y="22" font-family="sans-serif" font-size="11" font-weight="bold" fill="#243343">margin-notes</text>
+<text x="791" y="34" font-family="sans-serif" font-size="8" fill="#42566a">Wide reading column with the takeaway in the outer margin, Tufte style</text>
+<svg xmlns="http://www.w3.org/2000/svg" x="791" y="40" width="166.7" height="235.7" viewBox="0 0 595.276 841.89">
+<rect width="100%" height="100%" fill="white" stroke="#c6d0d8"/>
+<rect x="48.0" y="48.0" width="332.3" height="316.3" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="64.0" font-family="sans-serif" font-size="9" fill="#2870a0">margin-notes, reading order 1</text>
+<text x="54.0" y="76.0" font-family="sans-serif" font-size="9" fill="#2870a0">a.text</text>
+<rect x="396.3" y="48.0" width="151.0" height="316.3" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="402.3" y="64.0" font-family="sans-serif" font-size="9" fill="#2870a0">margin-notes, reading order 2</text>
+<text x="402.3" y="76.0" font-family="sans-serif" font-size="9" fill="#2870a0">a.after</text>
+<rect x="48.0" y="380.3" width="332.3" height="413.6" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="54.0" y="396.3" font-family="sans-serif" font-size="9" fill="#ac3f44">margin-notes, reading order 3</text>
+<text x="54.0" y="408.3" font-family="sans-serif" font-size="9" fill="#ac3f44">a.diagram</text>
+<rect x="396.3" y="380.3" width="151.0" height="413.6" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="402.3" y="396.3" font-family="sans-serif" font-size="9" fill="#2870a0">margin-notes, reading order 4</text>
+<text x="402.3" y="408.3" font-family="sans-serif" font-size="9" fill="#2870a0">b.text</text>
+</svg>
+<text x="12" y="298" font-family="sans-serif" font-size="11" font-weight="bold" fill="#243343">zigzag</text>
+<text x="12" y="310" font-family="sans-serif" font-size="8" fill="#42566a">Text and figure alternate sides down the page; three short lessons wit</text>
+<svg xmlns="http://www.w3.org/2000/svg" x="12" y="316" width="166.7" height="235.7" viewBox="0 0 595.276 841.89">
+<rect width="100%" height="100%" fill="white" stroke="#c6d0d8"/>
+<rect x="48.0" y="48.0" width="241.6" height="238.0" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="64.0" font-family="sans-serif" font-size="9" fill="#2870a0">zigzag, reading order 1</text>
+<text x="54.0" y="76.0" font-family="sans-serif" font-size="9" fill="#2870a0">a.text</text>
+<rect x="305.6" y="48.0" width="241.6" height="238.0" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="311.6" y="64.0" font-family="sans-serif" font-size="9" fill="#ac3f44">zigzag, reading order 2</text>
+<text x="311.6" y="76.0" font-family="sans-serif" font-size="9" fill="#ac3f44">a.diagram</text>
+<rect x="48.0" y="302.0" width="241.6" height="238.0" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="54.0" y="318.0" font-family="sans-serif" font-size="9" fill="#ac3f44">zigzag, reading order 3</text>
+<text x="54.0" y="330.0" font-family="sans-serif" font-size="9" fill="#ac3f44">b.diagram</text>
+<rect x="305.6" y="302.0" width="241.6" height="238.0" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="311.6" y="318.0" font-family="sans-serif" font-size="9" fill="#2870a0">zigzag, reading order 4</text>
+<text x="311.6" y="330.0" font-family="sans-serif" font-size="9" fill="#2870a0">b.text</text>
+<rect x="48.0" y="555.9" width="241.6" height="238.0" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="571.9" font-family="sans-serif" font-size="9" fill="#2870a0">zigzag, reading order 5</text>
+<text x="54.0" y="583.9" font-family="sans-serif" font-size="9" fill="#2870a0">c.text</text>
+<rect x="305.6" y="555.9" width="241.6" height="238.0" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="311.6" y="571.9" font-family="sans-serif" font-size="9" fill="#ac3f44">zigzag, reading order 6</text>
+<text x="311.6" y="583.9" font-family="sans-serif" font-size="9" fill="#ac3f44">c.diagram</text>
+</svg>
+<text x="272" y="298" font-family="sans-serif" font-size="11" font-weight="bold" fill="#243343">step-ladder</text>
+<text x="272" y="310" font-family="sans-serif" font-size="8" fill="#42566a">Three steps of one process, each a small figure with its prose beside </text>
+<svg xmlns="http://www.w3.org/2000/svg" x="272" y="316" width="166.7" height="235.7" viewBox="0 0 595.276 841.89">
+<rect width="100%" height="100%" fill="white" stroke="#c6d0d8"/>
+<rect x="48.0" y="48.0" width="273.2" height="238.0" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="64.0" font-family="sans-serif" font-size="9" fill="#2870a0">step-ladder, reading order 1</text>
+<text x="54.0" y="76.0" font-family="sans-serif" font-size="9" fill="#2870a0">a.text</text>
+<rect x="337.2" y="48.0" width="210.1" height="238.0" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="343.2" y="64.0" font-family="sans-serif" font-size="9" fill="#ac3f44">step-ladder, reading order 2</text>
+<text x="343.2" y="76.0" font-family="sans-serif" font-size="9" fill="#ac3f44">a.diagram</text>
+<rect x="48.0" y="302.0" width="273.2" height="238.0" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="318.0" font-family="sans-serif" font-size="9" fill="#2870a0">step-ladder, reading order 3</text>
+<text x="54.0" y="330.0" font-family="sans-serif" font-size="9" fill="#2870a0">b.text</text>
+<rect x="337.2" y="302.0" width="210.1" height="238.0" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="343.2" y="318.0" font-family="sans-serif" font-size="9" fill="#ac3f44">step-ladder, reading order 4</text>
+<text x="343.2" y="330.0" font-family="sans-serif" font-size="9" fill="#ac3f44">b.diagram</text>
+<rect x="48.0" y="555.9" width="273.2" height="238.0" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="571.9" font-family="sans-serif" font-size="9" fill="#2870a0">step-ladder, reading order 5</text>
+<text x="54.0" y="583.9" font-family="sans-serif" font-size="9" fill="#2870a0">c.text</text>
+<rect x="337.2" y="555.9" width="210.1" height="238.0" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="343.2" y="571.9" font-family="sans-serif" font-size="9" fill="#ac3f44">step-ladder, reading order 6</text>
+<text x="343.2" y="583.9" font-family="sans-serif" font-size="9" fill="#ac3f44">c.diagram</text>
+</svg>
+<text x="531" y="298" font-family="sans-serif" font-size="11" font-weight="bold" fill="#243343">comparison</text>
+<text x="531" y="310" font-family="sans-serif" font-size="8" fill="#42566a">Two figures side by side under one question; the shared band beneath e</text>
+<svg xmlns="http://www.w3.org/2000/svg" x="531" y="316" width="166.7" height="235.7" viewBox="0 0 595.276 841.89">
+<rect width="100%" height="100%" fill="white" stroke="#c6d0d8"/>
+<rect x="48.0" y="48.0" width="499.3" height="142.8" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="64.0" font-family="sans-serif" font-size="9" fill="#2870a0">comparison, reading order 1</text>
+<text x="54.0" y="76.0" font-family="sans-serif" font-size="9" fill="#2870a0">a.text</text>
+<rect x="48.0" y="206.8" width="241.6" height="392.6" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="54.0" y="222.8" font-family="sans-serif" font-size="9" fill="#ac3f44">comparison, reading order 2</text>
+<text x="54.0" y="234.8" font-family="sans-serif" font-size="9" fill="#ac3f44">b.diagram</text>
+<rect x="305.6" y="206.8" width="241.6" height="392.6" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="311.6" y="222.8" font-family="sans-serif" font-size="9" fill="#ac3f44">comparison, reading order 3</text>
+<text x="311.6" y="234.8" font-family="sans-serif" font-size="9" fill="#ac3f44">c.diagram</text>
+<rect x="48.0" y="615.4" width="499.3" height="178.5" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="631.4" font-family="sans-serif" font-size="9" fill="#2870a0">comparison, reading order 4</text>
+<text x="54.0" y="643.4" font-family="sans-serif" font-size="9" fill="#2870a0">b.text</text>
+<text x="54.0" y="655.4" font-family="sans-serif" font-size="9" fill="#2870a0">c.text</text>
+<text x="54.0" y="667.4" font-family="sans-serif" font-size="9" fill="#2870a0">c.after</text>
+</svg>
+<text x="791" y="298" font-family="sans-serif" font-size="11" font-weight="bold" fill="#243343">mosaic</text>
+<text x="791" y="310" font-family="sans-serif" font-size="8" fill="#42566a">Four one-block states beside one explanation; only for figures that st</text>
+<svg xmlns="http://www.w3.org/2000/svg" x="791" y="316" width="235.7" height="166.7" viewBox="0 0 841.89 595.276">
+<rect width="100%" height="100%" fill="white" stroke="#c6d0d8"/>
+<rect x="48.0" y="48.0" width="745.9" height="93.5" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="64.0" font-family="sans-serif" font-size="9" fill="#2870a0">mosaic, reading order 1</text>
+<text x="54.0" y="76.0" font-family="sans-serif" font-size="9" fill="#2870a0">a.text</text>
+<rect x="48.0" y="157.5" width="364.9" height="389.8" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="173.5" font-family="sans-serif" font-size="9" fill="#2870a0">mosaic, reading order 2</text>
+<text x="54.0" y="185.5" font-family="sans-serif" font-size="9" fill="#2870a0">b.text</text>
+<text x="54.0" y="197.5" font-family="sans-serif" font-size="9" fill="#2870a0">c.text</text>
+<text x="54.0" y="209.5" font-family="sans-serif" font-size="9" fill="#2870a0">d.text</text>
+<text x="54.0" y="221.5" font-family="sans-serif" font-size="9" fill="#2870a0">e.text</text>
+<rect x="428.9" y="157.5" width="174.5" height="186.9" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="434.9" y="173.5" font-family="sans-serif" font-size="9" fill="#ac3f44">mosaic, reading order 3</text>
+<text x="434.9" y="185.5" font-family="sans-serif" font-size="9" fill="#ac3f44">b.diagram</text>
+<rect x="619.4" y="157.5" width="174.5" height="186.9" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="625.4" y="173.5" font-family="sans-serif" font-size="9" fill="#ac3f44">mosaic, reading order 4</text>
+<text x="625.4" y="185.5" font-family="sans-serif" font-size="9" fill="#ac3f44">c.diagram</text>
+<rect x="428.9" y="360.4" width="174.5" height="186.9" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="434.9" y="376.4" font-family="sans-serif" font-size="9" fill="#ac3f44">mosaic, reading order 5</text>
+<text x="434.9" y="388.4" font-family="sans-serif" font-size="9" fill="#ac3f44">d.diagram</text>
+<rect x="619.4" y="360.4" width="174.5" height="186.9" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="625.4" y="376.4" font-family="sans-serif" font-size="9" fill="#ac3f44">mosaic, reading order 6</text>
+<text x="625.4" y="388.4" font-family="sans-serif" font-size="9" fill="#ac3f44">e.diagram</text>
+</svg>
+<text x="12" y="573" font-family="sans-serif" font-size="11" font-weight="bold" fill="#243343">full-figure</text>
+<text x="12" y="585" font-family="sans-serif" font-size="8" fill="#42566a">One wide graph gets the whole landscape page; the short band above fra</text>
+<svg xmlns="http://www.w3.org/2000/svg" x="12" y="591" width="235.7" height="166.7" viewBox="0 0 841.89 595.276">
+<rect width="100%" height="100%" fill="white" stroke="#c6d0d8"/>
+<rect x="48.0" y="48.0" width="745.9" height="96.7" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="64.0" font-family="sans-serif" font-size="9" fill="#2870a0">full-figure, reading order 1</text>
+<text x="54.0" y="76.0" font-family="sans-serif" font-size="9" fill="#2870a0">a.text</text>
+<rect x="48.0" y="160.7" width="745.9" height="386.6" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="54.0" y="176.7" font-family="sans-serif" font-size="9" fill="#ac3f44">full-figure, reading order 2</text>
+<text x="54.0" y="188.7" font-family="sans-serif" font-size="9" fill="#ac3f44">a.diagram</text>
+</svg>
+<text x="272" y="573" font-family="sans-serif" font-size="11" font-weight="bold" fill="#243343">tall-figure</text>
+<text x="272" y="585" font-family="sans-serif" font-size="8" fill="#42566a">A vertical hierarchy or long path beside its full explanation; one les</text>
+<svg xmlns="http://www.w3.org/2000/svg" x="272" y="591" width="166.7" height="235.7" viewBox="0 0 595.276 841.89">
+<rect width="100%" height="100%" fill="white" stroke="#c6d0d8"/>
+<rect x="48.0" y="48.0" width="210.1" height="745.9" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="64.0" font-family="sans-serif" font-size="9" fill="#2870a0">tall-figure, reading order 1</text>
+<text x="54.0" y="76.0" font-family="sans-serif" font-size="9" fill="#2870a0">a.text</text>
+<text x="54.0" y="88.0" font-family="sans-serif" font-size="9" fill="#2870a0">a.after</text>
+<rect x="274.1" y="48.0" width="273.2" height="745.9" fill="#ac3f44" fill-opacity="0.05" stroke="#ac3f44"/>
+<text x="280.1" y="64.0" font-family="sans-serif" font-size="9" fill="#ac3f44">tall-figure, reading order 2</text>
+<text x="280.1" y="76.0" font-family="sans-serif" font-size="9" fill="#ac3f44">a.diagram</text>
+</svg>
+<text x="531" y="573" font-family="sans-serif" font-size="11" font-weight="bold" fill="#243343">two-column-essay</text>
+<text x="531" y="585" font-family="sans-serif" font-size="8" fill="#42566a">Text-only page in two reading columns; a definition or caveat section </text>
+<svg xmlns="http://www.w3.org/2000/svg" x="531" y="591" width="166.7" height="235.7" viewBox="0 0 595.276 841.89">
+<rect width="100%" height="100%" fill="white" stroke="#c6d0d8"/>
+<rect x="48.0" y="48.0" width="241.6" height="745.9" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="54.0" y="64.0" font-family="sans-serif" font-size="9" fill="#2870a0">two-column-essay, reading order 1</text>
+<text x="54.0" y="76.0" font-family="sans-serif" font-size="9" fill="#2870a0">a.text</text>
+<text x="54.0" y="88.0" font-family="sans-serif" font-size="9" fill="#2870a0">a.after</text>
+<rect x="305.6" y="48.0" width="241.6" height="745.9" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="311.6" y="64.0" font-family="sans-serif" font-size="9" fill="#2870a0">two-column-essay, reading order 2</text>
+<text x="311.6" y="76.0" font-family="sans-serif" font-size="9" fill="#2870a0">b.text</text>
+<text x="311.6" y="88.0" font-family="sans-serif" font-size="9" fill="#2870a0">b.after</text>
+</svg>
+<text x="791" y="573" font-family="sans-serif" font-size="11" font-weight="bold" fill="#243343">closing</text>
+<text x="791" y="585" font-family="sans-serif" font-size="8" fill="#42566a">Synthesis in a centered narrow column, then the legend and sources; wh</text>
+<svg xmlns="http://www.w3.org/2000/svg" x="791" y="591" width="166.7" height="235.7" viewBox="0 0 595.276 841.89">
+<rect width="100%" height="100%" fill="white" stroke="#c6d0d8"/>
+<rect x="170.2" y="48.0" width="254.9" height="425.8" fill="#2870a0" fill-opacity="0.05" stroke="#2870a0"/>
+<text x="176.2" y="64.0" font-family="sans-serif" font-size="9" fill="#2870a0">closing, reading order 1</text>
+<text x="176.2" y="76.0" font-family="sans-serif" font-size="9" fill="#2870a0">a.text</text>
+<text x="176.2" y="88.0" font-family="sans-serif" font-size="9" fill="#2870a0">a.after</text>
+<rect x="170.2" y="489.8" width="254.9" height="304.1" fill="#3d8b57" fill-opacity="0.05" stroke="#3d8b57"/>
+<text x="176.2" y="505.8" font-family="sans-serif" font-size="9" fill="#3d8b57">closing, reading order 2</text>
+<text x="176.2" y="517.8" font-family="sans-serif" font-size="9" fill="#3d8b57">legend</text>
+<text x="176.2" y="529.8" font-family="sans-serif" font-size="9" fill="#3d8b57">sources</text>
+</svg>
 </svg>

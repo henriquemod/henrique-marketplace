@@ -1,91 +1,100 @@
 # Output contract
 
-The manifest stores prose, LikeC4 view references, and a complete page plan. The builder validates and exports the project, then constructs Markdown and PDF. Previewing wireframes and inspecting the PDF are separate checks.
+The manifest stores prose, LikeC4 view references, and a complete page plan. The builder validates and exports the project with LikeC4, computes the page geometry, writes `document.json`, and composes the PDF with Typst from `scripts/typst/report.typ`. Markdown is written from the same items. Previewing wireframes and inspecting the PDF are separate checks.
 
 ## Run
 
-Use Python 3.10 or newer. The script declares ReportLab and Pillow through inline `uv` dependencies. The default CLI is pinned to `npx --yes likec4@1.53.0`, the exercised export contract. Use the matching Playwright Chromium installation. Follow the export error if it needs installation; a browser for another Playwright version may not work.
+Use Python 3.10 or newer. The script declares `typst` and `Pillow` through inline `uv` dependencies; the `typst` wheel bundles the compiler, so no system package is needed. The LikeC4 CLI is pinned to `npx --yes likec4@1.53.0`, the exercised export contract, and needs its matching Playwright Chromium; follow the export error if it asks for an installation.
 
 ```bash
 uv run /path/to/visual-mental-map/scripts/build_output.py /path/to/analysis.json \
   --output /path/to/output/visual-mental-map/topic
 ```
 
-Without `uv`, install `reportlab>=4.4,<5` and `Pillow>=11,<13` in a virtual environment, then run the script with that Python. `--likec4-command '/absolute/path/to/likec4'` selects an existing CLI. It accepts an argument list parsed without a shell, not pipes, redirects, or environment assignments. `--font-dir` selects fonts named `DejaVuSans.ttf` and `DejaVuSans-Bold.ttf`; use it if the normal DejaVu Sans installation lacks a glyph.
+Without `uv`, install `typst>=0.15,<0.16` and `Pillow>=11,<13` in a virtual environment and run the script with that Python. `--likec4-command '/absolute/path/to/likec4'` selects an existing CLI; it is an argument list parsed without a shell. Fonts ship in the skill's `assets/fonts/` (Source Serif 4 and Inter, both OFL) and are embedded in every PDF; `--font-dir` points at another directory with the same file names.
 
 Use a fresh output directory. The builder constructs the bundle in a temporary sibling directory and publishes it only after both documents succeed. On failure, the original manifest and project remain intact. Regenerate revisions to a new directory.
 
 ## Manifest
 
-The input is UTF-8 JSON. All prose fields contain plain text. The builder escapes PDF markup and Markdown punctuation. Use `bullets` for lists and `sources` for citations; do not put Markdown, HTML, or code fences inside prose strings.
+The input is UTF-8 JSON, `schema_version: 2`. All prose fields are plain text; the builder escapes Markdown punctuation and Typst reads strings verbatim. Use `bullets` for lists and `sources` for citations; do not put Markdown, HTML, or code fences inside prose strings.
 
 Required root fields:
 
-- `schema_version`: integer `2` for page wireframes.
-- `title`, `audience`, `objective`: non-empty strings. Audience and objective remain working context; they do not become a cover sheet.
+- `schema_version`: integer `2`.
+- `title`, `audience`, `objective`: non-empty strings. Audience and objective appear on the cover when `cover` is on; otherwise they remain working context.
 - `project`: path to the isolated LikeC4 project, relative to the manifest or absolute.
-- `summary`: non-empty array of opening paragraphs.
+- `summary`: non-empty array of opening paragraphs. In the Pyramid style this is the answer.
 - `sections`: ordered, non-empty array. At least one section has a diagram.
 - `pages`: ordered, non-empty array of page plans.
 
-Optional fields are `sources`, `sources_title`, and `planning`. `sources_title` defaults to `Sources`; set it in the document's language. `planning` archives the outline, assumptions, deferred details, and reasons for layout choices without displaying them in the paper.
+Optional root fields:
 
-Each section has a unique `id`, a `title`, and a non-empty `paragraphs` array. IDs begin with a letter and contain letters, digits, underscores, or hyphens. Optional fields are `bullets`, `diagram`, `takeaway`, `bridge`, and `source_refs`. Bullets and source references are arrays of strings. Source references name IDs in the root `sources` array. A bridge connects to the next question.
+- `style`: `progressive` (default), `pyramid`, `narrative`, or `imrad`. See [writing-styles.md](writing-styles.md) for what each changes.
+- `language`: BCP-47 tag, default `en`. Sets Typst hyphenation and picks the label table. Tables exist for `en`, `pt-BR`, and `es`.
+- `labels`: overrides for `figure`, `sources`, `answer`, `limits`, `legend`, `contents`, `audience`, `date`. Use it for other languages or house terms. `sources_title` still works as an alias for `labels.sources`.
+- `legend`: `true` adds the `legend` content part, which must then be placed in a cell. Every element, deployment node, and relationship kind used in the document's views needs a `notation`.
+- `cover`: `true` adds a cover page with title, objective, audience, and `date`.
+- `toc`: `true` adds a contents page listing the section headings. The PDF outline exists regardless.
+- `date`: free text shown on the cover.
+- `sources`, `planning`: as below.
 
-Each diagram has non-empty strings `view`, `alt`, `caption`, and `scope`. `view` is an exact LikeC4 view ID and appears only once in the document. `alt` describes the image for Markdown readers. `caption` states what the graph teaches. `scope` names assumptions, exclusions, or deferred details.
+Each section has a unique `id`, a `title`, and a non-empty `paragraphs` array. IDs begin with a letter and contain letters, digits, underscores, or hyphens. Optional fields are `bullets`, `diagram`, `takeaway`, `bridge`, and `source_refs`. Source references name IDs in the root `sources` array and render as numbered markers. A bridge connects to the next question.
 
-Set `density_reason` for views with five or six visible blocks. It explains why those blocks belong to one question, without bypassing the limits. Optional `grid` specifies two rows of two computed node IDs for a compact graph; read the restrictions in [page-wireframes.md](page-wireframes.md#choose-the-graph-shape-for-its-cell).
+Each diagram has non-empty strings `view`, `alt`, `caption`, and `scope`. `view` is an exact LikeC4 view ID and appears only once in the document. `alt` describes the image for Markdown readers. `caption` states what the graph teaches; the builder prefixes it with the figure number. `scope` names assumptions, exclusions, or deferred details; in the IMRaD style it is labeled as limits.
 
-A source has unique `id`, `title`, and `reference` strings. The reference names a document section, repository location, brief, or other evidence. Optional `url` must use HTTP or HTTPS. Put local paths in `reference`. Cite illustrative assumptions as assumptions rather than inventing external evidence.
+Set `density_reason` for block views with five or six visible blocks. Optional `grid` specifies two rows of two computed node IDs for a compact graph; see [page-wireframes.md](page-wireframes.md#choose-the-graph-shape-for-its-cell). Sequence views accept neither.
+
+A source has unique `id`, `title`, and `reference` strings. Optional `url` must use HTTP or HTTPS; put local paths in `reference`. Sources are numbered in array order.
+
+`planning` archives the outline, the style choice and its reason, the two page plans compared, assumptions, and deferred details. It is not rendered.
 
 ## Page plan
 
-Read the [page recipes](page-wireframes.md) before choosing cells. Every page has:
+Read the [layout catalogue](page-wireframes.md#the-layout-catalogue) before choosing cells. Every page has:
 
-- `orientation`: `portrait` by default, or `landscape`. There is no automatic orientation change in a planned page.
-- `columns` and `rows`: arrays of 1 to 12 positive finite weights. `[1, 1, 1, 1]` makes equal tracks; `[1, 2]` allocates twice as much usable space to the second track.
+- `orientation`: `portrait` by default, or `landscape`.
+- `columns` and `rows`: arrays of 1 to 12 positive finite weights.
 - `cells`: an ordered array that defines the reading order in both documents.
 
-Every cell has zero-based `row` and `column`, optional `rowspan` and `colspan` defaulting to 1, and a non-empty `content` array. Spans merge adjacent tracks and their internal gutters. A cell cannot overlap another or extend beyond the grid. Fixed A4 margins, gutters, padding, and type sizes are defined in the wireframe reference.
+Every cell has zero-based `row` and `column`, optional `rowspan` and `colspan` defaulting to 1, and a non-empty `content` array. Spans merge adjacent tracks and their gutters. A cell cannot overlap another or extend beyond the grid.
 
-Content references are:
+Content references:
 
 | Reference | Included content |
 | --- | --- |
 | `intro` | Document title and summary |
-| `<section-id>.text` | Section title, paragraphs, bullets, and source references |
-| `<section-id>.diagram` | One graph with its caption and scope |
+| `<section-id>.text` | Section heading, paragraphs, bullets, and citation markers |
+| `<section-id>.diagram` | One numbered figure with its caption and scope |
 | `<section-id>.after` | Takeaway and bridge, when present |
-| `sources` | Sources heading and complete source list, when present |
+| `legend` | Legend of kinds used, when `legend` is true |
+| `sources` | Sources heading and numbered list, when present |
 
-Place every existing part exactly once. Missing, repeated, and unknown references fail. The first part is `intro`, the last is `sources` when present, and `.text` parts preserve section order. `.after` follows its explanation. You can place a graph before its interpretation when that reading order teaches the question better. Keep the layout's visual order consistent with the declared order.
+Place every existing part exactly once. Missing, repeated, and unknown references fail. The first part is `intro`, the last is `sources` when present, and `.text` parts preserve section order. `.after` follows its explanation. A graph may precede its interpretation. `legend` goes anywhere; the closing page is usual.
 
-Each cell can have at most one graph. A 2×2 mosaic uses four graph cells. Prose can share a graph cell, but the builder reserves that prose and the captions before scaling the image. To place a text explanation beside four figures, span the text across two rows and allocate four neighboring cells to the figures.
-
-This one-page plan combines an opening band, adjacent text and graph, and a closing band:
+Each cell can have at most one graph. Prose can share a graph cell; the builder measures that prose and the caption before scaling the image.
 
 ```json
 "pages": [{
-  "columns": [1, 1],
-  "rows": [1, 3, 1],
+  "columns": [1, 1.1],
+  "rows": [1, 1.05],
   "cells": [
-    {"row": 0, "column": 0, "colspan": 2, "content": ["intro"]},
-    {"row": 1, "column": 0, "content": ["payment.text"]},
-    {"row": 1, "column": 1, "content": ["payment.diagram"]},
-    {"row": 2, "column": 0, "colspan": 2, "content": ["payment.after", "sources"]}
+    {"row": 0, "column": 0, "content": ["intro"]},
+    {"row": 0, "column": 1, "rowspan": 2, "content": ["boundary.diagram"]},
+    {"row": 1, "column": 0, "content": ["boundary.text", "boundary.after"]}
   ]
 }]
 ```
 
-It is geometry, not a promise that arbitrary text or a wide graph will fit. Use the runnable [example manifest](../assets/example/analysis.json) and [project](../assets/example/project/model.c4) to exercise the complete contract. The [mosaic example](../assets/example/mosaic.json) uses the same project and combines a tall text cell with four state figures on a landscape page.
+Three runnable manifests share the [example project](../assets/example/project/model.c4): [analysis.json](../assets/example/analysis.json) (Progressive, a compact grid and a paired comparison), [mosaic.json](../assets/example/mosaic.json) (a landscape mosaic of one-block states), and [pyramid.json](../assets/example/pyramid.json) (Pyramid with cover, a sequence view, relationship kinds, a deployment view, and a legend). They demonstrate layout and vocabulary choices, not mandatory story templates.
 
 ## LikeC4 project
 
 Use a self-contained directory with a root `likec4.config.json` and `.c4` or `.likec4` files. No symlinks or nested project configurations. The builder copies the project while excluding `.git`, `node_modules`, `dist`, `.venv`, and `__pycache__`. Keep the complete source model if needed, but select small views explicitly and define a small `index`.
 
-The builder validates all source files and checks the computed views. More than six visible blocks or arrows, deeper nested containers, sequence lifelines, unknown views, stale snapshots, or dense views without a reason fail. In LikeC4 1.53.0, a clean validation reports zero `filteredFiles`; the builder checks `totalFiles` against the source count and requires zero `totalErrors`.
+The builder validates all source files and checks the computed views against the [visual grammar](visual-grammar.md#builder-rules): block, arrow, lifeline, message, color, and shape limits, nesting depth, stale snapshots, unknown views, dense views without a reason, and legend notation. In LikeC4 1.53.0, a clean validation reports zero `filteredFiles`; the builder checks `totalFiles` against the source count and requires zero `totalErrors`.
 
-Native `.likec4.snap` files store compact placements and arrow-label clearance. LikeC4 performs the PNG rendering. Rebuilds do not accumulate offsets. Label backgrounds remain clear of their connector, but nearby nodes and other arrows still need visual inspection. The [CLI documentation](https://likec4.dev/tooling/cli/) describes the upstream commands; exact DSL syntax belongs to the sibling LikeC4 skill.
+Block views get native `.likec4.snap` files that offset arrow labels from their connectors. Sequence views are exported with the CLI's `--seq` flag and keep LikeC4's own layout. Label backgrounds stay clear of connectors, but nearby nodes and other arrows still need visual inspection.
 
 ## Outputs and review
 
@@ -95,22 +104,24 @@ topic/
   report.pdf
   assets/
     analysis.json
+    document.json
     quality.json
     page-layout.json
     build-log.json
     model.json
+    typst/report.typ
     wireframes/page-1.svg
     images/<view-id>.png
     project/likec4.config.json
-    project/model.c4
+    project/*.c4
     project/.likec4/<view-id>.likec4.snap
 ```
 
-The PDF contains exactly the planned pages, without a separate cover or automatic continuation pages. It embeds images and fonts. Markdown uses the declared reading order with relative image links and alt text; it does not reproduce exact PDF cell geometry. Move the whole folder to preserve those images.
+The PDF contains the optional cover and contents pages followed by exactly the planned pages. It embeds images and fonts, carries a PDF outline of the section headings, a running header with the document title and current section, and page numbers. Markdown uses the declared reading order with relative image links, figure numbers, numbered sources, and a text legend; it does not reproduce cell geometry. Move the whole folder to preserve the images.
 
-`quality.json` records computed counts, label warnings, final graph dimensions, page assignment, and the smallest label-box estimate. `page-layout.json` records cell rectangles in points measured from the top-left, text height, image size, and used-height fractions. Cells below 45% height usage receive a review warning; intentional whitespace is allowed. `wireframes/` shows planned cell boundaries and reading order, which do not appear in the PDF.
+`document.json` is what Typst drew: every item in every cell with its geometry in points, figure numbers, label heights, legend entries, and labels. `assets/typst/report.typ` is the template that drew it, copied for reproducibility. `quality.json` records computed counts, colors, shapes, warnings, final graph dimensions, page assignment, the smallest label-box estimate, and the document-level legend and warnings. `page-layout.json` records cell rectangles, text height, image size, used-height fractions, cells under 45% use, and the page lints for rhythm and measure. `wireframes/` shows planned cell boundaries and reading order.
 
-Text overflow fails. A graph label-box estimate below 14 points also fails; enlarge or merge cells, reflow the graph, or split the explanation. The estimate accounts for PNG padding and the pinned exporter's 2× pixel ratio. It is a proxy for readable type, not proof of actual font size. Inspect captions, labels, connectors, and page balance at normal reading size. A passing count or metric alone is not visual QA.
+Text overflow fails. A graph label-box estimate below 14 points fails; enlarge or merge cells, reflow the graph, or split the explanation. The estimate uses the PNG dimensions, the exporter's 2× pixel ratio, and the drawn size; it is a proxy for readable type, not proof of actual font size. Inspect captions, labels, connectors, and page balance at normal reading size. A passing metric alone is not visual QA.
 
 Render all pages outside the bundle:
 
@@ -118,19 +129,17 @@ Render all pages outside the bundle:
 pdftoppm -r 110 -png /path/to/topic/report.pdf /tmp/visual-map-page
 ```
 
-Rebuild from `assets/analysis.json` into a fresh folder to check portability. Its project path points to the adjacent archived project. `build-log.json` contains CLI diagnostics and original temporary paths for provenance.
+Rebuild from `assets/analysis.json` into a fresh folder to check portability. Its project path points to the adjacent archived project. `build-log.json` contains CLI diagnostics for provenance.
 
-Run regression checks in an environment with ReportLab:
+Run the regression checks with the two Python dependencies available:
 
 ```bash
-uv run --with 'reportlab>=4.4,<5' python -m unittest discover \
+uv run --with 'typst>=0.15,<0.16' --with 'Pillow>=11,<13' python -m unittest discover \
   -s /path/to/visual-mental-map/scripts/tests -v
 ```
 
-These checks cover graph limits, page geometry, omitted content, overlap, text overflow, and compact graph relationships. They do not replace real LikeC4 export or PDF inspection.
+They cover the manifest contract, graph and sequence limits, color and shape caps, legend rules, page geometry, rhythm and measure lints, the layout catalogue, figure and source numbering, Markdown mirroring, and the Typst template's overflow and label failures. They do not replace a real LikeC4 export or reading the PDF.
 
-## Existing manifests
+## Older manifests
 
-Schema version 1 remains readable for archived reports. It uses the older section layouts `stacked`, `text-left`, and `text-right`, with `image_fraction` from 0.45 to 0.70 and `page_orientation` set to `auto`, `portrait`, or `landscape`. Visual sections after the first start new pages; auto orientation chooses landscape when graph scale improves by more than 15%. Text-only sections flow naturally. Two-column Markdown uses HTML tables.
-
-For new work, use version 2. To migrate, preserve section content, remove section `layout`, `image_fraction`, and `page_orientation`, then allocate every content part in `pages`. Version 2 rejects those section geometry fields so they cannot silently conflict with the page plan. Version 1 rejects `pages` rather than ignoring it.
+Schema version 1, the pre-wireframe format with per-section `layout`, `image_fraction`, and `page_orientation`, is no longer built. Version 2.0.0 of this skill removed it together with the ReportLab renderer; the builder names the last version that built it. To migrate, keep the section content, remove those three fields, and allocate every content part in `pages`. Version 2 manifests written before 2.0.0 build unchanged; `style`, `language`, `legend`, `cover`, `toc`, and `labels` are optional additions.
