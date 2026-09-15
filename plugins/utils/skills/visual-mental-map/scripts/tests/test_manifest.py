@@ -1,11 +1,14 @@
 """The manifest contract: schema 2 only, four styles, BCP-47 language, known label keys, a placed legend."""
 
+import json
 import sys
 from pathlib import Path
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from build_output import validate_manifest, document_labels
+
+SKILL = Path(__file__).resolve().parents[2]
 
 
 def manifest():
@@ -37,6 +40,33 @@ class ManifestContract(unittest.TestCase):
     def test_refuses_a_language_that_is_not_a_bcp47_tag(self):
         with self.assertRaisesRegex(ValueError, "BCP-47"):
             validate_manifest(dict(manifest(), language="portuguese"))
+
+    def test_refuses_the_same_view_used_by_two_sections(self):
+        data = manifest()
+        data["sections"].append({"id": "dispatch", "title": "Dispatch", "paragraphs": ["Dispatch follows."],
+                                 "diagram": dict(data["sections"][0]["diagram"])})
+        data["pages"][0]["rows"] = [1, 1, 1]
+        data["pages"][0]["cells"].append({"row": 2, "column": 0, "content": ["dispatch.text", "dispatch.diagram"]})
+        with self.assertRaisesRegex(ValueError, "Use each view once"):
+            validate_manifest(data)
+
+    def test_refuses_a_source_url_that_is_not_http(self):
+        data = manifest()
+        data["sources"] = [{"id": "notes", "title": "Notes", "reference": "Page 2", "url": "file:///etc/hosts"}]
+        data["pages"][0]["cells"][1]["content"].append("sources")
+        with self.assertRaisesRegex(ValueError, "https or http"):
+            validate_manifest(data)
+
+    def test_every_shipped_example_manifest_still_validates(self):
+        examples = sorted((SKILL / "assets" / "example").glob("*.json"))
+        self.assertEqual([p.name for p in examples], ["analysis.json", "mosaic.json", "pyramid.json"])
+        rejected = []
+        for path in examples:
+            try:
+                validate_manifest(json.loads(path.read_text(encoding="utf-8")))
+            except ValueError as error:
+                rejected.append(f"{path.name}: {error}")
+        self.assertEqual(rejected, [])
 
     def test_a_declared_legend_must_be_placed_in_a_cell(self):
         with self.assertRaisesRegex(ValueError, "missing=\\['legend'\\]"):

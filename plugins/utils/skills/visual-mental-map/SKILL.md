@@ -4,7 +4,7 @@ description: Turn a dense explanation into a readable visual paper with small Li
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza
-  version: 2.1.0
+  version: 2.2.0
 ---
 
 # Visual mental map
@@ -13,7 +13,7 @@ Teach one idea at a time. Build a document whose text and diagrams form a contin
 
 Use only `utils:likec4-dsl` for diagrams. Read the sibling [LikeC4 skill](../likec4-dsl/SKILL.md) before writing any DSL and follow its validation and export contracts. Do not substitute Mermaid, Graphviz source, image generation, or hand-drawn boxes. LikeC4's own layout engine is fine.
 
-Read [utils:unslop](../unslop/SKILL.md) and load `knowledgebase:simplified-technical-english`, especially its descriptive-writing chapter. Resolve the knowledgebase skill from the active skill catalog, or from `plugins/knowledgebase/skills/technical-writing/simplified-technical-english/SKILL.md` in this marketplace. Do not hardcode an installed cache version. If a required skill is absent, name the missing dependency and stop before producing a substitute.
+This skill also depends on `utils:unslop` and `knowledgebase:simplified-technical-english`; both load at the prose stage, not before. Resolve a knowledgebase skill from the active skill catalog, or from `plugins/knowledgebase/skills/technical-writing/simplified-technical-english/SKILL.md` in this marketplace. Do not hardcode an installed cache version. If a required skill is absent, name the missing dependency and stop before producing a substitute.
 
 ## Establish what the reader needs
 
@@ -25,7 +25,7 @@ Write one sentence that states what the reader will understand or decide. Use it
 
 ## Choose the writing style
 
-Read [references/writing-styles.md](references/writing-styles.md). Four styles ship: Pyramid answers first and argues after, for decisions and reviews; Narrative follows one concrete scenario through time, for flows and incidents; Progressive teaches concepts in prerequisite order, for learning a system; IMRaD-lite separates question, method, results, and discussion, for investigations with evidence.
+Read [references/writing-styles.md](references/writing-styles.md) to choose, then read only the chosen style's file under `references/styles/`. Four styles ship: Pyramid answers first and argues after, for decisions and reviews; Narrative follows one concrete scenario through time, for flows and incidents; Progressive teaches concepts in prerequisite order, for learning a system; IMRaD-lite separates question, method, results, and discussion, for investigations with evidence.
 
 Use the style the user names, including command arguments such as `/utils:visual-mental-map --style progressive ...`. Accepted values are `progressive`, `pyramid`, `narrative`, and `imrad`. Otherwise reuse an explicit `style` from an existing manifest for the same output folder or topic. Do not reuse a decision from an unrelated document.
 
@@ -51,22 +51,15 @@ Use the view type the question needs: an element view for parts and boundaries, 
 
 ## Keep every view readable
 
-These are editorial limits chosen for this skill, not a scientific claim about human memory.
+These are editorial limits chosen for this skill, not a scientific claim about human memory. [references/decomposition.md](references/decomposition.md) holds the full signal table, the direction rule, and the splitting procedure; [references/visual-grammar.md](references/visual-grammar.md) holds the exact builder rules and the label arithmetic.
 
-- Prefer 2–4 visible blocks. One block is useful only when its boundary or state teaches something; otherwise use text.
-- Allow 5–6 blocks only when the relationships remain simple, labels stay short, and all blocks are necessary for one question. Record the specific reason in the diagram's `density_reason`.
-- More than 6 visible blocks requires a split. Count visible containers, groups, nested children, external actors, and repeated instances. Putting eight children inside one container still exceeds the limit.
-- Prefer at most one arrow per block. More than 6 visible arrows requires a split even when the block count passes. Count repeated messages, parallel steps, and parallel relationships separately.
-- A sequence view stops at 4 lifelines and 8 messages. Beyond that, split the scenario.
-- At most three colors and three shapes per view, each with a declared meaning.
-- Aim for 1–5 words per block title, 1–8 words per block description, and 1–4 per arrow label. Put protocols, conditions, and caveats in adjacent prose unless the section specifically teaches them.
-- Leave a visible gap between an arrow and its label background. The exporter offsets labels through native LikeC4 layout snapshots. Inspect the result at final page size, especially bends, arrowheads, and nearby blocks.
-- Use one level of conceptual detail per view. One parent boundary for orientation is acceptable, but count it. Two nested container levels require another view.
-- Show one relationship meaning or one short scenario at a time. Separate structure, sequence, ownership, and deployment when their combination obscures the question.
+The builder fails on more than 6 visible blocks or 6 arrows in a block view, more than 4 lifelines or 8 messages in a sequence, more than 3 colors or 3 shapes in one view, and a second level of nested containers. Count groups, nested children, external actors, repeated instances, and every step of a `parallel` block.
+
+Prefer 2–4 blocks and at most one arrow per block. Five or six blocks need a specific reason in the diagram's `density_reason`. Aim for 1–5 words per block title, 1–8 per block description, and 1–4 per arrow label; protocols, conditions, and caveats belong in adjacent prose. Show one relationship meaning or one short scenario at a time, at one level of conceptual detail.
 
 Use explicit element and relationship selection. Define a small `index` view so LikeC4 does not auto-create an all-elements overview. Inspect the computed view; includes can expose containers and relationships that the source list does not make obvious.
 
-Choose direction for each graph from its meaning and shape. Start with `LeftRight` for short sequences, handoffs, and peer comparisons; start with `TopBottom` for hierarchies, layers, and branching explanations. Compare rendered alternatives when long labels, branching, or crossings make the first choice awkward. Preserve a familiar direction across related views unless a change improves understanding. For four related blocks, also consider a compact 2×2 arrangement; see the wireframe reference.
+Choose a reading direction per view: `LeftRight` for short sequences, handoffs, and peer comparisons; `TopBottom` for hierarchies, layers, and branching. Compare rendered alternatives when long labels or crossings make the first choice awkward, and keep a familiar direction across related views.
 
 If a view fails, divide it by responsibility, stage, decision, or abstraction level. Preserve dependencies through a familiar boundary and a sentence that names the next section. Repeat the check on each resulting view. Do not remove a dependency merely to pass a count.
 
@@ -82,6 +75,8 @@ Keep each caption and scope inside its graph cell. If content does not fit, enla
 
 ## Write the prose
 
+Read [utils:unslop](../unslop/SKILL.md) and load `knowledgebase:simplified-technical-english`, especially its descriptive-writing chapter, before writing any prose.
+
 For each visual section, provide a short explanation, a graph with caption and scope, and its consequence or connection to the next section. Choose which leads from the page's reading order. Write text-only sections for definitions, caveats, or conclusions when a graph adds no information.
 
 Apply Simplified Technical English's gradual explanation, stable names, active voice, and one topic per paragraph. For English, keep descriptions within 25 words per sentence and paragraphs within six sentences; keep procedural sentences within 20 words. Apply unslop afterward without replacing stable technical names with synonyms. For other languages, preserve these clarity principles without forcing English grammar. Set `language` in the manifest so hyphenation and the fixed labels follow the document's language. Do not claim full ASD-STE100 compliance without checking the controlled dictionary.
@@ -90,7 +85,7 @@ The prose explains why a relationship matters, a condition it depends on, or its
 
 ## Build the deliverable
 
-Read [references/output-contract.md](references/output-contract.md) before creating the manifest or running the exporter. Three runnable manifests exercise the contract with the same project: [assets/example/analysis.json](assets/example/analysis.json) (Progressive, compact grid, paired comparison), [assets/example/mosaic.json](assets/example/mosaic.json) (landscape mosaic of states), and [assets/example/pyramid.json](assets/example/pyramid.json) (Pyramid with cover, sequence view, relationship kinds, deployment view, legend). They demonstrate choices, not mandatory story templates.
+Read [references/output-contract.md](references/output-contract.md) before creating the manifest or running the exporter. It describes the schema, the page plan, and the three runnable manifests under [assets/example/](assets/example/), which demonstrate choices rather than mandatory story templates.
 
 Prepare `analysis.json` and an isolated LikeC4 project. Preserve source references and the outline in the manifest's `sources` and `planning` fields. `audience` and `objective` stay in the working context; use optional `subtitle` for text intended for the cover. Preview and refine the views with the LikeC4 skill.
 

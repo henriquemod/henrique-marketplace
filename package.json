@@ -6,6 +6,7 @@
     "hp": "bin/hp.js"
   },
   "scripts": {
-    "test": "node --test bin/ opencode/ && sh plugins/engineer/hooks/test-prompt-router.sh && sh plugins/spec-guard/hooks/test-push-gate.sh && sh plugins/comment-guardrails/hooks/cg-count-check.sh"
+    "test": "node --test 'bin/**/*.test.js' 'opencode/**/*.test.js' && sh plugins/engineer/hooks/test-prompt-router.sh && sh plugins/spec-guard/hooks/test-push-gate.sh && sh plugins/comment-guardrails/hooks/cg-count-check.sh && npm run test:visual-mental-map",
+    "test:visual-mental-map": "uv run --with 'typst>=0.15,<0.16' --with 'Pillow>=11,<13' --with pymupdf python -m unittest discover -s plugins/utils/skills/visual-mental-map/scripts/tests"
   }
 }
