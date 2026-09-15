@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["typst>=0.15,<0.16", "Pillow>=11,<13"]
+# dependencies = ["typst>=0.15,<0.16", "Pillow>=11,<13", "pymupdf>=1.26,<2"]
 # ///
 """Build a portable Markdown/PDF explanation from prose and a LikeC4 project."""
 
@@ -348,9 +348,10 @@ def build_items(data, diagrams, views, images, legend):
         for order, (cell, (x, y, w, h)) in enumerate(zip(page["cells"], boxes), 1):
             items = []
             for ref in cell["content"]:
+                start = len(items)
                 if ref == "intro":
-                    items.append({"kind": "title", "text": data["title"]})
-                    items.append({"kind": "summary", "paragraphs": list(data["summary"])})
+                    items.append({"kind": "title", "text": data["title"], "ref": ref})
+                    items.append({"kind": "summary", "paragraphs": list(data["summary"]), "ref": ref})
                     continue
                 for kind, value in parts[ref]:
                     if kind == "section":
@@ -379,10 +380,15 @@ def build_items(data, diagrams, views, images, legend):
                     elif kind == "source":
                         items.append({"kind": "source", "id": value["id"], "number": sources[value["id"]],
                                       "title": value["title"], "reference": value["reference"], "url": value.get("url")})
+                for item in items[start:]:
+                    item["ref"] = ref
             cells.append({"order": order, "content": cell["content"], "x": round(x - MARGIN, 3), "y": round(y - MARGIN, 3),
                           "w": round(w, 3), "h": round(h, 3), "box_pt": [round(v, 2) for v in (x, y, w, h)], "items": items})
+        first_ref = page["cells"][0]["content"][0]
+        section = next((s for s in data["sections"] if first_ref.startswith(s["id"] + ".")), None)
         pages.append({"number": number, "orientation": page.get("orientation", "portrait"),
-                      "width": round(width, 3), "height": round(height, 3), "cells": cells})
+                      "width": round(width, 3), "height": round(height, 3), "cells": cells,
+                      "opening": section["title"] if section else None})
     language = data.get("language", "en")
     lang, _, region = language.partition("-")
     title = data["title"]
@@ -453,6 +459,19 @@ def compose_pdf(document, output, font_dir, measure_only=False):
         measured = json.loads(typst.query(str(template), "<cell-layout>", field="value", **options))
     except (RuntimeError, typst.TypstError) as error:
         raise ValueError(f"PDF composition failed: {error}") from error
+    if not measure_only:
+        import pymupdf
+        with pymupdf.open(output / "report.pdf") as pdf:
+            offset = len(pdf) - len(document["pages"])
+            if offset != int(document["cover"]) + int(document["toc"]):
+                raise ValueError("PDF page count differs from the page plan")
+            for plan, page in zip(document["pages"], list(pdf)[offset:]):
+                for word in page.get_text("words"):
+                    for cell in plan["cells"]:
+                        left, top = MARGIN + cell["x"], MARGIN + cell["y"]
+                        if left <= word[0] < left + cell["w"] and top <= word[1] < top + cell["h"]:
+                            if word[2] > left + cell["w"] + 0.5:
+                                raise ValueError(f"Page {plan['number']}, cell {cell['order']}: text exceeds cell width: {word[4]}")
     return measured
 
 
