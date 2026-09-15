@@ -150,7 +150,9 @@ uv run --with 'typst>=0.15,<0.16' --with 'Pillow>=11,<13' --with pymupdf python 
   -s /path/to/visual-mental-map/scripts/tests -v
 ```
 
-They cover the manifest contract, graph and sequence limits, color and shape caps, legend rules, page geometry, rhythm and measure lints, the layout catalogue, figure and source numbering, Markdown mirroring, and the Typst template's overflow and label failures. They do not replace a real LikeC4 export or reading the PDF.
+From the marketplace root, `npm run test:visual-mental-map` runs the same suite, and `npm test` includes it.
+
+They cover the manifest contract, graph and sequence limits, color and shape caps, nesting depth, single use of each view, legend rules, page geometry, rhythm and measure lints, the layout catalogue, arrow-label clearance, figure and source numbering, Markdown escaping and mirroring, the shipped example manifests, and the Typst template's overflow and label failures. They do not replace a real LikeC4 export or reading the PDF.
 
 ## Older manifests
 

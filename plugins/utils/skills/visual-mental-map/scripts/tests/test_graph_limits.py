@@ -28,6 +28,13 @@ class GraphLimits(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "7 arrows"):
             check_view({"nodes": nodes("client", "server"), "edges": edges(7)}, {"view": "retry"})
 
+    def test_rejects_a_container_nested_inside_another_container(self):
+        view_nodes = [{"id": "shop", "title": "Shop", "level": 0},
+                      {"id": "orders", "title": "Orders", "level": 1},
+                      {"id": "basket", "title": "Basket", "level": 2}]
+        with self.assertRaisesRegex(ValueError, "nested containers"):
+            check_view({"nodes": view_nodes, "edges": []}, {"view": "shop"})
+
     def test_requires_a_specific_reason_for_five_blocks(self):
         with self.assertRaisesRegex(ValueError, "density_reason"):
             check_view({"nodes": nodes("accept", "pay", "pack", "dispatch", "notify"), "edges": []}, {"view": "order"})

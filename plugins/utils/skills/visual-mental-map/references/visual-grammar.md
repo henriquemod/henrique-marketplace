@@ -106,7 +106,7 @@ Warn:
 - an icon beside a one-word title
 - five or six blocks, which also require `density_reason`
 
-Count: a group is one block; every step in a `parallel` block is one arrow.
+Count: a group is one block; every step in a `parallel` block is one arrow. A group's tint counts toward the three-color limit, because the reader still has to decode it, but its rectangle does not count toward the three-shape limit. Give a group a color already used in the view unless the boundary itself is the thing carrying the meaning.
 
 ## Which view for which question
 

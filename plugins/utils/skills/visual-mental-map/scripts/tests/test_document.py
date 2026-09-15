@@ -67,6 +67,16 @@ class Numbering(unittest.TestCase):
         document, _ = self.items(manifest())
         self.assertEqual((document["lang"], document["region"], document["labels"]["figure"]), ("pt", "BR", "Figura"))
 
+    def test_markdown_escapes_punctuation_so_plain_prose_renders_literally(self):
+        data = manifest()
+        data["sections"][0]["paragraphs"] = ["Pass *args and _kwargs_ to handler[0] <config>."]
+        document, _ = self.items(data)
+
+        write_markdown(document, self.images)
+
+        text = (self.images / "report.md").read_text(encoding="utf-8")
+        self.assertIn(r"Pass \*args and \_kwargs\_ to handler\[0\] \<config\>.", text)
+
     def test_markdown_carries_figure_numbers_and_numbered_sources_in_the_same_order(self):
         document, _ = self.items(dict(manifest(), style="pyramid"))
         write_markdown(document, self.images)
