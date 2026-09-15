@@ -1,0 +1,47 @@
+{
+  "schema_version": 2,
+  "title": "Where to add a dispatch effect",
+  "audience": "Shop engineers who already know checkout, payment confirmation, and event handlers",
+  "objective": "Identify the ordering constraint for a new dispatch effect without reteaching checkout.",
+  "project": "project",
+  "style": "pyramid",
+  "summary": [
+    "Place the new dispatch effect after payment confirmation. Before connecting a handler, check how it handles duplicate events; the model establishes ordering, not delivery guarantees."
+  ],
+  "sections": [
+    {
+      "id": "gate",
+      "title": "The release condition",
+      "source_refs": ["model"],
+      "diagram": {
+        "view": "confirmed",
+        "alt": "Confirm payment releases Pack order.",
+        "caption": "Packing waits for confirmed payment in this illustrative success path. Retries and refunds are not modeled."
+      }
+    }
+  ],
+  "sources": [
+    {
+      "id": "model",
+      "title": "Illustrative shop model",
+      "reference": "assets/project/model.c4, confirmed view. This example is not evidence about a production system."
+    }
+  ],
+  "pages": [
+    {
+      "columns": [1, 3, 1],
+      "rows": [1.5, 3, 0.8],
+      "cells": [
+        {"row": 0, "column": 1, "content": ["intro", "gate.text"]},
+        {"row": 1, "column": 1, "content": ["gate.diagram"]},
+        {"row": 2, "column": 1, "content": ["sources"]}
+      ]
+    }
+  ],
+  "planning": {
+    "style": "Inferred Pyramid because the reader must place a new effect.",
+    "assumed_knowledge": "Checkout, payment confirmation, event handlers. No definitions or generic shop boundary diagram.",
+    "deletion_review": "The summary gives the implementation consequence and unresolved delivery risk. The figure shows the release condition; its caption carries the scenario limit. Separate explanation, scope, and recap would repeat these points.",
+    "page_choices": "A centered column keeps the short answer, figure, and source together. A side-by-side opener would separate the heading from the figure and leave a mostly empty prose cell. Review information gained, not a target page count."
+  }
+}

@@ -11,7 +11,7 @@ import unittest
 import pymupdf
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from build_output import build_items, compose_pdf, FONTS, measure_bundle, print_cell_summary, write_layout_report
+from build_output import build_items, compose_pdf, FONTS, measure_bundle, print_cell_summary, write_layout_report, write_markdown
 from test_compose import document
 from test_manifest import manifest
 
@@ -25,6 +25,49 @@ class BuildIteration(unittest.TestCase):
         self.data = manifest()
         self.manifest.write_text(json.dumps(self.data))
         self.output = self.root / "output"
+
+    def test_caption_only_figures_measure_and_render_without_an_empty_limits_label(self):
+        self.data["style"] = "imrad"
+        del self.data["sections"][0]["paragraphs"]
+        del self.data["sections"][0]["diagram"]["scope"]
+        self.data["sections"][0]["diagram"]["caption"] = "Payment releases packing. Success path only."
+        self.manifest.write_text(json.dumps(self.data))
+
+        measure_bundle(self.manifest, self.output)
+        doc = json.loads((self.output / "assets" / "document.json").read_text())
+        from PIL import Image
+        images = self.output / "assets" / "images"
+        images.mkdir()
+        Image.new("RGB", (800, 500), "white").save(images / "payment.png")
+        measured = compose_pdf(doc, self.output, FONTS)
+        write_markdown(doc, self.output)
+
+        with pymupdf.open(self.output / "report.pdf") as pdf:
+            text = pdf[0].get_text()
+        markdown = (self.output / "report.md").read_text()
+        self.assertIn("Figure 1. Payment releases packing. Success path only.", text)
+        self.assertIn("**Figure 1.** Payment releases packing. Success path only.", markdown)
+        self.assertNotIn("Limits:", text)
+        self.assertNotIn("Limits", markdown)
+        self.assertIn("Confirm payment", text)
+        layout = json.loads((self.output / "assets" / "page-layout.json").read_text())
+        self.assertEqual(layout[0]["cells"][1]["text_height_pt"], round(measured[1]["text_height_pt"], 2))
+
+    def test_separate_scope_still_prints_as_limits_when_supplied(self):
+        self.data["style"] = "imrad"
+        self.manifest.write_text(json.dumps(self.data))
+        measure_bundle(self.manifest, self.output)
+        doc = json.loads((self.output / "assets" / "document.json").read_text())
+        from PIL import Image
+        images = self.output / "assets" / "images"
+        images.mkdir()
+        Image.new("RGB", (800, 500), "white").save(images / "payment.png")
+        compose_pdf(doc, self.output, FONTS)
+        write_markdown(doc, self.output)
+
+        with pymupdf.open(self.output / "report.pdf") as pdf:
+            self.assertIn("Limits: Success only.", pdf[0].get_text())
+        self.assertIn("*Limits:* Success only.", (self.output / "report.md").read_text())
 
     def test_cover_prints_subtitle_and_date_without_working_context(self):
         self.data.update(cover=True, subtitle="Where effects may start", date="September 2026")

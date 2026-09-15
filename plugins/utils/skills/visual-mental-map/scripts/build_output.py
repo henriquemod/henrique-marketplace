@@ -127,7 +127,7 @@ def validate_manifest(data):
             raise ValueError(f"Duplicate section ID: {section['id']}")
         section_ids.add(section["id"])
         require_text(section.get("title"), "section.title")
-        text_list(section.get("paragraphs"), "section.paragraphs", required=True)
+        text_list(section.get("paragraphs", []), "section.paragraphs", required=section.get("diagram") is None)
         text_list(section.get("bullets", []), "section.bullets")
         text_list(section.get("source_refs", []), "section.source_refs")
         if set(section.get("source_refs", [])) - source_ids:
@@ -140,8 +140,10 @@ def validate_manifest(data):
             if not isinstance(diagram, dict):
                 raise ValueError("section.diagram must be an object")
             identifier(diagram.get("view"), "diagram.view")
-            for key in ("alt", "caption", "scope"):
+            for key in ("alt", "caption"):
                 require_text(diagram.get(key), f"diagram.{key}")
+            if "scope" in diagram:
+                require_text(diagram["scope"], "diagram.scope")
             diagrams.append(diagram)
     if not diagrams:
         raise ValueError("A visual mental map needs at least one LikeC4 diagram")
@@ -369,7 +371,7 @@ def build_items(data, diagrams, views, images, legend):
                         items.append({"kind": "figure", "view": value["view"], "number": figure,
                                       "image": f'/assets/images/{value["view"]}.png', "px": px,
                                       "native_label_h": smallest_label_height(view),
-                                      "alt": value["alt"], "caption": value["caption"], "scope": value["scope"]})
+                                      "alt": value["alt"], "caption": value["caption"], "scope": value.get("scope", "")})
                     elif kind == "legend":
                         items.append({"kind": "legend", **legend})
                     elif kind == "sources_title":
@@ -414,9 +416,10 @@ def write_markdown(document, output):
                 elif kind == "citations":
                     lines.append(" ".join(f"[\\[{r['number']}\\]](#source-{r['number']})" for r in item["refs"]))
                 elif kind == "figure":
-                    scope = f"*{md_text(labels['limits'])}:* {md_text(item['scope'])}" if style == "imrad" else md_text(item["scope"])
                     lines.extend([f'![{md_text(item["alt"])}](assets/images/{item["view"]}.png)',
-                                  f"**{md_text(labels['figure'])} {item['number']}.** {md_text(item['caption'])}", scope])
+                                  f"**{md_text(labels['figure'])} {item['number']}.** {md_text(item['caption'])}"])
+                    if item["scope"]:
+                        lines.append(f"*{md_text(labels['limits'])}:* {md_text(item['scope'])}" if style == "imrad" else md_text(item["scope"]))
                 elif kind == "takeaway":
                     lines.append("> " + md_text(item["text"]))
                 elif kind == "bridge":

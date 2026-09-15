@@ -51,15 +51,15 @@ Optional root fields:
 - `date`: free text shown on the cover.
 - `sources`, `planning`: as below.
 
-Each section has a unique `id`, a `title`, and a non-empty `paragraphs` array. IDs begin with a letter and contain letters, digits, underscores, or hyphens. Optional fields are `bullets`, `diagram`, `takeaway`, `bridge`, and `source_refs`. Source references name IDs in the root `sources` array and render as numbered markers. A bridge connects to the next question.
+Each section has a unique `id` and a `title`. IDs begin with a letter and contain letters, digits, underscores, or hyphens. `paragraphs` is a non-empty array for text-only sections; sections with a diagram may omit it or use `[]` when the caption carries the explanation. Array entries must still be non-empty strings. Optional fields are `bullets`, `diagram`, `takeaway`, `bridge`, and `source_refs`. Source references name IDs in the root `sources` array and render as numbered markers. Add a takeaway or bridge only for a new consequence or a connection the reader needs.
 
-Each diagram has non-empty strings `view`, `alt`, `caption`, and `scope`. `view` is an exact LikeC4 view ID and appears only once in the document. `alt` describes the image for Markdown readers. `caption` states what the graph teaches; the builder prefixes it with the figure number. `scope` names assumptions, exclusions, or deferred details; in the IMRaD style it is labeled as limits.
+Each diagram has non-empty strings `view`, `alt`, and `caption`. `view` is an exact LikeC4 view ID and appears only once in the document. `alt` describes the image for Markdown readers. `caption` states what the graph teaches; the builder prefixes it with the figure number. Optional `scope` must be non-empty when supplied. Use it for assumptions, exclusions, or deferred details not already stated beside the figure; in the IMRaD style it is labeled as limits. Omission produces no scope line or empty limits label in either output. Material qualifications must remain in the caption or adjacent prose even when `scope` is omitted.
 
 Set `density_reason` for block views with five or six visible blocks. Optional `grid` specifies two rows of two computed node IDs for a compact graph; see [page-wireframes.md](page-wireframes.md#choose-the-graph-shape-for-its-cell). Sequence views accept neither.
 
 A source has unique `id`, `title`, and `reference` strings. Optional `url` must use HTTP or HTTPS; put local paths in `reference`. Sources are numbered in array order.
 
-`planning` archives the outline, the style choice and its reason, the two page plans compared, assumptions, and deferred details. It is not rendered.
+`planning` archives the outline, the style choice and its reason, the two page plans compared, assumed knowledge, deletion decisions, and deferred details. It is not rendered. Keep diagnostic notes here when only the author needs them; link separate supporting material when readers need the evidence. Keep decision-changing caveats and source citations in the main document.
 
 ## Page plan
 
@@ -76,8 +76,8 @@ Content references:
 | Reference | Included content |
 | --- | --- |
 | `intro` | Document title and summary |
-| `<section-id>.text` | Section heading, paragraphs, bullets, and citation markers |
-| `<section-id>.diagram` | One numbered figure with its caption and scope |
+| `<section-id>.text` | Section heading, any paragraphs or bullets, and citation markers; still required without paragraphs |
+| `<section-id>.diagram` | One numbered figure with its caption and optional scope |
 | `<section-id>.after` | Takeaway and bridge, when present |
 | `legend` | Legend of kinds used, when `legend` is true |
 | `sources` | Sources heading and numbered list, when present |
@@ -99,6 +99,8 @@ Each cell can have at most one graph. Prose can share a graph cell; the builder 
 ```
 
 Three runnable manifests share the [example project](../assets/example/project/model.c4): [analysis.json](../assets/example/analysis.json) (Progressive, a compact grid and a paired comparison), [mosaic.json](../assets/example/mosaic.json) (a landscape mosaic of one-block states), and [pyramid.json](../assets/example/pyramid.json) (Pyramid with cover, a sequence view, relationship kinds, a deployment view, and a legend). They demonstrate layout and vocabulary choices, not mandatory story templates.
+
+[experienced.json](../assets/example/experienced.json) uses the same project for shop engineers placing a new dispatch effect. It omits generic checkout definitions and the boundary overview. The summary adds the implementation consequence and delivery risk; the figure caption carries the release condition and scenario limit, without separate paragraphs, scope, or recap. Review what each adds for that audience, not its length.
 
 ## LikeC4 project
 
@@ -134,6 +136,8 @@ The PDF contains the optional cover and contents pages followed by exactly the p
 `document.json` is what Typst drew: every item in every cell with its geometry in points, figure numbers, label heights, legend entries, and labels. `assets/typst/report.typ` is the template that drew it, copied for reproducibility. `quality.json` records computed counts, colors, shapes, warnings, final graph dimensions, page assignment, the smallest label-box estimate, and the document-level legend and warnings. `page-layout.json` records cell rectangles, text height, image size, used-height fractions, smallest label estimates, and the page lints for rhythm and measure. Cells under 45% use trigger a warning except those containing only `.after` parts. `wireframes/` shows planned cell boundaries and reading order.
 
 Text overflow fails. A graph label-box estimate below 14 points fails; enlarge or merge cells, reflow the graph, or split the explanation. The estimate uses the PNG dimensions, the exporter's 2× pixel ratio, and the drawn size; it is a proxy for readable type, not proof of actual font size. Inspect captions, labels, connectors, and page balance at normal reading size. A passing metric alone is not visual QA.
+
+`quality.json` does not certify relevance or appropriate reading depth. Before page planning and again on the rendered document, remove paragraphs and diagrams whose deletion loses no needed information for this audience. Preserve source attribution and material caveats. Do not turn word, paragraph, or page counts into semantic pass/fail thresholds.
 
 Render all pages outside the bundle:
 
