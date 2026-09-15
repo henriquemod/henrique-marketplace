@@ -4,7 +4,7 @@ description: Turn a dense explanation into a readable visual paper with small Li
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza
-  version: 2.3.0
+  version: 2.4.0
 ---
 
 # Visual mental map
@@ -51,7 +51,7 @@ Keep research depth separate from reading depth. Put diagnostic details and seco
 
 Read [references/visual-grammar.md](references/visual-grammar.md) before writing the specification. Shape says what kind of thing: people, interfaces, data at rest, queues, artifacts. Color says ownership, phase, or state, one of those per document. Line style and arrowhead say the nature of a relationship, declared as relationship kinds. A view `group` draws a boundary the reader must see. `multiple` says "many of these". Icons name a technology and never replace a title.
 
-Declare every element, deployment node, and relationship kind in the specification with a short `notation`. Set `legend: true` in the manifest when the document uses more than one shape or any relationship kind, and place the `legend` part, usually on the closing page. The builder draws the legend from the kinds actually shown and fails when one lacks a notation.
+Declare every element, deployment node, and relationship kind in the specification with a short `notation`. Set `legend: "local"` in new manifests when symbols need a key. The builder places reader-facing notation beside the first figure that introduces each appearance, measures the key inside that figure block, and warns when later figures require looking back. Set `diagram.repeat_legend: true` when the later figure needs its own key. Use one consistent meaning per symbol; inspect appearance-change warnings. The legacy document-wide `legend: true` remains available for archived manifests.
 
 Use the view type the question needs: an element view for parts and boundaries, a block dynamic view with numbered steps for a scenario, `variant sequence` for one ordered exchange of up to four lifelines and eight messages, a deployment view for where things run. Sequence participants need `size sm` inside the view and three lifelines already need a landscape page; deployment views with zones need a full portrait page. The grammar reference has the label arithmetic.
 
@@ -71,13 +71,15 @@ If a view fails, divide it by responsibility, stage, decision, or abstraction le
 
 ## Compose pages a reader enjoys
 
-Read [references/page-wireframes.md](references/page-wireframes.md) before composing pages. Treat the printable page as a grid of cells. Allocate prose, graphs, captions, transitions, legend, and sources to cells before final graph layout. Apply the six composition principles: a text measure of 45 to 75 characters, a different grid on consecutive pages, one dominant element per page, the figure where the eye lands after its question, planned whitespace, and a layout that matches the section's role.
+Read [references/page-wireframes.md](references/page-wireframes.md) before composing pages. Treat the printable page as a grid of cells. Allocate prose, graphs, captions, transitions, legend, and sources to cells before final graph layout. Apply the six composition principles: a text measure of 45 to 75 characters, page rhythm appropriate to the explanation, one dominant element per page, the figure where the eye lands after its question, planned whitespace, and a layout that matches the section's role.
 
 Start from the layouts in `assets/layouts.json`, whose sheet is `assets/wireframe-patterns.svg`: openers, sidebars, margin notes, zigzags, step ladders, comparisons, mosaics, full-page figures, tall figures, two-column essays, and a closing column. `spine-opener` puts the introduction and first explanation beside a tall three- or four-block vertical chain. Copy a page object, rename its placeholder section IDs, and adjust track weights to the measured content. They are starting geometry, not templates to reproduce; a document that uses the same layout on every page has not been composed.
 
 Draft two different page plans for the outline, preview both with `scripts/wireframes.py`, read the rhythm and measure lints it prints, pick one, and record why in `planning.page_choices`. Then compare each graph's horizontal, vertical, and compact alternatives at its allocated size. Do not combine unrelated lessons to fill a grid.
 
-Keep each caption and any separate scope inside its graph cell. If content does not fit, enlarge or merge its cells, revise the graph shape, shorten redundant prose, or move a coherent lesson to another planned page. Preserve useful content. Do not let pagination break the wireframe or shrink text to make it fit.
+Declare `groups` with a reader-facing name and the content references that form each coherent explanation. Python validates membership; Typst measures a fresh-page candidate at the member cells’ width. Keep each caption, scope, and local key inside its figure block. Rebalance excess gaps and cell allocation first. Move a fitting explanation intact to a fresh page when necessary. For longer explanations, split at a meaningful boundary. The agent chooses these boundaries from the content; the script does not infer meaning or rewrite prose. Keep readable type and consistent spacing.
+
+Use the shared renderer for every block. Do not patch exported PDFs or per-report templates to silence diagnostics. Standard sizes and spacing belong to the renderer. Editorial limits produce measured warnings, not automatic content rejection. Structural errors stop a full build; warnings leave a reviewable artifact so the agent can revise the plan or accept an exception for a stated reason.
 
 ## Write the prose
 
@@ -97,17 +99,17 @@ Prepare `analysis.json` and an isolated LikeC4 project. Preserve source referenc
 
 Use `build_output.py --measure-only` to measure wrapped prose before exporting diagrams. Add `--model /path/to/previous/assets/model.json` to size placeholders from a previous build. Read the per-cell summary and adjust the plan from measured heights, not character counts. A cached full build is also fast enough for direct iteration; measurement alone does not prove graph readability.
 
-Run [scripts/build_output.py](scripts/build_output.py) as the final construction step. It validates the project, exports computed views and PNGs through LikeC4, checks block, arrow, lifeline, color, shape, nesting, and legend rules, computes the page geometry, and composes `report.pdf` with Typst from `scripts/typst/report.typ` and `report.md` from the same items. It rejects overlapping cells, missing content, text overflow, and graph label boxes below its readability threshold. It copies the manifest, the LikeC4 source, the drawn `document.json`, and the template under `assets/` for reproducibility. The Python code and the template assemble the document; they never draw a substitute graph.
+Run [scripts/build_output.py](scripts/build_output.py) as the final construction step. It validates the project, exports computed views and PNGs through LikeC4, checks block, arrow, lifeline, color, shape, nesting, and legend rules, computes the page geometry, and composes `report.pdf` with Typst from `scripts/typst/report.typ` and `report.md` from the same items. It rejects overlapping cells, missing content, text overflow, and graph label boxes below its readability threshold. It also writes per-block and explanation-group measurements, structured diagnostics, and a review file. It copies the manifest, the LikeC4 source, the drawn `document.json`, and the template under `assets/` for reproducibility. The Python code and the template assemble the document; they never draw a substitute graph.
 
 Use a fresh output folder, normally `output/visual-mental-map/<topic>/`. The script refuses an existing destination. If revising, generate to another folder until review passes; preserve the previous output.
 
-Render the PDF pages with `pdftoppm` and inspect every page and graph at normal reading size. Read `assets/quality.json` and `assets/page-layout.json` and resolve warnings. Compare the finished pages with `assets/wireframes/`. Check clipped text, tiny labels, label backgrounds touching connectors, ambiguous arrow crossings, detached captions, excessive blank space, repeated grids, running headers, the legend against the figures, broken links, and continuity between sections. Aim for diagram labels at least 10 points at final page size. Counts alone do not prove readability.
+Render the PDF pages with `pdftoppm` or PyMuPDF and inspect every page and graph at normal reading size. Read `assets/diagnostics.json`, `assets/page-layout.json`, and `assets/group-layout.json`. For each warning, revise the input and rebuild, or fill its reason in `assets/review.json`. Record what the visual inspection checked. Run `scripts/document_quality.py OUTPUT --review OUTPUT/assets/review.json`; delivery requires its ready verdict. Reasons apply only to the current rendered artifacts. A changed PDF, Markdown, or measured document requires a fresh review; measurement-only output cannot pass delivery review. Compare the finished pages with `assets/wireframes/`. Check clipped text, tiny labels, label backgrounds touching connectors, ambiguous arrow crossings, detached captions, excessive blank space, repeated grids, running headers, the legend against the figures, broken links, and continuity between sections. Aim for diagram labels at least 10 points at final page size. Counts alone do not prove readability.
 
 Repeat the deletion pass on the rendered document, including captions and transitions. Check what each paragraph and diagram adds for the stated audience, whether known concepts slipped back in, and whether conclusions repeat. Preserve sources and material caveats; rebuild if cuts change the page plan. A clean `quality.json` checks layout and graph rules, not semantic relevance.
 
 If a graph is unreadable, revise its decomposition or layout and run the script again. Do not shrink labels or rely on reader zoom. After three unsuccessful layout revisions for the same view, change the decomposition. If source information or a tool failure prevents completion, report the precise blocker and preserve the inputs; do not claim the PDF or QA passed.
 
-Finish only when the page count matches the plan, all cells pass visual review, both files exist, images resolve locally in the Markdown, the PDF displays them correctly, and the story answers the original question in the chosen style. Link the Markdown, PDF, and output folder. Keep the chat response short; the explanation belongs in the document.
+Finish only when the page count matches the plan, all cells pass visual review, `assets/review-status.json` records ready for the current artifacts, both files exist, images resolve locally in the Markdown, the PDF displays them correctly, and the story answers the original question in the chosen style. Link the Markdown, PDF, and output folder. Keep the chat response short; the explanation belongs in the document.
 
 ## Examples
 

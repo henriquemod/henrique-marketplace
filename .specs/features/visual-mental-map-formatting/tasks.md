@@ -48,7 +48,7 @@ Commit: `feat(utils): place diagram keys beside their first use`
 
 ### Skill workflow and rendered example
 
-Status: pending
+Status: complete
 Depends on: Local legend placement
 Where: SKILL.md, references/output-contract.md, references/page-wireframes.md, assets/example/experienced.json, plugin manifest, and feature verification records.
 Tests: Existing example validation, full suite, skill validation, real example export and page inspection.
@@ -108,3 +108,9 @@ All five added local-key tests pass. Temporary faults for internal names, repeat
 | relationship keys use the color drawn in the current figure | scripts/tests/test_local_legends.py:107, `self.assertEqual([r['color'] for r in figure['key']['relationships']], ['#b45309'])` | Yes |
 
 Each assertion maps to local diagram keys in the spec. Real PDF and Markdown output prove placement and reader-facing notation; dictionary checks prove the chosen appearance.
+
+## Workflow verification
+
+The skill validator passes. The full regression suite passes 92 tests, up from 65 before the feature, with none skipped or deleted. The experienced-reader manifest exported through real LikeC4 into `output/visual-mental-map/formatting-example`; its one-page PDF was rendered and inspected. Its diagnostics contain no warnings and the review command records ready after the visual inspection. The example demonstrates one coherent group, natural heading spacing, a measured local key, and the source in the same column.
+
+The updated output contract documents the executable defaults and limits. The plugin version is 0.13.0; the skill version is 2.4.0. Independent feature verification follows the implementation commits.

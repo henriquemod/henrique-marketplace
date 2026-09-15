@@ -4,7 +4,7 @@ Use a quiet editorial grid. Divide the page into cells, merge cells into text ba
 
 ## Page vocabulary
 
-A4 pages have 48-point margins, 16-point gutters, and 6-point cell padding. The running header and page number sit in the margins, outside the cells. Typography is fixed: Source Serif 4 at 10.5 points with 15-point leading for prose, Inter for the 23-point title, 14-point section headings, 9.5-point captions, legend, and callout labels. Do not change these sizes to force a fit; change the cells.
+A4 pages have 48-point margins, 16-point gutters, and 6-point cell padding. The running header and page number sit in the margins, outside the cells. Typography uses Source Serif 4 at 10.5 points with 0.42em added leading for prose, Inter for the 23-point title, 14-point section headings, 9.5-point captions, and 9-point legend text. Headings are left aligned without hyphenation; prose, lists, and references use natural word spacing. The renderer places explicit gaps: 6 points between normal blocks and after section headings, 12 after the document title, 14 before a new section, 4 between bullets, 3 before citations, and 8 before takeaways. The first block has no leading gap. Do not change these sizes to force a fit; change the cells.
 
 Track weights shape the grid: `[1, 2]` gives the second column twice the usable width; `[1.2, 3, 0.8]` makes a short band, a tall panel, and a footer band. A span includes the gutters between the tracks it spans. Every page can have its own tracks and orientation.
 
@@ -16,7 +16,7 @@ A cell groups content the reader should read together. A text cell can hold seve
 2. **Rhythm.** Two consecutive pages with the same grid read as a template. Alternate dense and open pages; alternate figure-left and figure-right; follow a full-page figure with a text-heavy page (Jan White, *Editing by Design*). The builder warns on an identical grid signature on consecutive pages.
 3. **One dominant element per page.** The eye needs somewhere to land first: the hero figure, the answer box, or the section heading. Two equal figures are a comparison, which is one element. Three equal figures are a list; make one larger or split the page.
 4. **The figure sits where the eye lands after its question.** Reading gravity runs top-left to bottom-right. A graph before its interpretation is allowed and often better: the reader sees the shape, then reads why (Tufte on integrating evidence with text). A caption belongs to its figure, in the same cell, never in another column.
-5. **Whitespace is planned.** An empty cell at the end of a closing column is a rest. An empty half page after a small figure is a mistake in row weights. The builder flags cells under 45% used, except cells containing only `.after` parts, whose takeaway and bridge leave margin space by design.
+5. **Whitespace is planned.** An empty cell at the end of a closing column is a rest. An empty half page after a small figure is a mistake in row weights. The builder flags cells under 45% used, except cells containing only `.after` parts, whose takeaway and bridge leave margin space by design. A measured gap over 36 points before the next aligned cell also warns. Review both neighboring blocks before accepting that gap.
 6. **Layout follows the section's role.** Opening pages orient; teaching pages pair one figure with its prose; comparison pages set figures side by side under one question; closing pages narrow the column and slow the reader. The catalogue tags each layout with a role.
 
 Sources: Robert Bringhurst, *The Elements of Typographic Style*, section 2.1.2; Matthew Butterick, *Practical Typography*, "Line length"; WCAG 2.1 success criterion 1.4.8; Josef Müller-Brockmann, *Grid Systems in Graphic Design*; Timothy Samara, *Making and Breaking the Grid*; Edward Tufte, *Beautiful Evidence* and the Tufte-LaTeX side-note convention; Jan V. White, *Editing by Design*.
@@ -59,7 +59,7 @@ Read the SVGs as a reader would: where does the eye land, does each page have on
 1. Write the section questions and rough prose. Assign every content part to a page cell through `pages` in the [output contract](output-contract.md).
 2. Generate the SVG wireframes and read the lints.
 3. Run `build_output.py --measure-only` for actual wrapped text heights. Supply `--model` from a previous build for graph placeholder dimensions; without it, graph fit is provisional. Then export graph candidates.
-4. Run the builder. It measures wrapped text in Typst, reserves caption height and any separate scope height, and fits the graph in the remaining rectangle without stretching it. Overflow fails; a label box under 14 points fails. Neither creates an unplanned page.
+4. Run the builder. It measures wrapped text in Typst, reserves caption height and any separate scope height, and fits the graph in the remaining rectangle without stretching it. Overflow fails; a label box under 14 points fails. Neither creates an unplanned page. `page-layout.json` contains every block’s reference, kind, width, height, offset, and gap. `group-layout.json` contains measured fresh-page candidates for declared explanations.
 5. Render the PDF and compare every page with `assets/wireframes/`. Use `assets/page-layout.json` to find sparse cells and `assets/quality.json` for actual graph dimensions. Revise row weights, spans, or content placement, then rebuild to a fresh folder.
 
 ## Choose the graph shape for its cell
@@ -86,3 +86,13 @@ The builder repositions those four nodes and routes their existing edges in a na
 ## Final paper check
 
 Read the PDF at normal size, including the cover, the legend, and the sources. Check aligned cell edges, consistent type, one dominant element per page, captions beside the right figure, running headers naming the right section, and no cell outlines in the paper. Then follow the narrative across cell boundaries: the next block must answer the next question, not merely occupy the next empty rectangle.
+
+## Explanation groups and editorial warnings
+
+Declare which content parts belong together in `groups`; see the output contract. Groups do not replace page cells and do not force pagination. They express a relationship the agent understands so the renderer can measure it.
+
+A group candidate stacks its content in document reading order at the widest member cell width, capped by the narrowest member page body. Typography and gaps are the same as the actual page. Figures use the smallest size that meets the label threshold, capped by the available width and native size. The measurement includes captions and local keys. This is one concrete candidate, not a search over every possible grid. A failed candidate does not prove that all layouts fail. Replan or split based on the explanation.
+
+Diagnostics report split groups with their page numbers and measured dimensions. Large text blocks above 40% of usable page height and headings above three measured lines warn without rewriting or rejecting their content. These thresholds ask for judgment; they do not authorize removing qualifications, shrinking text, or filling whitespace with unrelated material.
+
+Record an accepted exception’s specific reason in the generated review file. A final page with planned whitespace is different from an empty band separating a figure from its explanation. The review command checks that every warning has a reason and that the review belongs to the current artifacts; visual inspection still belongs to the agent.

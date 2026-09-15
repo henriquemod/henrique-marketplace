@@ -12,7 +12,9 @@
     {
       "id": "gate",
       "title": "The release condition",
-      "source_refs": ["model"],
+      "source_refs": [
+        "model"
+      ],
       "diagram": {
         "view": "confirmed",
         "alt": "Confirm payment releases Pack order.",
@@ -29,12 +31,25 @@
   ],
   "pages": [
     {
-      "columns": [1, 3, 1],
-      "rows": [1.5, 3, 0.8],
+      "columns": [
+        1,
+        5,
+        1
+      ],
+      "rows": [
+        1
+      ],
       "cells": [
-        {"row": 0, "column": 1, "content": ["intro", "gate.text"]},
-        {"row": 1, "column": 1, "content": ["gate.diagram"]},
-        {"row": 2, "column": 1, "content": ["sources"]}
+        {
+          "row": 0,
+          "column": 1,
+          "content": [
+            "intro",
+            "gate.text",
+            "gate.diagram",
+            "sources"
+          ]
+        }
       ]
     }
   ],
@@ -42,6 +57,17 @@
     "style": "Inferred Pyramid because the reader must place a new effect.",
     "assumed_knowledge": "Checkout, payment confirmation, event handlers. No definitions or generic shop boundary diagram.",
     "deletion_review": "The summary gives the implementation consequence and unresolved delivery risk. The figure shows the release condition; its caption carries the scenario limit. Separate explanation, scope, and recap would repeat these points.",
-    "page_choices": "A centered column keeps the short answer, figure, and source together. A side-by-side opener would separate the heading from the figure and leave a mostly empty prose cell. Review information gained, not a target page count."
-  }
+    "page_choices": "One centered column keeps the answer, release condition, figure, local key, and source together. A single measured cell avoids fixed row gaps between the explanation and figure."
+  },
+  "legend": "local",
+  "groups": [
+    {
+      "name": "Where the dispatch effect belongs",
+      "content": [
+        "intro",
+        "gate.text",
+        "gate.diagram"
+      ]
+    }
+  ]
 }
