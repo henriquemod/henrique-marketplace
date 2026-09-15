@@ -39,7 +39,7 @@ Commit: `feat(utils): measure explanation groups and review layout warnings`
 
 ### Local legend placement
 
-Status: pending
+Status: complete
 Depends on: Measured diagnostics and review
 Where: scripts/build_output.py, scripts/wireframes.py, scripts/document_quality.py, scripts/typst/report.typ, scripts/tests/test_local_legends.py.
 Tests: First-use and repeated keys, distant keys, changed appearances, notation-only PDF and Markdown.
@@ -94,3 +94,17 @@ The 17 added tests map to measured editorial diagnostics and its listed input/re
 | measurement only cannot be certified as deliverable | scripts/tests/test_document_quality.py:182, `self.assertRaisesRegex(ValueError, 'full build')` | Yes |
 
 All tests assert the named spec outcome. Unit validation checks stay below the renderer; fit and PDF review tests cross the real Typst and filesystem boundaries.
+
+## Local legend verification
+
+All five added local-key tests pass. Temporary faults for internal names, repeated first-use keys, ignored repetition, hidden appearance changes, and incorrect relationship colors were killed by their matching tests.
+
+| Behavior and requirement | Assertion evidence | Keep |
+| --- | --- | --- |
+| first use key is inside the figure block and uses notation | scripts/tests/test_local_legends.py:55, `self.assertEqual(figure['key']['elements'][0]['shape'], 'document')`; scripts/tests/test_local_legends.py:61, `self.assertGreater(key.y0, caption.y1)`; scripts/tests/test_local_legends.py:62, `self.assertLess(key.y1, 794)`; scripts/tests/test_local_legends.py:63, `self.assertNotIn('internalWorkflowKind', text)`; scripts/tests/test_local_legends.py:65, `self.assertIn('Workflow controlled by the main branch', markdown)`; scripts/tests/test_local_legends.py:66, `self.assertNotIn('internalWorkflowKind', markdown)`; scripts/tests/test_local_legends.py:70, `self.assertGreater(measured[1]['text_height_pt'], without[1]['text_height_pt'])`; scripts/tests/test_local_legends.py:58, `self.assertIn('Workflow controlled by the main branch', text)` | Yes |
+| reused symbols on a later page warn without repeating the key | scripts/tests/test_local_legends.py:76, `self.assertNotIn('key', figure)`; scripts/tests/test_local_legends.py:78, `self.assertEqual(warning['page'], 2)`; scripts/tests/test_local_legends.py:79, `self.assertEqual(warning['content'], ['later.diagram'])` | Yes |
+| explicit repetition uses only the current figures symbols | scripts/tests/test_local_legends.py:87, `self.assertIn('key', figure)`; scripts/tests/test_local_legends.py:88, `self.assertEqual([e['notation'] for e in figure['key']['elements']], ['Workflow controlled by the main branch'])`; scripts/tests/test_local_legends.py:89, `self.assertNotIn('Legend requires looking back', [d['message'] for d in report['diagnostics']])` | Yes |
+| a changed appearance gets its own key and a warning | scripts/tests/test_local_legends.py:96, `self.assertIn('key', figure)`; scripts/tests/test_local_legends.py:97, `self.assertEqual(figure['key']['elements'][0]['fill'], '#A35829')`; scripts/tests/test_local_legends.py:98, `self.assertIn('Symbol appearance changes', [d['message'] for d in report['diagnostics']])` | Yes |
+| relationship keys use the color drawn in the current figure | scripts/tests/test_local_legends.py:107, `self.assertEqual([r['color'] for r in figure['key']['relationships']], ['#b45309'])` | Yes |
+
+Each assertion maps to local diagram keys in the spec. Real PDF and Markdown output prove placement and reader-facing notation; dictionary checks prove the chosen appearance.

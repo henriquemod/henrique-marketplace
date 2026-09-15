@@ -86,9 +86,11 @@ def validate_manifest(data):
     text_list(data.get("summary"), "summary", required=True)
     if data.get("style", "progressive") not in STYLES:
         raise ValueError(f"style must be one of {', '.join(STYLES)}")
-    for key in ("cover", "toc", "legend"):
+    for key in ("cover", "toc"):
         if not isinstance(data.get(key, False), bool):
             raise ValueError(f"{key} must be true or false")
+    if not isinstance(data.get("legend", False), bool) and data.get("legend") != "local":
+        raise ValueError("legend must be true, false, or local")
     for key in ("date", "subtitle"):
         if key in data:
             require_text(data[key], key)
@@ -145,6 +147,8 @@ def validate_manifest(data):
                 require_text(diagram.get(key), f"diagram.{key}")
             if "scope" in diagram:
                 require_text(diagram["scope"], "diagram.scope")
+            if not isinstance(diagram.get("repeat_legend", False), bool):
+                raise ValueError("diagram.repeat_legend must be true or false")
             diagrams.append(diagram)
     if not diagrams:
         raise ValueError("A visual mental map needs at least one LikeC4 diagram")
@@ -301,22 +305,51 @@ def legend_entries(views, diagrams, spec):
         view = views[diagram["view"]]
         for node in view["nodes"]:
             kind = node.get("kind")
-            if not kind or kind == "@group" or kind in elements:
+            appearance = element_appearance(node)
+            if not kind or kind == "@group" or appearance in elements:
                 continue
             declared = (spec.get("elements") or {}).get(kind) or (spec.get("deployments") or {}).get(kind) or {}
             fill, stroke, _ = color_values(node.get("color", "primary"), spec)
-            elements[kind] = {"kind": kind, "notation": declared.get("notation"), "shape": node.get("shape", "rectangle"),
+            elements[appearance] = {"kind": kind, "notation": declared.get("notation"), "shape": node.get("shape", "rectangle"),
                               "color": node.get("color", "primary"), "fill": fill, "stroke": stroke,
                               "multiple": bool((node.get("style") or {}).get("multiple"))}
         for edge in view["edges"]:
             kind = edge.get("kind")
-            if not kind or kind == "@step" or kind in relationships:
+            appearance = relationship_appearance(edge)
+            if not kind or kind == "@step" or appearance in relationships:
                 continue
             declared = (spec.get("relationships") or {}).get(kind) or {}
             _, _, line = color_values(edge.get("color", "gray"), spec)
-            relationships[kind] = {"kind": kind, "notation": declared.get("notation"), "line": edge.get("line", "dashed"),
-                                   "head": edge.get("head") or "normal", "color": line}
+            relationships[appearance] = {"kind": kind, "notation": declared.get("notation"), "line": edge.get("line", "dashed"),
+                                   "head": edge.get("head") or "normal", "color": line, "color_token": edge.get("color", "gray")}
     return list(elements.values()), list(relationships.values())
+
+
+def element_appearance(node):
+    return (node.get("kind"), node.get("shape", "rectangle"), node.get("color", "primary"),
+            bool(node.get("multiple", (node.get("style") or {}).get("multiple"))))
+
+
+def relationship_appearance(edge):
+    return (edge.get("kind"), edge.get("line", "dashed"), edge.get("head") or "normal", edge.get("color_token", edge.get("color", "gray")))
+
+
+def local_key(view, legend, seen, page, repeat):
+    nodes = {element_appearance(n) for n in view["nodes"]}
+    edges = {relationship_appearance(e) for e in view["edges"]}
+    used = {"elements": [e for e in legend["elements"] if element_appearance(e) in nodes],
+            "relationships": [r for r in legend["relationships"] if relationship_appearance(r) in edges]}
+    key, distant = {}, []
+    for category, entries in used.items():
+        key[category] = []
+        for entry in entries:
+            appearance = json.dumps(entry, sort_keys=True)
+            if repeat or appearance not in seen:
+                key[category].append(entry)
+                seen[appearance] = page
+            elif seen[appearance] < page:
+                distant.append(entry["notation"])
+    return key, distant
 
 
 def check_legend(data, elements, relationships):
@@ -343,6 +376,7 @@ def build_items(data, diagrams, views, images, legend):
     sources = {s["id"]: n for n, s in enumerate(data.get("sources", []), 1)}
     section_numbers = {s["id"]: str(n) for n, s in enumerate(data["sections"], 1)} if data.get("style") == "imrad" else {}
     figure = 0
+    seen_keys = {}
     pages = []
     for number, page in enumerate(data["pages"], 1):
         width, height, boxes = page_geometry(page)
@@ -375,6 +409,11 @@ def build_items(data, diagrams, views, images, legend):
                                       "image": f'/assets/images/{value["view"]}.png', "px": px,
                                       "native_label_h": smallest_label_height(view),
                                       "alt": value["alt"], "caption": value["caption"], "scope": value.get("scope", "")})
+                        if data.get("legend") == "local":
+                            key, distant = local_key(view, legend, seen_keys, number, value.get("repeat_legend", False))
+                            if key["elements"] or key["relationships"]:
+                                items[-1]["key"] = key
+                            items[-1]["distant_key"] = distant
                     elif kind == "legend":
                         items.append({"kind": "legend", **legend})
                     elif kind == "sources_title":
@@ -430,15 +469,14 @@ def write_markdown(document, output):
                                   f"**{md_text(labels['figure'])} {item['number']}.** {md_text(item['caption'])}"])
                     if item["scope"]:
                         lines.append(f"*{md_text(labels['limits'])}:* {md_text(item['scope'])}" if style == "imrad" else md_text(item["scope"]))
+                    if item.get("key"):
+                        lines.append(markdown_legend(item["key"], labels))
                 elif kind == "takeaway":
                     lines.append("> " + md_text(item["text"]))
                 elif kind == "bridge":
                     lines.append(f"*{md_text(item['text'])}*")
                 elif kind == "legend":
-                    rows = [f"**{md_text(labels['legend'])}**"]
-                    rows += [f"- {md_text(e['kind'])} ({e['shape']}, {e['color']}): {md_text(e['notation'] or '')}" for e in item["elements"]]
-                    rows += [f"- {md_text(r['kind'])} ({r['line']} line, {r['head']} head): {md_text(r['notation'] or '')}" for r in item["relationships"]]
-                    lines.append("\n".join(rows))
+                    lines.append(markdown_legend(item, labels))
                 elif kind == "sources_title":
                     lines.append(f"## {md_text(labels['sources'])}")
                 elif kind == "source":
@@ -447,6 +485,13 @@ def write_markdown(document, output):
                         label = f'[{label}](<{item["url"]}>)'
                     lines.append(f'<a id="source-{item["number"]}"></a>\n\n\\[{item["number"]}\\] {label}. {md_text(item["reference"])}')
     (output / "report.md").write_text("\n\n".join(lines) + "\n", encoding="utf-8")
+
+
+def markdown_legend(item, labels):
+    rows = [f"**{md_text(labels['legend'])}**", ""]
+    rows += [f"- {md_text(e['notation'] or '')} ({e['shape']}, {e['color']})" for e in item["elements"]]
+    rows += [f"- {md_text(r['notation'] or '')} ({r['line']} line, {r['head']} head)" for r in item["relationships"]]
+    return "\n".join(rows)
 
 
 def compose_pdf(document, output, font_dir, measure_only=False):

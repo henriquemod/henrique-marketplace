@@ -73,7 +73,8 @@
     } else if e.shape == "bucket" {
       place(polygon(fill: f, stroke: 0.6pt + s, (0pt, 0pt), (w, 0pt), (w - 3pt, h), (3pt, h)))
     } else if e.shape == "document" {
-      place(polygon(fill: f, stroke: 0.6pt + s, (0pt, 0pt), (w - 4pt, 0pt), (w, 4pt), (w, h), (0pt, h)))
+      place(polygon(fill: f, stroke: 0.6pt + s, (0pt, 0pt), (w, 0pt), (w, h),
+        (0.75 * w, h + 1pt), (0.5 * w, h), (0.25 * w, h - 1pt), (0pt, h)))
     } else if e.shape == "component" {
       place(base)
       place(left + top, dx: -2pt, dy: 3pt, rect(width: 5pt, height: 2.5pt, fill: s))
@@ -108,7 +109,7 @@
   set par(justify: false)
   set text(font: sans, size: 9pt)
   let rows(entries, swatch) = grid(columns: (auto, 1fr), column-gutter: 8pt, row-gutter: 5pt, align: (center + horizon, left + horizon),
-    ..entries.map(e => (swatch(e), [#text(weight: "semibold", e.kind) #h(0.4em) #text(fill: muted, e.notation)])).flatten())
+    ..entries.map(e => (swatch(e), text(fill: muted, e.notation))).flatten())
   block(width: 100%, {
     small-label(L.legend)
     v(6pt)
@@ -127,6 +128,10 @@
     par([#text(weight: "semibold", fill: ink)[#L.figure #f.number.] #f.caption])
     if f.scope != "" {
       par(if doc.style == "imrad" { [#text(weight: "semibold")[#L.limits:] #f.scope] } else { f.scope })
+    }
+    if f.at("key", default: none) != none {
+      v(8pt)
+      legend(f.key)
     }
   })
 }

@@ -73,6 +73,15 @@ def write_diagnostics(data, document, measured, quality, output, measurement_onl
             if name == "document" and message in [f"Page {p}: {m}" for p, m in page_lints(data)]:
                 continue
             warning(message, "Inspect the reported condition and revise or explain its use.", view=name)
+    legend = quality.get("document", {}).get("legend", {})
+    for category in ("elements", "relationships"):
+        by_kind = {}
+        for entry in legend.get(category, []):
+            by_kind.setdefault(entry["kind"], []).append(entry)
+        for kind, appearances in by_kind.items():
+            if len(appearances) > 1:
+                warning("Symbol appearance changes", "Keep each symbol consistent or explain the contextual difference.",
+                        {"appearances": appearances}, symbol=kind)
     for page in document["pages"]:
         cells = []
         usable_height = page["height"] - 2 * (MARGIN + PADDING)
@@ -99,6 +108,10 @@ def write_diagnostics(data, document, measured, quality, output, measurement_onl
                     warning("Heading exceeds three lines", "Give the heading more width or reconsider its wording in context.",
                             {"height_pt": block["height_pt"], "three_line_height_pt": block["heading_limit_pt"]},
                             page=page["number"], content=[block["ref"]])
+            for item in cell["items"]:
+                if item.get("distant_key"):
+                    warning("Legend requires looking back", "Repeat this figure's key or explain why the earlier key is sufficient.",
+                            {"symbols": item["distant_key"]}, page=page["number"], content=[item["ref"]])
             cells.append((cell, fraction))
         for cell, fraction in cells:
             below = [c for c, _ in cells if c["y"] >= cell["y"] + cell["h"] - 0.1
