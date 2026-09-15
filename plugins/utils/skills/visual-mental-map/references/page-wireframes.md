@@ -70,7 +70,17 @@ Compare candidates using the cell width and its height after all prose and capti
 - Vertical works for hierarchies or hand-offs in a tall cell: three `size sm` blocks stack into a half column.
 - A compact 2×2 arrangement works for four flat blocks with a perimeter path. It needs the full portrait width.
 
-The [visual grammar](visual-grammar.md#what-fits-where) has the label arithmetic and the measured native heights. Arrow labels are 18 units high regardless of block size, so they set the ceiling on wide graphs; drop them and let the caption carry the verb when a wide graph must fit a narrow cell.
+The visual grammar of `utils:visual-communication` has the label arithmetic and the measured native heights. Arrow labels are 18 units high regardless of block size, so they set the ceiling on wide graphs; drop them and let the caption carry the verb when a wide graph must fit a narrow cell.
+
+To keep an 18-unit arrow label at 14 points, its drawn width must be at least 39% of the PNG width, which gives these PNG width ceilings per cell:
+
+| Cell | Drawn width | PNG width ceiling for arrow labels |
+| --- | --- | --- |
+| Portrait, full width | 487 pt | 1250 px |
+| Portrait, half column | 229 pt | 590 px |
+| Landscape, full width | 733 pt | 1880 px |
+
+Two `size sm` blocks side by side with a labeled arrow already exceed the half-column ceiling; stack them vertically or drop the arrow label. Read the actual numbers in `assets/quality.json` after a build instead of guessing.
 
 Start with native `autoLayout` and [rank constraints](https://likec4.dev/dsl/views/predicates/#rank-constraints). If a four-block view stays staggered, use the manifest's `diagram.grid` with two rows of computed node IDs:
 

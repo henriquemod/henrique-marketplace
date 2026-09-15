@@ -126,7 +126,7 @@ A group that spans pages produces a warning saying whether this candidate fits. 
 
 Use a self-contained directory with a root `likec4.config.json` and `.c4` or `.likec4` files. No symlinks or nested project configurations. The builder copies the project while excluding `.git`, `node_modules`, `dist`, `.venv`, and `__pycache__`. Keep the complete source model if needed, but select small views explicitly and define a small `index`.
 
-The builder validates all source files and checks the computed views against the [visual grammar](visual-grammar.md#builder-rules): block, arrow, lifeline, message, color, and shape limits, nesting depth, stale snapshots, unknown views, dense views without a reason, and legend notation. It checks `totalFiles` against the source count and requires zero `totalErrors`. `filteredFiles` depends on the CLI's file selection and is not an error count.
+The builder validates all source files and checks the computed views against the builder rules in the skill's "Keep every view readable" section: block, arrow, lifeline, message, color, and shape limits, nesting depth, stale snapshots, unknown views, dense views without a reason, and legend notation. It checks `totalFiles` against the source count and requires zero `totalErrors`. `filteredFiles` depends on the CLI's file selection and is not an error count.
 
 Block views get native `.likec4.snap` files that offset arrow labels from their connectors. Sequence views are exported with the CLI's `--seq` flag and keep LikeC4's own layout. Label backgrounds stay clear of connectors, but nearby nodes and other arrows still need visual inspection.
 
