@@ -66,6 +66,95 @@ style { color "primary" }    // ✗ Wrong: quoted string (remove quotes)
 - **Custom named colors** defined in specification are explicit hex values; use them sparingly for brand colors.
 - **Raw hex** in a style property is not recommended — always register in specification first.
 
+## Shapes
+
+`shape` is an element style property (element kind, element body, or a view `style` rule). Default `rectangle`.
+
+| Value | Typical meaning |
+| --- | --- |
+| `rectangle` | Default box: systems, services, steps, concepts |
+| `component` | A part inside a larger unit |
+| `person` | People and roles |
+| `browser` | Web user interface |
+| `mobile` | Mobile user interface |
+| `cylinder` | Database or data store |
+| `storage` | Disk, volume, data at rest |
+| `queue` | Message queue or topic |
+| `bucket` | Object store |
+| `document` | File or artifact |
+
+Source: https://likec4.dev/dsl/styling/ and the `ElementShape` grammar rule in LikeC4 1.53.
+
+## Border, size, opacity, and multiple
+
+| Property | Values | Notes |
+| --- | --- | --- |
+| `border` | `solid`, `dashed`, `dotted`, `none` | Containers default to `dashed` |
+| `size` | `xs`, `sm`, `md`, `lg`, `xl` (long forms `xsmall` … `xlarge` also accepted) | Default `md`; sets the node box: xs 180×100, sm 240×135, md 320×180, lg 420×234, xl 520×290 |
+| `textSize` | same tokens as `size` | Defaults to `size`; title font 13.33, 16, 19.2, 23.04, 27.65 px |
+| `padding` | same tokens as `size` | Defaults to `size` |
+| `opacity` | `0%` to `100%` | Fill opacity of containers and groups; default `15%` |
+| `multiple` | `true`, `false` | Draws a stacked silhouette for replicated instances; element style only |
+| `iconSize` | same tokens as `size` | Icon box 24, 36, 60, 82, 90 px |
+| `iconPosition` | `left` (default), `right`, `top`, `bottom` | |
+| `iconColor` | any color token | Affects `bootstrap:` icons only |
+
+Every property accepts an optional `:` after the key and an optional `;` after the value.
+
+```likec4
+specification {
+  element buffer {
+    notation 'Queue of events'
+    style { shape queue; color amber; size sm; textSize md; multiple true }
+  }
+}
+```
+
+## Relationship style: line, head, tail
+
+Relationship styles are set bare inside a relationship kind (no `style { }` wrapper), inside a model relationship body's `style { }`, inside a dynamic-view step body, or in a view `style` rule.
+
+| Property | Values | Default |
+| --- | --- | --- |
+| `line` | `solid`, `dashed`, `dotted` | `dashed` |
+| `head` | `none`, `normal`, `onormal`, `dot`, `odot`, `diamond`, `odiamond`, `crow`, `open`, `vee` | `normal` |
+| `tail` | same values as `head` | `none` |
+| `color` | any color token | `gray` |
+
+```likec4
+specification {
+  relationship async {
+    notation 'Asynchronous message'
+    line dashed
+    head vee
+    color amber
+  }
+}
+model {
+  api -[async]-> queue 'Publishes'
+  api -> db 'Reads' { style { line dotted; head odiamond } }
+}
+```
+
+`notation` on element, deploymentNode, and relationship kinds is a legend label; it is exported in `specification.elements[kind].notation` and `specification.relationships[kind].notation` by `likec4 export json`.
+
+## Rendered fill values in LikeC4 1.53
+
+The theme has one palette; light and dark modes differ only in label and label-background colors. Tokens that share a variable render identically.
+
+| Token | Element fill | Element stroke | Relationship line |
+| --- | --- | --- | --- |
+| `primary`, `blue` | `#3b82f6` | `#2563eb` | `#3b82f6` |
+| `secondary`, `sky` | `#0284c7` | `#0369a1` | `#0ea5e9` |
+| `muted`, `slate` | `#64748b` | `#475569` | `#64748b` |
+| `gray` | `#737373` | `#525252` | `#8D8D8D` |
+| `red` | `#AC4D39` | `#853A2D` | `#AC4D39` |
+| `green` | `#428a4f` | `#2d5d39` | `#15803d` |
+| `amber` | `#A35829` | `#7E451D` | `#b45309` |
+| `indigo` | `#6366f1` | `#4f46e5` | `#6366f1` |
+
+Source: `@likec4/core` styles in the 1.53.0 package. Use these when a document outside LikeC4 must match the diagrams, such as a legend.
+
 ## Icon packs
 
 Icons use the format `group:name` (e.g. `tech:react`, `aws:lambda`, `azure:app-service`). Five built-in groups are available:

@@ -20,19 +20,22 @@ An effective sequence for a complex subject is orientation, a few focused explan
 | Block titles | Aim for 1–5 words | Name the concept; move its explanation into prose. |
 | Arrow labels | Aim for 1–4 words | Use a precise verb; explain conditions nearby. |
 | Label clearance | A visible gap between the label background and connector | Offset the label and inspect nearby arrowheads and blocks. |
-| Nesting | At most one visible parent boundary level | Expand the child in its own view. |
+| Nesting | At most one visible parent boundary level; a `group` counts as a block | Expand the child in its own view. |
+| Shapes and colors | At most three of each per view, each with one declared meaning | Split the question or drop the device. |
 | Reading path | One obvious direction or short loop | Reorient or split the view. |
 | Page size | Labels readable at 100%, ideally at least 10 points | Shorten, reflow, or split; never fix with smaller type. |
 
-Only the block, arrow, and nesting limits are hard export checks. New concepts, semantics, line crossings, and reading order require the agent's judgment. The script also reports approximate label size and label-length warnings; it cannot certify comprehension.
+Only the block, arrow, lifeline, message, nesting, color, and shape limits are hard export checks. New concepts, semantics, line crossings, and reading order require the agent's judgment. The script also reports approximate label size and label-length warnings; it cannot certify comprehension. The [visual grammar](visual-grammar.md) says what each shape, color, and line style means and which view type answers which question.
 
-A container is a visible block when it has a label or boundary that the reader must understand. Both it and its children count. A repeated actor counts each time it appears. Invisible model elements do not count. A disconnected block still counts and needs a reason to appear.
+A container or a view `group` is a visible block when it has a label or boundary that the reader must understand. Both it and its children count. A repeated actor counts each time it appears. Invisible model elements do not count. A disconnected block still counts and needs a reason to appear.
+
+A scenario has two forms. The block variant of a dynamic view numbers its steps and follows the block limits. The sequence variant draws lifelines and follows its own limits: at most four lifelines and eight messages. Choose the sequence variant when the order of messages is the lesson; choose blocks when the participants and their roles are.
 
 ## Choose direction before page size
 
 Select a reading direction separately for each view. A short request path or a comparison of peers often reads well from left to right. A hierarchy, layered architecture, or branching decision often reads well from top to bottom. A long process may need vertical stages or several linked views. A feedback loop needs a clear return path, not a forced straight line.
 
-Use these as hypotheses, then inspect the render. Long labels often need wider blocks; broad branching can make a vertical hierarchy too wide. Try the other direction when it reduces crossings, line wrapping, or empty space. Use LikeC4's `autoLayout LeftRight` or `autoLayout TopBottom` through the required DSL skill. Do not rotate a raster image to change the reading direction.
+Use these as hypotheses, then inspect the render. Long labels often need wider blocks; broad branching can make a vertical hierarchy too wide. Try the other direction when it reduces crossings, line wrapping, or empty space. Use LikeC4's `autoLayout LeftRight` or `autoLayout TopBottom` through the required DSL skill. Do not rotate a raster image to change the reading direction. Arrow labels are 18 units high whatever the block size, so a wide horizontal graph in a narrow cell fails the label check first; stack it or move the verb into the caption.
 
 Prefer stable direction within a scenario, but let independent questions use different layouts. Judge direction by the path the reader follows, and page orientation by the space that path needs. They are separate choices. A horizontal graph can fit a portrait page; a wide graph may need a landscape page. Neither choice repairs an overloaded graph.
 

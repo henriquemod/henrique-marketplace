@@ -1,0 +1,243 @@
+// Draws the document.json that build_output.py writes. Python owns the page
+// geometry and every quality check that needs the LikeC4 model; this file
+// only measures, places, and fails loudly when planned content does not fit.
+
+#let doc = json(sys.inputs.at("document", default: "/assets/document.json"))
+#let L = doc.labels
+
+#let ink = rgb("#243343")
+#let muted = rgb("#42566a")
+#let accent = rgb("#2563eb")
+#let hairline = rgb("#c6d0d8")
+#let tint = rgb("#eef4fb")
+#let serif = "Source Serif 4"
+#let sans = "Inter"
+#let pt(v) = v * 1pt
+
+#set document(title: doc.title, date: none)
+#set text(font: serif, size: 10.5pt, fill: ink, lang: doc.lang, hyphenate: true,
+  ..if doc.region != none { (region: doc.region) } else { (:) })
+#set par(justify: true, leading: 0.42em, spacing: 0.85em)
+#show heading: set text(font: sans, fill: ink)
+#show heading.where(level: 1): it => block(below: 12pt, text(size: 23pt, weight: "bold", it.body))
+#show heading.where(level: 2): it => block(above: 12pt, below: 6pt, text(size: 14pt, weight: "semibold", it.body))
+#show link: set text(fill: accent)
+#show outline.entry: set text(font: sans, size: 10pt)
+
+#let small-label(body) = text(font: sans, size: 8pt, weight: "semibold", fill: muted, tracking: 0.08em, upper(body))
+
+#let running-header = context {
+  if counter(page).get().first() > 1 {
+    let seen = query(selector(heading.where(level: 2)).before(here()))
+    set text(font: sans, size: 8pt, fill: muted)
+    grid(columns: (1fr, auto), align: (left, right), doc.short_title,
+      if seen.len() > 0 { seen.last().body } else { [] })
+    v(5pt)
+    line(length: 100%, stroke: 0.5pt + hairline)
+  }
+}
+
+#let running-footer = context {
+  set text(font: sans, size: 8pt, fill: muted)
+  align(right, counter(page).display("1 / 1", both: true))
+}
+
+// Legend swatches: rough silhouettes of the LikeC4 shapes, not the renderer's art.
+
+#let element-swatch(e) = {
+  let f = rgb(e.fill)
+  let s = rgb(e.stroke)
+  let w = 22pt
+  let h = 14pt
+  let base = rect(width: w, height: h, fill: f, stroke: 0.6pt + s, radius: 2pt)
+  box(width: w, height: h, {
+    if e.multiple { place(dx: 3pt, dy: -3pt, rect(width: w, height: h, fill: f.lighten(35%), stroke: 0.6pt + s, radius: 2pt)) }
+    if e.shape == "person" {
+      place(base)
+      place(right + bottom, dx: -3pt, dy: 1pt, circle(radius: 3pt, fill: white.transparentize(45%)))
+    } else if e.shape == "browser" {
+      place(base)
+      place(top, rect(width: w, height: 3.5pt, fill: s, radius: (top: 2pt)))
+    } else if e.shape == "mobile" {
+      place(center, rect(width: 9pt, height: h, fill: f, stroke: 0.6pt + s, radius: 2.5pt))
+    } else if e.shape == "cylinder" or e.shape == "storage" {
+      place(center, rect(width: 15pt, height: h, fill: f, stroke: (left: 0.6pt + s, right: 0.6pt + s)))
+      place(center + bottom, ellipse(width: 15pt, height: 5pt, fill: f, stroke: 0.6pt + s))
+      place(center + top, ellipse(width: 15pt, height: 5pt, fill: f.lighten(20%), stroke: 0.6pt + s))
+    } else if e.shape == "queue" {
+      place(horizon, rect(width: w, height: 10pt, fill: f, stroke: (top: 0.6pt + s, bottom: 0.6pt + s)))
+      place(right + horizon, ellipse(width: 5pt, height: 10pt, fill: f.lighten(20%), stroke: 0.6pt + s))
+    } else if e.shape == "bucket" {
+      place(polygon(fill: f, stroke: 0.6pt + s, (0pt, 0pt), (w, 0pt), (w - 3pt, h), (3pt, h)))
+    } else if e.shape == "document" {
+      place(polygon(fill: f, stroke: 0.6pt + s, (0pt, 0pt), (w - 4pt, 0pt), (w, 4pt), (w, h), (0pt, h)))
+    } else if e.shape == "component" {
+      place(base)
+      place(left + top, dx: -2pt, dy: 3pt, rect(width: 5pt, height: 2.5pt, fill: s))
+      place(left + top, dx: -2pt, dy: 8pt, rect(width: 5pt, height: 2.5pt, fill: s))
+    } else {
+      place(base)
+    }
+  })
+}
+
+#let head-mark(kind, c) = {
+  let filled = kind in ("normal", "diamond", "dot", "vee")
+  let fill = if filled { c } else { white }
+  if kind == "none" { [] }
+  else if kind in ("diamond", "odiamond") { polygon(fill: fill, stroke: 0.9pt + c, (0pt, 3pt), (4pt, 0pt), (8pt, 3pt), (4pt, 6pt)) }
+  else if kind in ("dot", "odot") { circle(radius: 2.5pt, fill: fill, stroke: 0.9pt + c) }
+  else if kind == "crow" { polygon(stroke: 0.9pt + c, (0pt, 3pt), (6pt, 0pt), (0pt, 3pt), (6pt, 6pt)) }
+  else if kind in ("open", "vee") { polygon(stroke: 0.9pt + c, fill: if kind == "vee" { c } else { none }, (0pt, 0pt), (6pt, 3pt), (0pt, 6pt), (2pt, 3pt)) }
+  else { polygon(fill: fill, stroke: 0.9pt + c, (0pt, 0pt), (6pt, 3pt), (0pt, 6pt)) }
+}
+
+#let relationship-swatch(r) = {
+  let c = rgb(r.color)
+  let dash = if r.line == "dotted" { "dotted" } else if r.line == "dashed" { "dashed" } else { none }
+  box(width: 28pt, height: 8pt, {
+    place(left + horizon, line(length: 21pt, stroke: (paint: c, thickness: 1.2pt, dash: dash)))
+    place(right + horizon, head-mark(r.head, c))
+  })
+}
+
+#let legend(item) = {
+  set par(justify: false)
+  set text(font: sans, size: 9pt)
+  let rows(entries, swatch) = grid(columns: (auto, 1fr), column-gutter: 8pt, row-gutter: 5pt, align: (center + horizon, left + horizon),
+    ..entries.map(e => (swatch(e), [#text(weight: "semibold", e.kind) #h(0.4em) #text(fill: muted, e.notation)])).flatten())
+  block(width: 100%, {
+    small-label(L.legend)
+    v(6pt)
+    if item.elements.len() > 0 { rows(item.elements, element-swatch) }
+    if item.relationships.len() > 0 {
+      v(6pt)
+      rows(item.relationships, relationship-swatch)
+    }
+  })
+}
+
+#let caption-block(f) = {
+  set par(justify: false)
+  set text(font: sans, size: 9.5pt, fill: muted)
+  block(above: 7pt, {
+    par([#text(weight: "semibold", fill: ink)[#L.figure #f.number.] #f.caption])
+    par(if doc.style == "imrad" { [#text(weight: "semibold")[#L.limits:] #f.scope] } else { f.scope })
+  })
+}
+
+#let render(item) = {
+  let k = item.kind
+  if k == "title" { heading(level: 1, outlined: false, item.text) }
+  else if k == "summary" {
+    if doc.style == "pyramid" {
+      block(width: 100%, fill: tint, stroke: (left: 2.5pt + accent), inset: (x: 10pt, y: 8pt), {
+        small-label(L.answer)
+        v(3pt)
+        item.paragraphs.map(p => par(p)).join()
+      })
+    } else { item.paragraphs.map(p => par(p)).join() }
+  }
+  else if k == "heading" {
+    heading(level: 2, if item.number != none { [#item.number#h(0.45em)#item.text] } else { item.text })
+  }
+  else if k == "paragraph" { par(item.text) }
+  else if k == "bullet" { list(marker: text(fill: accent)[•], item.text) }
+  else if k == "citations" {
+    block(above: 3pt, text(font: sans, size: 9pt, fill: muted,
+      item.refs.map(r => link(label("source-" + str(r.number)))[[#r.number]]).join(h(0.5em))))
+  }
+  else if k == "takeaway" {
+    block(width: 100%, above: 8pt, stroke: (left: 2pt + accent), inset: (left: 10pt, y: 3pt), par(item.text))
+  }
+  else if k == "bridge" {
+    if doc.style == "narrative" { block(width: 100%, above: 9pt, align(center, text(style: "italic", fill: muted, item.text))) }
+    else { par(text(style: "italic", fill: muted, item.text)) }
+  }
+  else if k == "sources_title" { heading(level: 2, L.sources) }
+  else if k == "source" {
+    let title = if item.url != none { link(item.url, item.title) } else { item.title }
+    [#block(above: 3pt, below: 3pt, grid(columns: (22pt, 1fr),
+      text(font: sans, size: 9pt, fill: muted)[[#item.number]],
+      par(text(size: 9.5pt)[#title. #item.reference]))) #label("source-" + str(item.number))]
+  }
+  else if k == "legend" { legend(item) }
+  else { panic("Unknown item kind " + k) }
+}
+
+#let cell(page-no, c) = place(top + left, dx: pt(c.x), dy: pt(c.y),
+  block(width: pt(c.w), height: pt(c.h), inset: 6pt, layout(size => {
+    let context-name = "Page " + str(page-no) + ", cell " + str(c.order) + " (" + c.content.join(", ") + ")"
+    let idx = c.items.position(i => i.kind == "figure")
+    let before = if idx == none { c.items } else { c.items.slice(0, idx) }
+    let after = if idx == none { () } else { c.items.slice(idx + 1) }
+    let before-c = before.map(render).join()
+    let after-c = after.map(render).join()
+    let height-of(body) = if body == none { 0pt } else { measure(block(width: size.width, body)).height }
+    let tb = height-of(before-c)
+    let ta = height-of(after-c)
+    if idx == none {
+      if tb > size.height {
+        panic(context-name + ": text needs " + repr(tb) + ", cell has " + repr(size.height) + ". Enlarge or split the cell; do not shrink type.")
+      }
+      before-c
+      [#metadata((page: page-no, order: c.order, content: c.content, text_height_pt: tb / 1pt,
+        used_height_fraction: tb / size.height)) <cell-layout>]
+    } else {
+      let f = c.items.at(idx)
+      let cap = caption-block(f)
+      let tc = height-of(cap)
+      let gap = if tb > 0pt { 6pt } else { 0pt }
+      let avail = size.height - tb - tc - ta - gap
+      if avail <= 0pt { panic(context-name + ": caption and prose leave no room for the graph") }
+      let scale = calc.min(size.width / pt(f.px.at(0)), avail / pt(f.px.at(1)), 0.5)
+      let label-box = f.native_label_h * 2 * scale
+      if f.native_label_h > 0 and label-box < 14 {
+        panic(context-name + ": graph " + f.view + " has an estimated label box of " + str(calc.round(label-box, digits: 1))
+          + "pt. Enlarge its cell or reflow the graph; minimum is 14pt.")
+      }
+      let iw = pt(f.px.at(0)) * scale
+      let ih = pt(f.px.at(1)) * scale
+      before-c
+      v(gap)
+      align(center, image(f.image, width: iw, height: ih, alt: f.alt))
+      cap
+      after-c
+      [#metadata((page: page-no, order: c.order, content: c.content, text_height_pt: (tb + tc + ta) / 1pt,
+        image_pt: (iw / 1pt, ih / 1pt), label_box_pt: label-box,
+        used_height_fraction: (tb + tc + ta + gap + ih) / size.height)) <cell-layout>]
+    }
+  })))
+
+#set page(paper: "a4", margin: 48pt, header: running-header, footer: running-footer,
+  header-ascent: 14pt, footer-descent: 16pt)
+
+#if doc.cover {
+  page(header: none, footer: none, {
+    v(1fr)
+    text(font: sans, size: 30pt, weight: "bold", doc.title)
+    v(14pt)
+    line(length: 64pt, stroke: 1.5pt + accent)
+    v(16pt)
+    text(size: 12.5pt, doc.objective)
+    v(1fr)
+    grid(columns: (auto, 1fr), row-gutter: 8pt, column-gutter: 14pt, align: (left, left),
+      small-label(L.audience), doc.audience,
+      ..if doc.date != none { (small-label(L.date), doc.date) } else { () })
+    v(36pt)
+  })
+}
+
+#if doc.toc {
+  page(header: none, {
+    text(font: sans, size: 14pt, weight: "semibold", L.contents)
+    v(12pt)
+    outline(title: none, target: heading.where(level: 2), indent: 0pt)
+  })
+}
+
+#for p in doc.pages {
+  page(flipped: p.orientation == "landscape", {
+    for c in p.cells { cell(p.number, c) }
+  })
+}
