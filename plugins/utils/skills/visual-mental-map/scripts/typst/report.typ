@@ -26,8 +26,6 @@
 
 #let small-label(body) = text(font: sans, size: 8pt, weight: "semibold", fill: muted, tracking: 0.08em, upper(body))
 
-// Furniture
-
 #let running-header = context {
   if counter(page).get().first() > 1 {
     let seen = query(selector(heading.where(level: 2)).before(here()))
@@ -118,8 +116,6 @@
     }
   })
 }
-
-// Content items
 
 #let caption-block(f) = {
   set par(justify: false)
@@ -212,8 +208,6 @@
         used_height_fraction: (tb + tc + ta + gap + ih) / size.height)) <cell-layout>]
     }
   })))
-
-// Pages
 
 #set page(paper: "a4", margin: 48pt, header: running-header, footer: running-footer,
   header-ascent: 14pt, footer-descent: 16pt)
