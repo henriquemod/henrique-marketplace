@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["typst>=0.15,<0.16", "Pillow>=11,<13"]
+# dependencies = ["typst>=0.15,<0.16", "Pillow>=11,<13", "pymupdf>=1.26,<2"]
 # ///
 """Build a portable Markdown/PDF explanation from prose and a LikeC4 project."""
 
@@ -18,6 +18,7 @@ import tempfile
 from urllib.parse import urlparse
 from wireframes import validate_pages, content_parts, page_geometry, page_lints, write_preview, MARGIN, PADDING
 from graph_layout import apply_grid
+from document_quality import validate_groups, explanation_candidates, write_diagnostics
 
 SKILL = Path(__file__).resolve().parent.parent
 TEMPLATE = Path(__file__).resolve().parent / "typst" / "report.typ"
@@ -85,9 +86,11 @@ def validate_manifest(data):
     text_list(data.get("summary"), "summary", required=True)
     if data.get("style", "progressive") not in STYLES:
         raise ValueError(f"style must be one of {', '.join(STYLES)}")
-    for key in ("cover", "toc", "legend"):
+    for key in ("cover", "toc"):
         if not isinstance(data.get(key, False), bool):
             raise ValueError(f"{key} must be true or false")
+    if not isinstance(data.get("legend", False), bool) and data.get("legend") != "local":
+        raise ValueError("legend must be true, false, or local")
     for key in ("date", "subtitle"):
         if key in data:
             require_text(data[key], key)
@@ -144,12 +147,15 @@ def validate_manifest(data):
                 require_text(diagram.get(key), f"diagram.{key}")
             if "scope" in diagram:
                 require_text(diagram["scope"], "diagram.scope")
+            if not isinstance(diagram.get("repeat_legend", False), bool):
+                raise ValueError("diagram.repeat_legend must be true or false")
             diagrams.append(diagram)
     if not diagrams:
         raise ValueError("A visual mental map needs at least one LikeC4 diagram")
     if len({d['view'] for d in diagrams}) != len(diagrams):
         raise ValueError("Use each view once; synthesize in prose or create a distinct focused view")
     validate_pages(data)
+    validate_groups(data)
     return diagrams
 
 
@@ -299,22 +305,51 @@ def legend_entries(views, diagrams, spec):
         view = views[diagram["view"]]
         for node in view["nodes"]:
             kind = node.get("kind")
-            if not kind or kind == "@group" or kind in elements:
+            appearance = element_appearance(node)
+            if not kind or kind == "@group" or appearance in elements:
                 continue
             declared = (spec.get("elements") or {}).get(kind) or (spec.get("deployments") or {}).get(kind) or {}
             fill, stroke, _ = color_values(node.get("color", "primary"), spec)
-            elements[kind] = {"kind": kind, "notation": declared.get("notation"), "shape": node.get("shape", "rectangle"),
+            elements[appearance] = {"kind": kind, "notation": declared.get("notation"), "shape": node.get("shape", "rectangle"),
                               "color": node.get("color", "primary"), "fill": fill, "stroke": stroke,
                               "multiple": bool((node.get("style") or {}).get("multiple"))}
         for edge in view["edges"]:
             kind = edge.get("kind")
-            if not kind or kind == "@step" or kind in relationships:
+            appearance = relationship_appearance(edge)
+            if not kind or kind == "@step" or appearance in relationships:
                 continue
             declared = (spec.get("relationships") or {}).get(kind) or {}
             _, _, line = color_values(edge.get("color", "gray"), spec)
-            relationships[kind] = {"kind": kind, "notation": declared.get("notation"), "line": edge.get("line", "dashed"),
-                                   "head": edge.get("head") or "normal", "color": line}
+            relationships[appearance] = {"kind": kind, "notation": declared.get("notation"), "line": edge.get("line", "dashed"),
+                                   "head": edge.get("head") or "normal", "color": line, "color_token": edge.get("color", "gray")}
     return list(elements.values()), list(relationships.values())
+
+
+def element_appearance(node):
+    return (node.get("kind"), node.get("shape", "rectangle"), node.get("color", "primary"),
+            bool(node.get("multiple", (node.get("style") or {}).get("multiple"))))
+
+
+def relationship_appearance(edge):
+    return (edge.get("kind"), edge.get("line", "dashed"), edge.get("head") or "normal", edge.get("color_token", edge.get("color", "gray")))
+
+
+def local_key(view, legend, seen, page, repeat):
+    nodes = {element_appearance(n) for n in view["nodes"]}
+    edges = {relationship_appearance(e) for e in view["edges"]}
+    used = {"elements": [e for e in legend["elements"] if element_appearance(e) in nodes],
+            "relationships": [r for r in legend["relationships"] if relationship_appearance(r) in edges]}
+    key, distant = {}, []
+    for category, entries in used.items():
+        key[category] = []
+        for entry in entries:
+            appearance = json.dumps(entry, sort_keys=True)
+            if repeat or appearance not in seen:
+                key[category].append(entry)
+                seen[appearance] = page
+            elif seen[appearance] < page:
+                distant.append(entry["notation"])
+    return key, distant
 
 
 def check_legend(data, elements, relationships):
@@ -341,6 +376,7 @@ def build_items(data, diagrams, views, images, legend):
     sources = {s["id"]: n for n, s in enumerate(data.get("sources", []), 1)}
     section_numbers = {s["id"]: str(n) for n, s in enumerate(data["sections"], 1)} if data.get("style") == "imrad" else {}
     figure = 0
+    seen_keys = {}
     pages = []
     for number, page in enumerate(data["pages"], 1):
         width, height, boxes = page_geometry(page)
@@ -348,9 +384,10 @@ def build_items(data, diagrams, views, images, legend):
         for order, (cell, (x, y, w, h)) in enumerate(zip(page["cells"], boxes), 1):
             items = []
             for ref in cell["content"]:
+                start = len(items)
                 if ref == "intro":
-                    items.append({"kind": "title", "text": data["title"]})
-                    items.append({"kind": "summary", "paragraphs": list(data["summary"])})
+                    items.append({"kind": "title", "text": data["title"], "ref": ref})
+                    items.append({"kind": "summary", "paragraphs": list(data["summary"]), "ref": ref})
                     continue
                 for kind, value in parts[ref]:
                     if kind == "section":
@@ -372,6 +409,11 @@ def build_items(data, diagrams, views, images, legend):
                                       "image": f'/assets/images/{value["view"]}.png', "px": px,
                                       "native_label_h": smallest_label_height(view),
                                       "alt": value["alt"], "caption": value["caption"], "scope": value.get("scope", "")})
+                        if data.get("legend") == "local":
+                            key, distant = local_key(view, legend, seen_keys, number, value.get("repeat_legend", False))
+                            if key["elements"] or key["relationships"]:
+                                items[-1]["key"] = key
+                            items[-1]["distant_key"] = distant
                     elif kind == "legend":
                         items.append({"kind": "legend", **legend})
                     elif kind == "sources_title":
@@ -379,17 +421,24 @@ def build_items(data, diagrams, views, images, legend):
                     elif kind == "source":
                         items.append({"kind": "source", "id": value["id"], "number": sources[value["id"]],
                                       "title": value["title"], "reference": value["reference"], "url": value.get("url")})
+                for item in items[start:]:
+                    item["ref"] = ref
             cells.append({"order": order, "content": cell["content"], "x": round(x - MARGIN, 3), "y": round(y - MARGIN, 3),
                           "w": round(w, 3), "h": round(h, 3), "box_pt": [round(v, 2) for v in (x, y, w, h)], "items": items})
+        first_ref = page["cells"][0]["content"][0]
+        section = next((s for s in data["sections"] if first_ref.startswith(s["id"] + ".")), None)
         pages.append({"number": number, "orientation": page.get("orientation", "portrait"),
-                      "width": round(width, 3), "height": round(height, 3), "cells": cells})
+                      "width": round(width, 3), "height": round(height, 3), "cells": cells,
+                      "opening": section["title"] if section else None})
     language = data.get("language", "en")
     lang, _, region = language.partition("-")
     title = data["title"]
-    return {"title": title, "short_title": title if len(title) <= 60 else title[:57].rstrip() + "…",
+    document = {"title": title, "short_title": title if len(title) <= 60 else title[:57].rstrip() + "…",
             "audience": data["audience"], "objective": data["objective"], "subtitle": data.get("subtitle"), "date": data.get("date"),
             "style": data.get("style", "progressive"), "cover": bool(data.get("cover")), "toc": bool(data.get("toc")),
             "lang": lang, "region": region.upper() or None, "labels": document_labels(data), "pages": pages}
+    document["groups"] = explanation_candidates(data, document)
+    return document
 
 
 def write_markdown(document, output):
@@ -420,15 +469,14 @@ def write_markdown(document, output):
                                   f"**{md_text(labels['figure'])} {item['number']}.** {md_text(item['caption'])}"])
                     if item["scope"]:
                         lines.append(f"*{md_text(labels['limits'])}:* {md_text(item['scope'])}" if style == "imrad" else md_text(item["scope"]))
+                    if item.get("key"):
+                        lines.append(markdown_legend(item["key"], labels))
                 elif kind == "takeaway":
                     lines.append("> " + md_text(item["text"]))
                 elif kind == "bridge":
                     lines.append(f"*{md_text(item['text'])}*")
                 elif kind == "legend":
-                    rows = [f"**{md_text(labels['legend'])}**"]
-                    rows += [f"- {md_text(e['kind'])} ({e['shape']}, {e['color']}): {md_text(e['notation'] or '')}" for e in item["elements"]]
-                    rows += [f"- {md_text(r['kind'])} ({r['line']} line, {r['head']} head): {md_text(r['notation'] or '')}" for r in item["relationships"]]
-                    lines.append("\n".join(rows))
+                    lines.append(markdown_legend(item, labels))
                 elif kind == "sources_title":
                     lines.append(f"## {md_text(labels['sources'])}")
                 elif kind == "source":
@@ -437,6 +485,13 @@ def write_markdown(document, output):
                         label = f'[{label}](<{item["url"]}>)'
                     lines.append(f'<a id="source-{item["number"]}"></a>\n\n\\[{item["number"]}\\] {label}. {md_text(item["reference"])}')
     (output / "report.md").write_text("\n\n".join(lines) + "\n", encoding="utf-8")
+
+
+def markdown_legend(item, labels):
+    rows = [f"**{md_text(labels['legend'])}**", ""]
+    rows += [f"- {md_text(e['notation'] or '')} ({e['shape']}, {e['color']})" for e in item["elements"]]
+    rows += [f"- {md_text(r['notation'] or '')} ({r['line']} line, {r['head']} head)" for r in item["relationships"]]
+    return "\n".join(rows)
 
 
 def compose_pdf(document, output, font_dir, measure_only=False):
@@ -451,8 +506,23 @@ def compose_pdf(document, output, font_dir, measure_only=False):
         if not measure_only:
             typst.compile(str(template), output=str(output / "report.pdf"), **options)
         measured = json.loads(typst.query(str(template), "<cell-layout>", field="value", **options))
+        if document.get("groups"):
+            measured[0]["groups"] = json.loads(typst.query(str(template), "<group-layout>", field="value", **options))
     except (RuntimeError, typst.TypstError) as error:
         raise ValueError(f"PDF composition failed: {error}") from error
+    if not measure_only:
+        import pymupdf
+        with pymupdf.open(output / "report.pdf") as pdf:
+            offset = len(pdf) - len(document["pages"])
+            if offset != int(document["cover"]) + int(document["toc"]):
+                raise ValueError("PDF page count differs from the page plan")
+            for plan, page in zip(document["pages"], list(pdf)[offset:]):
+                for word in page.get_text("words"):
+                    for cell in plan["cells"]:
+                        left, top = MARGIN + cell["x"], MARGIN + cell["y"]
+                        if left <= word[0] < left + cell["w"] and top <= word[1] < top + cell["h"]:
+                            if word[2] > left + cell["w"] + 0.5:
+                                raise ValueError(f"Page {plan['number']}, cell {cell['order']}: text exceeds cell width: {word[4]}")
     return measured
 
 
@@ -469,6 +539,7 @@ def write_layout_report(data, document, measured, quality, output):
             entry = {"content": cell["content"], "box_pt": cell["box_pt"],
                      "text_height_pt": round(record["text_height_pt"], 2),
                      "used_height_fraction": round(record["used_height_fraction"], 3), "warnings": []}
+            entry["blocks"] = record.get("blocks", [])
             if record["used_height_fraction"] < 0.45 and not all(ref.endswith(".after") for ref in cell["content"]):
                 entry["warnings"].append("Less than 45% of cell height used; review the row weights or intentional whitespace")
             if record["text_height_pt"] > cell["h"] - 2 * PADDING:
@@ -528,6 +599,7 @@ def measure_bundle(manifest, destination, font_dir=None, model_path=None):
         measured = compose_pdf(document, output, (font_dir or FONTS).resolve(), measure_only=True)
         quality["document"]["warnings"] += write_layout_report(data, document, measured, quality, output)
         (output / "assets" / "quality.json").write_text(json.dumps(quality, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        write_diagnostics(data, document, measured, quality, output, True)
         output.rename(destination)
     return quality
 
@@ -545,6 +617,11 @@ def print_cell_summary(output, quality):
                   f"{image} | {cell['used_height_fraction']:.0%} | {label if label is not None else '-'} | {'; '.join(warnings) or '-'}")
     for warning in quality["document"]["warnings"]:
         print(warning)
+    diagnostics_path = output / "assets" / "diagnostics.json"
+    if diagnostics_path.exists():
+        for entry in json.loads(diagnostics_path.read_text())["diagnostics"]:
+            print(f"{entry['severity'].upper()}: {entry['message']} | {entry.get('content', entry.get('view', 'document'))} | "
+                  f"{entry['measurements']} | {entry['suggestion']}")
 
 
 def build_bundle(manifest, destination, command, font_dir=None):
@@ -644,6 +721,7 @@ def build_bundle(manifest, destination, command, font_dir=None):
         measured = compose_pdf(document, output, font_dir)
         quality["document"]["warnings"] += write_layout_report(data, document, measured, quality, output)
         (assets / "quality.json").write_text(json.dumps(quality, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        write_diagnostics(data, document, measured, quality, output, False)
         output.rename(destination)
     return quality
 
@@ -672,7 +750,8 @@ def main():
         return 1
     print(json.dumps({"output": str(args.output.resolve()), "quality": quality,
                       "measure_only": args.measure_only,
-                      "next": "Run a full build before delivery." if args.measure_only else "Render report.pdf and inspect every page before delivery."}, indent=2, ensure_ascii=False))
+                      "next": "Run a full build before delivery." if args.measure_only else
+                      "Inspect every PDF page, complete assets/review.json, then run document_quality.py --review before delivery."}, indent=2, ensure_ascii=False))
     return 0
 
 

@@ -32,7 +32,7 @@ def content_parts(data):
         after = [(key, section[key]) for key in ("takeaway", "bridge") if section.get(key)]
         if after:
             parts[f"{name}.after"] = after
-    if data.get("legend"):
+    if data.get("legend") is True:
         parts["legend"] = [("legend", None)]
     if sources:
         parts["sources"] = [("sources_title", None),

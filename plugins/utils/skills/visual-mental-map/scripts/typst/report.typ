@@ -18,10 +18,12 @@
 #set document(title: doc.title, date: none)
 #set text(font: serif, size: 10.5pt, fill: ink, lang: doc.lang, hyphenate: true,
   ..if doc.region != none { (region: doc.region) } else { (:) })
-#set par(justify: true, leading: 0.42em, spacing: 0.85em)
-#show heading: set text(font: sans, fill: ink)
-#show heading.where(level: 1): it => block(below: 12pt, text(size: 23pt, weight: "bold", it.body))
-#show heading.where(level: 2): it => block(above: 12pt, below: 6pt, text(size: 14pt, weight: "semibold", it.body))
+#set par(justify: false, leading: 0.42em, spacing: 6pt)
+#set block(above: 0pt, below: 0pt)
+#show heading: set text(font: sans, fill: ink, hyphenate: false)
+#show heading: set par(justify: false)
+#show heading.where(level: 1): it => block(text(size: 23pt, weight: "bold", it.body))
+#show heading.where(level: 2): it => block(text(size: 14pt, weight: "semibold", it.body))
 #show link: set text(fill: accent)
 #show outline.entry: set text(font: sans, size: 10pt)
 
@@ -71,7 +73,8 @@
     } else if e.shape == "bucket" {
       place(polygon(fill: f, stroke: 0.6pt + s, (0pt, 0pt), (w, 0pt), (w - 3pt, h), (3pt, h)))
     } else if e.shape == "document" {
-      place(polygon(fill: f, stroke: 0.6pt + s, (0pt, 0pt), (w - 4pt, 0pt), (w, 4pt), (w, h), (0pt, h)))
+      place(polygon(fill: f, stroke: 0.6pt + s, (0pt, 0pt), (w, 0pt), (w, h),
+        (0.75 * w, h + 1pt), (0.5 * w, h), (0.25 * w, h - 1pt), (0pt, h)))
     } else if e.shape == "component" {
       place(base)
       place(left + top, dx: -2pt, dy: 3pt, rect(width: 5pt, height: 2.5pt, fill: s))
@@ -106,7 +109,7 @@
   set par(justify: false)
   set text(font: sans, size: 9pt)
   let rows(entries, swatch) = grid(columns: (auto, 1fr), column-gutter: 8pt, row-gutter: 5pt, align: (center + horizon, left + horizon),
-    ..entries.map(e => (swatch(e), [#text(weight: "semibold", e.kind) #h(0.4em) #text(fill: muted, e.notation)])).flatten())
+    ..entries.map(e => (swatch(e), text(fill: muted, e.notation))).flatten())
   block(width: 100%, {
     small-label(L.legend)
     v(6pt)
@@ -121,10 +124,14 @@
 #let caption-block(f) = {
   set par(justify: false)
   set text(font: sans, size: 9.5pt, fill: muted)
-  block(above: 7pt, {
+  block({
     par([#text(weight: "semibold", fill: ink)[#L.figure #f.number.] #f.caption])
     if f.scope != "" {
       par(if doc.style == "imrad" { [#text(weight: "semibold")[#L.limits:] #f.scope] } else { f.scope })
+    }
+    if f.at("key", default: none) != none {
+      v(8pt)
+      legend(f.key)
     }
   })
 }
@@ -137,9 +144,9 @@
       block(width: 100%, fill: tint, stroke: (left: 2.5pt + accent), inset: (x: 10pt, y: 8pt), {
         small-label(L.answer)
         v(3pt)
-        item.paragraphs.map(p => par(p)).join()
+        stack(dir: ttb, spacing: 6pt, ..item.paragraphs.map(p => block(width: 100%, par(p))))
       })
-    } else { item.paragraphs.map(p => par(p)).join() }
+    } else { stack(dir: ttb, spacing: 6pt, ..item.paragraphs.map(p => block(width: 100%, par(p)))) }
   }
   else if k == "heading" {
     heading(level: 2, if item.number != none { [#item.number#h(0.45em)#item.text] } else { item.text })
@@ -147,20 +154,20 @@
   else if k == "paragraph" { par(item.text) }
   else if k == "bullet" { list(marker: text(fill: accent)[•], item.text) }
   else if k == "citations" {
-    block(above: 3pt, text(font: sans, size: 9pt, fill: muted,
+    block(text(font: sans, size: 9pt, fill: muted,
       item.refs.map(r => link(label("source-" + str(r.number)))[[#r.number]]).join(h(0.5em))))
   }
   else if k == "takeaway" {
-    block(width: 100%, above: 8pt, stroke: (left: 2pt + accent), inset: (left: 10pt, y: 3pt), par(item.text))
+    block(width: 100%, stroke: (left: 2pt + accent), inset: (left: 10pt, y: 3pt), par(item.text))
   }
   else if k == "bridge" {
-    if doc.style == "narrative" { block(width: 100%, above: 9pt, align(center, text(style: "italic", fill: muted, item.text))) }
+    if doc.style == "narrative" { block(width: 100%, align(center, text(style: "italic", fill: muted, item.text))) }
     else { par(text(style: "italic", fill: muted, item.text)) }
   }
   else if k == "sources_title" { heading(level: 2, L.sources) }
   else if k == "source" {
     let title = if item.url != none { link(item.url, item.title) } else { item.title }
-    [#block(above: 3pt, below: 3pt, grid(columns: (22pt, 1fr),
+    [#block(grid(columns: (22pt, 1fr),
       text(font: sans, size: 9pt, fill: muted)[[#item.number]],
       par(text(size: 9.5pt)[#title. #item.reference]))) #label("source-" + str(item.number))]
   }
@@ -168,50 +175,90 @@
   else { panic("Unknown item kind " + k) }
 }
 
+#let block-gap(items, index) = {
+  if index == 0 { 0pt }
+  else {
+    let kind = items.at(index).kind
+    let previous = items.at(index - 1).kind
+    if kind in ("heading", "sources_title") { 14pt }
+    else if previous == "title" { 12pt }
+    else if kind == "citations" { 3pt }
+    else if kind == "bullet" and previous == "bullet" { 4pt }
+    else if kind == "takeaway" { 8pt }
+    else { 6pt }
+  }
+}
+
 #let cell(page-no, c) = place(top + left, dx: pt(c.x), dy: pt(c.y),
-  block(width: pt(c.w), height: pt(c.h), inset: 6pt, layout(size => {
+  block(width: pt(c.w), height: pt(c.h), inset: 6pt, breakable: false, layout(size => {
     let context-name = "Page " + str(page-no) + ", cell " + str(c.order) + " (" + c.content.join(", ") + ")"
+    let width = size.width
+    let bodies = c.items.map(i => if i.kind == "figure" { caption-block(i) } else { render(i) })
+    let sizes = bodies.map(b => measure(block(width: width, b)))
+    let gaps = c.items.enumerate().map(((index, _)) => block-gap(c.items, index))
+    let text-height = sizes.map(s => s.height).sum(default: 0pt)
+    let used = text-height + gaps.sum(default: 0pt)
     let idx = c.items.position(i => i.kind == "figure")
-    let before = if idx == none { c.items } else { c.items.slice(0, idx) }
-    let after = if idx == none { () } else { c.items.slice(idx + 1) }
-    let before-c = before.map(render).join()
-    let after-c = after.map(render).join()
-    let height-of(body) = if body == none { 0pt } else { measure(block(width: size.width, body)).height }
-    let tb = height-of(before-c)
-    let ta = height-of(after-c)
-    if idx == none {
-      if tb > size.height and not measure-only {
-        panic(context-name + ": text needs " + repr(tb) + ", cell has " + repr(size.height) + ". Enlarge or split the cell; do not shrink type.")
-      }
-      before-c
-      [#metadata((page: page-no, order: c.order, content: c.content, text_height_pt: tb / 1pt,
-        used_height_fraction: tb / size.height)) <cell-layout>]
-    } else {
+    let image-size = (0pt, 0pt)
+    let label-box = none
+    if idx != none {
       let f = c.items.at(idx)
-      let cap = caption-block(f)
-      let tc = height-of(cap)
-      let gap = if tb > 0pt { 6pt } else { 0pt }
-      let avail = size.height - tb - tc - ta - gap
+      let avail = size.height - used - 6pt
       if avail <= 0pt and not measure-only { panic(context-name + ": caption and prose leave no room for the graph") }
-      let scale = calc.max(0, calc.min(size.width / pt(f.px.at(0)), avail / pt(f.px.at(1)), 0.5))
-      let label-box = f.native_label_h * 2 * scale
+      let scale = calc.max(0, calc.min(width / pt(f.px.at(0)), avail / pt(f.px.at(1)), 0.5))
+      label-box = f.native_label_h * 2 * scale
       if f.native_label_h > 0 and label-box < 14 and not measure-only {
         panic(context-name + ": graph " + f.view + " has an estimated label box of " + str(calc.round(label-box, digits: 1))
           + "pt. Enlarge its cell or reflow the graph; minimum is 14pt.")
       }
-      let iw = pt(f.px.at(0)) * scale
-      let ih = pt(f.px.at(1)) * scale
-      before-c
-      v(gap)
-      if measure-only { rect(width: iw, height: ih, stroke: none) }
-      else { align(center, image(f.image, width: iw, height: ih, alt: f.alt)) }
-      cap
-      after-c
-      [#metadata((page: page-no, order: c.order, content: c.content, text_height_pt: (tb + tc + ta) / 1pt,
-        image_pt: (iw / 1pt, ih / 1pt), label_box_pt: label-box,
-        used_height_fraction: (tb + tc + ta + gap + ih) / size.height)) <cell-layout>]
+      image-size = (pt(f.px.at(0)) * scale, pt(f.px.at(1)) * scale)
+      used += image-size.at(1) + 6pt
     }
+    if used > size.height and idx == none and not measure-only {
+      panic(context-name + ": text needs " + repr(used) + ", cell has " + repr(size.height) + ". Enlarge or split the cell; do not shrink type.")
+    }
+    let cursor = 0pt
+    let blocks = ()
+    for (index, item) in c.items.enumerate() {
+      cursor += gaps.at(index)
+      let body = bodies.at(index)
+      let height = sizes.at(index).height
+      if item.kind == "figure" {
+        let (iw, ih) = image-size
+        let drawing = if measure-only { rect(width: iw, height: ih, stroke: none) }
+          else { image(item.image, width: iw, height: ih, alt: item.alt) }
+        body = stack(dir: ttb, spacing: 6pt, block(width: width, align(center, drawing)), block(width: width, body))
+        height += ih + 6pt
+      }
+      place(top + left, dy: cursor, block(width: width, breakable: false, body))
+      blocks.push((ref: item.at("ref", default: c.content.first()), kind: item.kind,
+        width_pt: width / 1pt, height_pt: height / 1pt, y_pt: cursor / 1pt, gap_pt: gaps.at(index) / 1pt,
+        heading_limit_pt: if item.kind in ("heading", "title") {
+          measure(block(width: width, render((..item, text: [Ag#linebreak()Ag#linebreak()Ag])))).height / 1pt
+        } else { none }))
+      cursor += height
+    }
+    [#metadata((page: page-no, order: c.order, content: c.content, text_height_pt: text-height / 1pt,
+      blocks: blocks, image_pt: image-size.map(v => v / 1pt), label_box_pt: label-box,
+      used_height_fraction: used / size.height)) <cell-layout>]
   })))
+
+#let measure-group(group) = {
+  let width = pt(group.width_pt)
+  let height = 0pt
+  let labels-fit = true
+  for (index, item) in group.items.enumerate() {
+    height += block-gap(group.items, index)
+    if item.kind == "figure" {
+      let required-scale = if item.native_label_h > 0 { 7 / item.native_label_h } else { 0.5 }
+      let scale = calc.min(width / pt(item.px.at(0)), required-scale, 0.5)
+      if item.native_label_h > 0 and item.native_label_h * 2 * scale < 14 { labels-fit = false }
+      height += pt(item.px.at(1)) * scale + 6pt + measure(block(width: width, caption-block(item))).height
+    } else { height += measure(block(width: width, render(item))).height }
+  }
+  [#metadata((name: group.name, content: group.content, pages: group.pages, width_pt: group.width_pt,
+    available_height_pt: group.available_height_pt, height_pt: height / 1pt, labels_fit: labels-fit)) <group-layout>]
+}
 
 #set page(paper: "a4", margin: 48pt, header: running-header(), footer: running-footer,
   header-ascent: 14pt, footer-descent: 16pt)
@@ -242,10 +289,13 @@
 
 #for p in doc.pages {
   let first = p.cells.first().items.first()
-  let opening = if first.kind == "heading" {
+  let opening = if p.at("opening", default: none) != none { p.opening } else if first.kind == "heading" {
     if first.number != none { [#first.number#h(0.45em)#first.text] } else { first.text }
   } else if first.kind == "sources_title" { L.sources } else { none }
   page(flipped: p.orientation == "landscape", header: running-header(opening: opening), {
     for c in p.cells { cell(p.number, c) }
+    if p.number == 1 {
+      context { for group in doc.at("groups", default: ()) { measure-group(group) } }
+    }
   })
 }
