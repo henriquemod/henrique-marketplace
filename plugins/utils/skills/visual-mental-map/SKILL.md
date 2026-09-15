@@ -4,14 +4,14 @@ description: Turn a dense explanation into a readable visual paper with small Li
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza
-  version: 2.4.0
+  version: 2.5.0
 ---
 
 # Visual mental map
 
 Explain what this reader needs to understand or decide. Build a document whose text and diagrams form a continuous explanation. A correct graph that the reader cannot read fails the task.
 
-Use only `utils:likec4-dsl` for diagrams. Read the sibling [LikeC4 skill](../likec4-dsl/SKILL.md) before writing any DSL and follow its validation and export contracts. Do not substitute Mermaid, Graphviz source, image generation, or hand-drawn boxes. LikeC4's own layout engine is fine.
+Use only `utils:likec4-dsl` for diagrams. Read the sibling [LikeC4 skill](../likec4-dsl/SKILL.md) before writing any DSL and follow its validation and export contracts. Load `Skill(utils:visual-communication)` before writing any specification or view: it holds the visual grammar and the decomposition rules that every diagram in this document follows. Its "deliver one diagram" flow does not apply here; the manifest, output folder, and builder below take precedence. Do not substitute Mermaid, Graphviz source, image generation, or hand-drawn boxes. LikeC4's own layout engine is fine.
 
 This skill also depends on `utils:unslop` and `knowledgebase:simplified-technical-english`; both load at the prose stage, not before. Resolve a knowledgebase skill from the active skill catalog, or from `plugins/knowledgebase/skills/technical-writing/simplified-technical-english/SKILL.md` in this marketplace. Do not hardcode an installed cache version. If a required skill is absent, name the missing dependency and stop before producing a substitute.
 
@@ -35,7 +35,7 @@ With no prior decision, infer the style from the request's verbs using the refer
 
 ## Plan the explanation before the graphs
 
-Read [references/decomposition.md](references/decomposition.md) before planning the views. Create a working outline with one row per section: its role in the chosen style, the reader's question, its answer, familiar anchor, new concepts, view ID if useful, view type and graph shape, and details deferred to supporting material. Allocate pages and cells after the deletion pass below. This outline is working material, not a mandatory table in the document.
+Read the decomposition reference of `utils:visual-communication` before planning the views. Create a working outline with one row per section: its role in the chosen style, the reader's question, its answer, familiar anchor, new concepts, view ID if useful, view type and graph shape, and details deferred to supporting material. Allocate pages and cells after the deletion pass below. This outline is working material, not a mandatory table in the document.
 
 Follow the style's section order. Continue in prerequisite order inside it. Move from the whole to one part, or follow a concrete scenario through time. End with the style's closing role: consequences, lesson, synthesis, or discussion.
 
@@ -49,25 +49,25 @@ Keep research depth separate from reading depth. Put diagnostic details and seco
 
 ## Give every visual device one meaning
 
-Read [references/visual-grammar.md](references/visual-grammar.md) before writing the specification. Shape says what kind of thing: people, interfaces, data at rest, queues, artifacts. Color says ownership, phase, or state, one of those per document. Line style and arrowhead say the nature of a relationship, declared as relationship kinds. A view `group` draws a boundary the reader must see. `multiple` says "many of these". Icons name a technology and never replace a title.
+The visual grammar of `utils:visual-communication` says what shape, color, line style, boundary, `multiple`, and icons mean, which view type answers which question, and the label arithmetic. Apply it as written; this section adds only what the report builder needs.
 
-Declare every element, deployment node, and relationship kind in the specification with a short `notation`. Set `legend: "local"` in new manifests when symbols need a key. The builder places reader-facing notation beside the first figure that introduces each appearance, measures the key inside that figure block, and warns when later figures require looking back. Set `diagram.repeat_legend: true` when the later figure needs its own key. Use one consistent meaning per symbol; inspect appearance-change warnings. The legacy document-wide `legend: true` remains available for archived manifests.
+Every kind already carries a `notation` from the grammar; here it becomes the reader's key. Set `legend: "local"` in new manifests when symbols need one. The builder places reader-facing notation beside the first figure that introduces each appearance, measures the key inside that figure block, and warns when later figures require looking back. Set `diagram.repeat_legend: true` when the later figure needs its own key. Use one consistent meaning per symbol; inspect appearance-change warnings. The legacy document-wide `legend: true` remains available for archived manifests. Either form draws with LikeC4 1.53's own fills so the paper and the figures agree, and fails when a used kind lacks a notation.
 
-Use the view type the question needs: an element view for parts and boundaries, a block dynamic view with numbered steps for a scenario, `variant sequence` for one ordered exchange of up to four lifelines and eight messages, a deployment view for where things run. Sequence participants need `size sm` inside the view and three lifelines already need a landscape page; deployment views with zones need a full portrait page. The grammar reference has the label arithmetic.
+Sequence participants need `size sm` inside the view and three lifelines already need a landscape page; deployment views with zones need a full portrait page. The builder exports sequence views with the CLI's `--seq` flag; you do not.
 
 ## Keep every view readable
 
-These are editorial limits chosen for this skill, not a scientific claim about human memory. [references/decomposition.md](references/decomposition.md) holds the full signal table, the direction rule, and the splitting procedure; [references/visual-grammar.md](references/visual-grammar.md) holds the exact builder rules and the label arithmetic.
+The limits, the direction rule, and the splitting procedure are in `utils:visual-communication`. The builder enforces the countable part and fails on:
 
-The builder fails on more than 6 visible blocks or 6 arrows in a block view, more than 4 lifelines or 8 messages in a sequence, more than 3 colors or 3 shapes in one view, and a second level of nested containers. Count groups, nested children, external actors, repeated instances, and every step of a `parallel` block.
+- more than 6 blocks or 6 arrows in a block view; more than 4 lifelines or 8 messages in a sequence
+- more than 3 colors or 3 shapes in one view
+- nested containers deeper than one level
+- a declared legend with a kind that has no notation
+- `grid` on a sequence view
 
-Prefer 2–4 blocks and at most one arrow per block. Five or six blocks need a specific reason in the diagram's `density_reason`. Aim for 1–5 words per block title, 1–8 per block description, and 1–4 per arrow label; protocols, conditions, and caveats belong in adjacent prose. Show one relationship meaning or one short scenario at a time, at one level of conceptual detail.
+It warns on a block description over 8 words, an icon beside a one-word title, more arrows than blocks, and five or six blocks, which also require a `density_reason` in the diagram. New concepts, semantics, crossings, and reading order remain your judgment.
 
-Use explicit element and relationship selection. Define a small `index` view so LikeC4 does not auto-create an all-elements overview. Inspect the computed view; includes can expose containers and relationships that the source list does not make obvious.
-
-Choose a reading direction per view: `LeftRight` for short sequences, handoffs, and peer comparisons; `TopBottom` for hierarchies, layers, and branching. Compare rendered alternatives when long labels or crossings make the first choice awkward, and keep a familiar direction across related views.
-
-If a view fails, divide it by responsibility, stage, decision, or abstraction level. Preserve dependencies through a familiar boundary and a sentence that names the next section. Repeat the check on each resulting view. Do not remove a dependency merely to pass a count.
+Compare rendered horizontal, vertical, and compact alternatives when long labels or crossings make the first choice awkward, and keep a familiar direction across related views. If a view fails, split it as the decomposition reference describes, preserve dependencies through a familiar boundary and a sentence that names the next section, and repeat the check on each resulting view.
 
 ## Compose pages a reader enjoys
 
