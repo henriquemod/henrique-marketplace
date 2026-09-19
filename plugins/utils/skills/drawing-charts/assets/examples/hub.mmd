@@ -1,0 +1,10 @@
+flowchart LR
+ center([Plataforma de dados]) --- ingest[Ingestão]
+ center --- store[Armazenamento]
+ center --- compute[Processamento]
+ center --- observe[Observabilidade]
+ center --- govern[Governança]
+ classDef central fill:#a5d8ff,stroke:#1971c2,color:#1864ab
+ classDef topic fill:#e5dbff,stroke:#7048e8,color:#343a40
+ class center central
+ class ingest,store,compute,observe,govern topic
