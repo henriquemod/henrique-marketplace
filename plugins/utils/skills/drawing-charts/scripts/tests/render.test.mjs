@@ -127,3 +127,9 @@ test('exports a two-times PNG canvas large enough for the full SVG crop', async 
   assert.equal(bytes.readUInt32BE(16), Math.floor(svgWidth * 2));
   assert.equal(bytes.readUInt32BE(20), Math.floor(svgHeight * 2));
 });
+
+test('turns Mermaid line breaks into editable text lines rather than literal markup', async () => {
+  const { scene } = await renderer.render({ panels: [{ id: 'flow', mermaid: 'flowchart LR\n A["Primeira<br/>Segunda"] --> B[Fim]' }] }, directory);
+  const text = scene.elements.find(e => e.type === 'text' && e.containerId === 'flow/A');
+  assert.equal(text.originalText, 'Primeira\nSegunda');
+});

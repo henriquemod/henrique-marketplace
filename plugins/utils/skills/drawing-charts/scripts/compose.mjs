@@ -67,7 +67,12 @@ export async function compose(chart) {
     if (parsed.elements.some(e => e.type === 'image')) {
       throw new Error('Panel ' + panel.id + ' became an image; editable Mermaid is required. Use flowchart, sequence, class or ER, or supply a whole image in image mode.');
     }
-    const converted = namespace(native(parsed.elements), panel.id);
+    const lineBreaks = text => typeof text === 'string' ? text.replace(/<br\s*\/?>/gi, '\n') : text;
+    const skeletons = parsed.elements.map(e => ({ ...e,
+      ...(e.text !== undefined && { text: lineBreaks(e.text) }),
+      ...(e.label && { label: { ...e.label, text: lineBreaks(e.label.text) } }),
+    }));
+    const converted = namespace(native(skeletons), panel.id);
     positionNodes(converted, panel);
     if (!converted.length) throw new Error('Panel ' + panel.id + ' is empty');
     const [left, top, right, bottom] = getCommonBounds(converted);
