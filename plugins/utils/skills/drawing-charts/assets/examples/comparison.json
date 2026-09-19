@@ -1,0 +1,95 @@
+{
+  "title": "Mais canais, a mesma entrada",
+  "panels": [
+    {
+      "id": "before",
+      "source": "before.mmd",
+      "title": "Antes",
+      "x": 0,
+      "y": 90,
+      "background": "#f8f9fa",
+      "positions": {
+        "discord": {
+          "x": 0,
+          "y": 0
+        },
+        "email": {
+          "x": 330,
+          "y": 0
+        },
+        "gateway": {
+          "x": 160,
+          "y": 135
+        },
+        "skills": {
+          "x": 160,
+          "y": 290
+        }
+      }
+    },
+    {
+      "id": "after",
+      "source": "after.mmd",
+      "title": "Depois",
+      "x": 650,
+      "y": 90,
+      "background": "#ebfbee",
+      "border": "#2b8a3e",
+      "positions": {
+        "discord": {
+          "x": 0,
+          "y": 0
+        },
+        "email": {
+          "x": 330,
+          "y": 0
+        },
+        "gateway": {
+          "x": 160,
+          "y": 135
+        },
+        "skills": {
+          "x": 160,
+          "y": 290
+        },
+        "slack": {
+          "x": 170,
+          "y": 0
+        }
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "type": "arrow",
+      "x": 565,
+      "y": 330,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          50,
+          0
+        ]
+      ],
+      "strokeColor": "#2b8a3e",
+      "endArrowhead": "arrow"
+    },
+    {
+      "type": "text",
+      "text": "Canais → Gateway: solicitações\nGateway ⇢ Skills: execução delegada",
+      "x": 0,
+      "y": 590,
+      "fontSize": 20
+    },
+    {
+      "type": "text",
+      "text": "Verde no painel Depois: Slack e Scheduler adicionados",
+      "x": 650,
+      "y": 590,
+      "fontSize": 18
+    }
+  ]
+}
