@@ -128,6 +128,7 @@ Claude Code and Codex cache a plugin by its `plugin.json` version. Content pushe
   - See the [complete knowledgebase catalog](./plugins/knowledgebase/README.md).
 - **[utils](./plugins/utils)**: utility skills for day-to-day development.
   - `likec4-dsl`: exact LikeC4 DSL and CLI guidance for models, views, deployment topology, and exports.
+  - `drawing-charts`: single-canvas Mermaid diagrams composed as editable Excalidraw scenes. Includes comparison, radial and annotated-flow examples, adaptable wireframes, and optional native image generation for hybrid or whole-image output. [Setup and rendering](./plugins/utils/skills/drawing-charts/references/rendering.md).
   - `visual-communication`: principles for a LikeC4 diagram a human reads at a glance, and the short flow to deliver one PNG on its own. Loaded by `visual-mental-map` and on its own whenever a picture would carry an explanation.
   - `visual-mental-map`: explains complex ideas through small LikeC4 diagrams and connected prose in one of four writing styles. Composes the PDF with Typst on page wireframes; exports Markdown and assets. Requires the knowledgebase Simplified Technical English skill.
   - `gh-communication`: formats for PR reviews, PR descriptions, issues and review replies, plus the API mechanics for review threads.
@@ -232,7 +233,15 @@ scripts/
   vendor-tlc.py                         # add / update / status vs TLC registry
 ```
 
-`npm test` runs the `hp` and adapter self-checks and the three hook self-checks.
+`npm test` runs the `hp` and adapter checks, the hook checks, visual-mental-map tests and drawing-charts integration tests. Before the first drawing-charts run, install its renderer and browser:
+
+```sh
+npm ci --prefix plugins/utils/skills/drawing-charts/scripts
+node plugins/utils/skills/drawing-charts/scripts/node_modules/puppeteer/lib/puppeteer/node/cli.js browsers install chrome
+npm run test:drawing-charts
+```
+
+The chart tests use local Chrome and bundled fonts; they make no image-generation or external service calls.
 
 ## Vendoring TLC skills
 
