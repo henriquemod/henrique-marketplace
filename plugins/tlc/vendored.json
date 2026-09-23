@@ -105,6 +105,14 @@
       "author": "unknown",
       "license": null,
       "vendoredAt": "2026-08-22"
+    },
+    "tlc-spec-lean": {
+      "version": "1.1.0",
+      "contentHash": "28368cb86a9d441fce24426eb502a39a5e7f9ffe0ad5d682fead2ce76c5b085b",
+      "path": "(development)/tlc-spec-lean",
+      "author": "Tech Leads Club - github.com/tech-leads-club",
+      "license": "CC-BY-4.0",
+      "vendoredAt": "2026-09-23"
     }
   }
 }

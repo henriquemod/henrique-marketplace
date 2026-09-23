@@ -16,6 +16,7 @@ Upstream remains the source of truth. This plugin is the copy that ships with `h
 | `creation` | `skill-architect` | Structured conversation for designing a new skill from scratch. |
 | `creation` | `subagent-creator` | Agent-agnostic guide for writing specialized subagents (verifier, debugger, orchestrator). |
 | `development` | `tlc-spec-driven` | Specify → Design → Tasks → Execute, auto-sized by complexity. Ships Python gates for spec/tasks/commit/state validation. |
+| `development` | `tlc-spec-lean` | Plan → Checks → Build → Verify. One human-reviewed plan, proof-backed checks, no task list, independent Verifier. Leaner sibling of `tlc-spec-driven`. |
 | `performance` | `perf-web-optimization` | Bundle size, images, caching, lazy loading, Time to Interactive. |
 | `quality` | `pr-review` | Reviews a GitHub PR with six parallel agents, posts inline comments plus one summary via `gh`. |
 | `quality` | `web-quality-audit` | Performance, accessibility, SEO, and best practices in one Lighthouse-shaped review. |
@@ -63,9 +64,10 @@ Do not add a `version` to the `tlc` entry in `marketplace.json`. `plugin.json` w
 The plugin cache path is keyed by the version in `plugin.json` —
 `~/.claude/plugins/cache/henrique-plugins/tlc/1.3.0/…`. Every bump is a new
 directory, so anything a skill installs *next to itself* is left behind by the
-next update, silently. Two skills here do that:
+next update, silently. Three skills here do that:
 
-`tlc-spec-driven` — `references/implement.md` offers to wire a git hook:
+`tlc-spec-driven` and `tlc-spec-lean` — `references/implement.md` and
+`references/build.md` offer to wire a git hook:
 
 ```bash
 ln -sf <skill-dir>/scripts/check_commit.py .git/hooks/commit-msg
@@ -84,7 +86,7 @@ export MERMAID_STUDIO_DIR="$HOME/.local/share/mermaid-studio"
 
 ## Caveat: routing hints point outside the plugin
 
-Ten of these thirteen skills carry "do NOT use for X — use `<other-skill>`"
+Ten of these fourteen skills carry "do NOT use for X — use `<other-skill>`"
 hints naming siblings in the TLC catalog that are not vendored here
 (`gh-fix-ci`, `core-web-vitals`, `cursor-subagent-creator`, and others). They are
 routing suggestions in the descriptions, not dependencies — every skill's own
@@ -100,7 +102,8 @@ license and author individually:
 - **CC-BY-4.0** — `tlc-spec-driven`, `legacy-migration-planner`,
   `mermaid-studio`, `skill-architect` (Felipe Rodrigues,
   [github.com/felipfr](https://github.com/felipfr)); `pr-review`
-  ([github.com/augusto-dmh](https://github.com/augusto-dmh))
+  ([github.com/augusto-dmh](https://github.com/augusto-dmh)); `tlc-spec-lean`
+  (Tech Leads Club, [github.com/tech-leads-club](https://github.com/tech-leads-club))
 - **MIT** — `react-composition-patterns` (vercel), `web-quality-audit`
   (web-quality-skills)
 - **Not declared upstream** — `domain-analysis`, `modular-decomposition`,
