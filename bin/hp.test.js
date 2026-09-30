@@ -67,7 +67,7 @@ test("install links opencode, configures Pi, and drives the Claude and Codex CLI
   assert.match(made, /^codex plugin marketplace add git@github.com:henriquemod\/henrique-marketplace.git$/m);
   assert.match(made, /^codex plugin add engineer@henrique-plugins$/m);
   assert.match(r.stdout, /trust the henrique-plugins entries/);
-  assert.match(r.stdout, /^pi: engineer 0\.7\.1$/m);
+  assert.match(r.stdout, /^pi: engineer 0\.7\.2$/m);
 });
 
 test("install includes transitive plugin dependencies", () => {
@@ -207,7 +207,7 @@ test("status reports Pi plugins from its settings", () => {
 
   const r = hp("status", "--host", "pi");
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /^pi: engineer 0\.7\.1$/m);
+  assert.match(r.stdout, /^pi: engineer 0\.7\.2$/m);
 });
 
 test("status reports when Pi has no marketplace plugins", () => {
