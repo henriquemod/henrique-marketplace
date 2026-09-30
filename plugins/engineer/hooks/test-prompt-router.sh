@@ -48,6 +48,21 @@ case "$got" in *"engineer:pr-principles"*) ;; *) echo "FAIL: Codex-shaped payloa
 got=$(printf '{"cwd":"/Users/x/dev/pr-review-tooling","hook_event_name":"UserPromptSubmit"}' | sh "$ROUTER")
 [ -z "$got" ] || { echo "FAIL: payload without user_prompt fired: $got"; exit 1; }
 
+# A null prompt is no prompt: the cwd must not route in its place.
+got=$(printf '{"cwd":"/Users/x/dev/pr-review-tooling","prompt":null}' | sh "$ROUTER")
+[ -z "$got" ] || { echo "FAIL: null prompt routed on the cwd: $got"; exit 1; }
+
+# The router runs on every prompt and must stay a single awk process. With only
+# awk on PATH, a grep, sed or tr slipped back in fails here, as a missing route
+# or a "not found" on stderr, rather than as a hook timeout on a slow machine.
+want=$(run "abre o PR")
+SH=$(command -v sh)
+bin=$(mktemp -d)
+ln -s "$(command -v awk)" "$bin/awk"
+got=$(printf '{"cwd":"/tmp/x","hook_event_name":"UserPromptSubmit","user_prompt":"abre o PR"}' | PATH="$bin" "$SH" "$ROUTER" 2>&1)
+rm -rf "$bin"
+[ -n "$want" ] && [ "$got" = "$want" ] || { echo "FAIL: router needs a command besides awk: ${got:-<empty>}"; exit 1; }
+
 got=$(run "check the pr comments that were made")
 case "$got" in
   '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"'*'"}}') ;;
