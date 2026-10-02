@@ -136,6 +136,7 @@ Claude Code and Codex cache a plugin by its `plugin.json` version. Content pushe
   - `unslop`: cuts AI tells from any writing and puts a human voice back in.
   - `to-prd`: writes a Product Requirements Document to `tasks/prd-[feature-name].md`. Manual only (`/to-prd`); the agent does not trigger it on its own.
   - `grilling`: interviews you relentlessly about a plan or design, one question at a time, until every decision is resolved.
+  - `grill-with-viking`: grills you about a plan or design in rounds and records the resolved terms (glossary) and hard-to-reverse decisions (ADRs) in OpenViking under `viking://~/resources/domain-models/<repo-slug>/`. Manual only (`/grill-with-viking`). Requires the OpenViking MCP tools.
 - **[engineer](./plugins/engineer)**: engineering standards that hold regardless of stack. Depends on `utils`.
   - `test-principles`: the standard for writing and judging tests. A test that cannot fail is worthless.
   - `pr-principles`: the standard for opening a PR. Title convention, branch name, and a description a reviewer can act on.
@@ -199,6 +200,7 @@ plugins/
       unslop/
       to-prd/
       grilling/
+      grill-with-viking/
   engineer/
     .claude-plugin/plugin.json          # depends on utils
     hooks/                              # session-start pointer (+ Plain style off Claude Code), prompt router
