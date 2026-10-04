@@ -55,7 +55,6 @@ test("install links opencode, configures Pi, and drives the Claude and Codex CLI
     path.join(ROOT, "opencode", "henrique-plugins.js"),
   );
   assert.deepEqual(JSON.parse(readFileSync(piSettings, "utf8")).skills, [
-    path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "knowledgebase"),
     path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "utils"),
     path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer"),
   ]);
@@ -77,12 +76,12 @@ test("install includes transitive plugin dependencies", () => {
 
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(
-    ["knowledgebase", "utils", "engineer"].map((name) => realpathSync(path.join(skills, name))),
-    ["knowledgebase", "utils", "engineer"].map((name) => path.join(ROOT, "plugins", name)),
+    ["utils", "engineer"].map((name) => realpathSync(path.join(skills, name))),
+    ["utils", "engineer"].map((name) => path.join(ROOT, "plugins", name)),
   );
   assert.deepEqual(
     JSON.parse(readFileSync(piSettings, "utf8")).skills.map((skill) => path.basename(skill)),
-    ["knowledgebase", "utils", "engineer"],
+    ["utils", "engineer"],
   );
 });
 
@@ -98,7 +97,7 @@ test("sync installs dependencies missing from a configured host", () => {
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(
     JSON.parse(readFileSync(piSettings, "utf8")).skills.map((skill) => path.basename(skill)).sort(),
-    ["engineer", "knowledgebase", "utils"],
+    ["engineer", "utils"],
   );
 });
 
@@ -155,7 +154,6 @@ test("install replaces legacy Pi globs with each real plugin directory once", ()
     theme: "dark",
     skills: [
       "/some/other/skills",
-      path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "knowledgebase"),
       path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "utils"),
       path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer"),
     ],
@@ -172,7 +170,6 @@ test("install maps nested marketplace plugins to their managed Pi directories", 
   const r = hp("install", "px-torre-core", "--host", "pi");
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(JSON.parse(readFileSync(piSettings, "utf8")).skills, [
-    path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "knowledgebase"),
     path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "utils"),
     path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer"),
     current,

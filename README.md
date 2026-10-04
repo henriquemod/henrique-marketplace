@@ -130,7 +130,7 @@ Claude Code and Codex cache a plugin by its `plugin.json` version. Content pushe
   - `likec4-dsl`: exact LikeC4 DSL and CLI guidance for models, views, deployment topology, and exports.
   - `drawing-charts`: single-canvas Mermaid diagrams composed as editable Excalidraw scenes. Includes comparison, radial and annotated-flow examples, adaptable wireframes, and optional native image generation for hybrid or whole-image output. [Setup and rendering](./plugins/utils/skills/drawing-charts/references/rendering.md).
   - `visual-communication`: principles for a LikeC4 diagram a human reads at a glance, and the short flow to deliver one PNG on its own. Loaded by `visual-mental-map` and on its own whenever a picture would carry an explanation.
-  - `visual-mental-map`: explains complex ideas through small LikeC4 diagrams and connected prose in one of four writing styles. Composes the PDF with Typst on page wireframes; exports Markdown and assets. Requires the knowledgebase Simplified Technical English skill.
+  - `visual-mental-map`: explains complex ideas through small LikeC4 diagrams and connected prose in one of four writing styles. Composes the PDF with Typst on page wireframes; exports Markdown and assets. Requires the OpenViking `simplified-technical-english` skill.
   - `gh-communication`: formats for PR reviews, PR descriptions, issues and review replies, plus the API mechanics for review threads.
   - `jira-communication`: formats for Jira text at PX. Tickets, comments, transition notes, QA verdicts, announcements, release notes.
   - `unslop`: cuts AI tells from any writing and puts a human voice back in.

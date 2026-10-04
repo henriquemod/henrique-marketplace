@@ -4,7 +4,7 @@ description: Turn a dense explanation into a readable visual paper with small Li
 license: CC-BY-4.0
 metadata:
   author: Henrique Souza
-  version: 2.5.0
+  version: 2.5.1
 ---
 
 # Visual mental map
@@ -13,7 +13,7 @@ Explain what this reader needs to understand or decide. Build a document whose t
 
 Use only `utils:likec4-dsl` for diagrams. Read the sibling [LikeC4 skill](../likec4-dsl/SKILL.md) before writing any DSL and follow its validation and export contracts. Load `Skill(utils:visual-communication)` before writing any specification or view: it holds the visual grammar and the decomposition rules that every diagram in this document follows. Its "deliver one diagram" flow does not apply here; the manifest, output folder, and builder below take precedence. Do not substitute Mermaid, Graphviz source, image generation, or hand-drawn boxes. LikeC4's own layout engine is fine.
 
-This skill also depends on `utils:unslop` and `knowledgebase:simplified-technical-english`; both load at the prose stage, not before. Resolve a knowledgebase skill from the active skill catalog, or from `plugins/knowledgebase/skills/technical-writing/simplified-technical-english/SKILL.md` in this marketplace. Do not hardcode an installed cache version. If a required skill is absent, name the missing dependency and stop before producing a substitute.
+This skill also depends on `utils:unslop` and the OpenViking `simplified-technical-english` skill; both load at the prose stage, not before. Read the latter from `viking://~/skills/simplified-technical-english/SKILL.md` with the OpenViking read tool. If a required skill is absent, name the missing dependency and stop before producing a substitute.
 
 ## Establish what the reader needs
 
@@ -83,7 +83,7 @@ Use the shared renderer for every block. Do not patch exported PDFs or per-repor
 
 ## Write the prose
 
-Read [utils:unslop](../unslop/SKILL.md) and load `knowledgebase:simplified-technical-english`, especially its descriptive-writing chapter, before writing any prose.
+Read [utils:unslop](../unslop/SKILL.md) and load the OpenViking `simplified-technical-english` skill (`viking://~/skills/simplified-technical-english/SKILL.md`), especially its descriptive-writing chapter, before writing any prose.
 
 For each visual section, provide a graph and caption. Add explanation, separate scope, takeaway, or transition only when it adds information. A figure with a caption alone is valid; keep any qualification needed to prevent a misleading claim in the caption or adjacent prose. Choose which leads from the page's reading order. Write text-only sections when prose answers the question without a graph.
 
