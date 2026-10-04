@@ -1,5 +1,5 @@
 #!/bin/sh
-# engineer — SessionStart: minimal pointer to the test-principles skill.
+# engineer — SessionStart: pointers to the test-principles skill and the OpenViking books.
 #
 # Codex and OpenCode run this same hook. Neither has output styles, so off
 # Claude Code the Plain style rides along as context. CLAUDE_PROJECT_DIR is set
@@ -19,6 +19,10 @@ json_body() {
 
 CTX="Tests: before writing, changing, or reviewing any test, apply skill test-principles — ${ROOT}/skills/test-principles/SKILL.md"
 WARN=''
+
+# The book list itself comes from OpenViking's own startup listing, so new books need no change here.
+have openviking-memory &&
+  CTX="${CTX}\n\nBooks: the OpenViking skills under viking://user/default/skills/ are book knowledge bases (refactoring, software design, architecture, UI and design systems, delivery, teams). When a task involves a refactor, a design or architecture decision, a UI or design-system choice, scoping work, or the user being stuck, read the matching SKILL.md first and suggest one or two concrete concepts from it, naming the book. Do not wait to be asked. Skip it for mechanical changes."
 
 if [ -n "$CLAUDE_PROJECT_DIR" ]; then
   # Only on a fresh session: a resume/clear/compact would repeat it to no purpose.
