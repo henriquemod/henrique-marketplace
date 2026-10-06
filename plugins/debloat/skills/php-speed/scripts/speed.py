@@ -772,6 +772,8 @@ def gate(rec: dict, c: dict, paths: list[tuple[str, str]]) -> dict | None:
         return None
     mutation = mutation_gate(rec, c, old_rows, new_rows, old_copy, dest_tests(c, new_rows))
     reason = mutation.pop("reason", None)
+    if "why" in mutation:
+        numbers["why"] = mutation.pop("why")
     numbers["mutation"] = mutation
     if reason:
         if mutation.get("lost"):
