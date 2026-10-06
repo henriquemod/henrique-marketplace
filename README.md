@@ -148,6 +148,8 @@ Claude Code and Codex cache a plugin by its `plugin.json` version. Content pushe
   - `inertia-parity-fix`: end-to-end flow for a Jira ticket on a screen already migrated to Inertia (V2), from decoding the product request to the PR and ticket triage.
   - `flaky-test`: what makes a test flaky in this repo. 16 classes, each with its log signature, its code signature and its fix, plus the flaky-versus-real-failure verdict rule.
   - `flaky-test-analysis [repo|branch|path]`: user-invoked audit of a scope for latent flakes, using the catalogue's code signatures. Defaults to `branch`. Never runs the full suite, only the ranked offenders.
+- **[px-cover](./plugins/px/px-cover)**: generates PHPUnit tests for one `px-torre-core` class with five agents modeled on Uber's AutoCover: preparer, generator, executor, validator and fixer. A test stays only if it passes and kills an Infection mutant that the existing suite misses. Depends on `engineer`.
+  - `px-cover <app/Path/Class.php>`: runs the loop. The decisions are made by scripts, not prompts. `scripts/check.py` runs PHPUnit with pcov, Infection and Pint inside the app container and returns one verdict per test method. `scripts/loop.py` owns the ledger, drops duplicate candidates, rolls back a fix that broke a passing test, maps the class's dependencies, and moves accepted tests into the real file through `nikic/php-parser` (`scripts/tests.php`).
 - **[comment-guardrails](./plugins/comment-guardrails)**: keeps code comments earning their lines.
   - A session-start hook that resets state, a pre-edit hook that injects the comment standard before the first edit, and a stop hook that reviews every comment written.
   - `comment-review`: judges the comments in a diff, branch or PR.
@@ -217,6 +219,11 @@ plugins/
         inertia-parity-fix/
         flaky-test/                    # the flake catalogue the audit reads
         flaky-test-analysis/           # user-invoked: audit a scope for latent flakes
+    px-cover/
+      .claude-plugin/plugin.json        # depends on engineer
+      agents/                           # preparer, generator, executor, validator, fixer
+      skills/
+        px-cover/                      # the loop; scripts/ hold the verdict, ledger and AST splicing
   comment-guardrails/
     .claude-plugin/plugin.json
     hooks/                              # session-start + pre-edit + stop gate
