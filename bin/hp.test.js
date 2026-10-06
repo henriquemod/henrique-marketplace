@@ -7,6 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
+const ENGINEER = JSON.parse(readFileSync(path.join(ROOT, "plugins", "engineer", ".claude-plugin", "plugin.json"), "utf8")).version;
 const makeFixture = () => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), "hp-"));
   const bin = path.join(tmp, "bin");
@@ -66,7 +67,7 @@ test("install links opencode, configures Pi, and drives the Claude and Codex CLI
   assert.match(made, /^codex plugin marketplace add git@github.com:henriquemod\/henrique-marketplace.git$/m);
   assert.match(made, /^codex plugin add engineer@henrique-plugins$/m);
   assert.match(r.stdout, /trust the henrique-plugins entries/);
-  assert.match(r.stdout, /^pi: engineer 0\.7\.2$/m);
+  assert.ok(r.stdout.split("\n").includes(`pi: engineer ${ENGINEER}`), r.stdout);
 });
 
 test("install includes transitive plugin dependencies", () => {
@@ -204,7 +205,7 @@ test("status reports Pi plugins from its settings", () => {
 
   const r = hp("status", "--host", "pi");
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /^pi: engineer 0\.7\.2$/m);
+  assert.ok(r.stdout.split("\n").includes(`pi: engineer ${ENGINEER}`), r.stdout);
 });
 
 test("status reports when Pi has no marketplace plugins", () => {
