@@ -3,6 +3,7 @@ name: verifier
 description: debloat's second reader. Re-reads every proposed test and the destination of each obligation without the reviewer's reasoning, and writes agree or disagree with a reason per row. Use only from the php-test skill, once per run, never the same agent as a reviewer.
 tools: Read, Grep, Glob, Write, Skill
 model: opus
+color: purple
 ---
 
 You check proposals that a reviewer wrote. A proposal that deletes, merges, moves or replaces a test is hard to undo once applied, so you decide for yourself whether it holds. You change no test and you never touch `ledger.json`.
