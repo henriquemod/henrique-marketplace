@@ -18,7 +18,7 @@ The rates are the share labelled low value in the px-torre-core sample of 2026-0
 | `framework_structure` | `Route::has`, `getFillable`/`getCasts`, `assertInstanceOf(BelongsTo::class)`, reflection, or a small enum test. | 40% (5) | Enums with logic, and casts on money or state fields. The name-based version was 3 of 5 real, so read the body. |
 | `cross_file_template` | The same structure (literals abstracted) in 3 or more files. | 1 of 1 sampled | Literals that differ in meaning (different JWT failure reasons and status codes). Then it is a provider, not a template. |
 | `within_file_clone` | The same structure twice or more in one file. | 0% (7 in the calibration, 11% of 18 in the catalog) | Usually real scenarios (tier tables, permutations). Merging them saves code only. |
-| `slow` | 1 s or more in JUnit. | n/a | It is the only test of a costly path. Shrink the fixture, do not delete. |
+| `slow` | 1 s or more in JUnit. | n/a | It is the only test of a costly path. Shrink the fixture (`cheapen`), do not delete. |
 | `db_free_files` | Every test and `setUp` in a file on `Tests\TestCase` makes no database or HTTP call. | n/a | Helpers that create data indirectly. Read `setUp` and the traits. |
 
 Patterns the catalog measured and found to be noise: `validation_only` (0 of 6 low) and `weak_only` (0 of 3). The scan does not flag them.
@@ -43,6 +43,13 @@ Never delete a test because it is flaky: the flake can be a real race. Use px-to
 **Move** a test down a level only when the lower level still contains the fault. A mocked database cannot prove a constraint, a transaction or a query. Keep integration tests for the real schema, SQL, serialization, transactions, routing, auth and framework seams.
 
 **Strengthen** when the obligation is real and the oracle is weak. Name the missing check, a plausible fault that passes today, and the cheapest proof. Example: a rejection test that asserts only 403 also asserts that no transfer row exists.
+
+**Cheapen** when the obligation is real and the oracle is fine, and the cost sits in what the test builds. Keep its level and its assertions. The scan gives three facts per method: `setup_creates` (the `$this->create*` helpers `setUp` calls, which every test of the class pays for), `creates` (the ones the method calls) and `observer_trait` (whether the class uses `DisableModelObserver`). Read the test before you choose a lever:
+
+- `observers`: `observer_trait` is false and nothing the test asserts depends on a model observer's side effect. Name the observer you checked. If the test needs it, keep the test.
+- `fixture`: a helper in `setup_creates` that the method never uses, or builds more than it reads. Name the helper and the cheaper build. A helper that the other tests of the class need stays in `setUp`.
+
+The report prints the saving as an estimate from the 2026-09-29 suite time anatomy (model observers on cost 307 ms per test against 154 ms; `createFreight` is used by 9,177 tests and costs 36.4 min in total). It is not measured on this test, so do not write a number of your own.
 
 **Keep**, even when a finding fires:
 
@@ -73,7 +80,7 @@ Does not count:
 
 ## Known traps in px-torre-core
 
-- `Tests\TestCase::setUp` costs about 35 ms on every test (feature flags, disk fakes, `Http::fake`, service mocks). The Laravel boot costs about 70 ms more. Moving a database-free file to a lighter base class saves time. Deleting one 120 ms test saves little.
+- `Tests\TestCase::setUp` costs 1–2 ms on every test, measured (feature flags, disk fakes, `Http::fake`, service mocks). The Laravel boot costs 57 ms, and route loading is 32 of those 57 ms. So `setUp` is not where a database-free file loses time: moving it to a lighter base class saves the database work, not `setUp`'s 1–2 ms. Deleting one 120 ms test saves little.
 - The Inertia suite (about 7.2k executions) runs nightly only, not on PRs. Thinning it saves nightly time and code, not PR time.
 - 66 copies of `test_gate_denies_v2_user_without_super_admin_role` test one middleware (`InertiaRoleGate`). This is the model case for `replace`.
 - Route caching once hid two ownership tests, which returned 200 instead of 404. Status-only ownership tests are real guards.
@@ -84,6 +91,7 @@ Does not count:
 OpenViking (Henrique's knowledge base):
 
 - `viking://user/default/resources/torre-test-suite/findings/2026-09-29-bloat-catalog.md`: the catalog. The detectors, the clone method, the sampled low-value rates and the ranked thinning list come from it.
+- `viking://user/default/resources/torre-test-suite/findings/2026-09-29-suite-time-anatomy.md`: where the time goes. The `cheapen` saving estimates (observers 307 against 154 ms per test, `createFreight` in 9,177 tests at 36.4 min) come from it.
 - `viking://user/default/resources/torre-test-suite/decisions.md`: do the high-confidence cleanups and stop the inflow at PR time. Providers save code, not runtime.
 - `viking://user/default/resources/torre-test-suite/datasets/2026-09-29-test-value-labels-100.json`: 100 hand labels. The calibration in this skill ran against them.
 - `viking://user/default/resources/test-effectiveness/industry-research-2026-10/review-and-restructure.md`: obligation map, merge and move rules, strengthen versus delete.
@@ -92,9 +100,9 @@ OpenViking (Henrique's knowledge base):
 
 Papers and reports:
 
-- Shi, Gyori, Gligoric, Zaytsev, Marinov, "Balancing Trade-offs in Test-Suite Reduction", FSE 2014. Statement-coverage reduction lost up to 20.5% of killed mutants. Reduction based on killed mutants lost none (18 Java projects, PIT). https://mir.cs.illinois.edu/gyori/pubs/fse14reduction.pdf
+- Shi, Gyori, Gligoric, Zaytsev, Marinov, "Balancing Trade-offs in Test-Suite Reduction", FSE 2014. Statement-coverage reduction lost up to 20.5% of killed mutants. Reduction based on killed mutants lost none (18 Java projects, PIT). Their ISSTA 2018 study (Shi et al., ISSTA 2018) found that, on real CI failures, reduced suites missed up to 52.2%. https://mir.cs.illinois.edu/gyori/pubs/fse14reduction.pdf
 - Memon et al., "Taming Google-Scale Continuous Testing", ICSE-SEIP 2017. 91.3% of test targets never failed. The authors recommend running them less often, not deleting them.
 - Panichella et al., "Test Smells 20 Years Later", EMSE 2022. Smells were common but rarely matched real flaws: do not delete on smell counts alone.
 - Hora and Robbes, "Are Coding Agents Generating Over-Mocked Tests?", MSR 2026 (arXiv:2602.00409). 36% of agent test commits add mocks, against 26%.
-- Chen et al., "Rethinking the Value of Agent-Generated Tests", arXiv:2602.07900. More agent tests did not change outcomes on SWE-bench Verified.
+- Chen et al., "Rethinking the Value of Agent-Generated Tests", arXiv:2602.07900. A study of the throwaway troubleshooting tests that agents write while they work on an issue (SWE-bench Verified), not of tests kept as regression tests. It is no evidence about the value of a kept test.
 - Infection 0.35.6 source: mutant runs set `stopOnDefect` and `executionOrder="defects"`. The Stryker report's `killedBy` holds at most one test. The PHPUnit filter drops data-set keys, then the whole filter, past about 30k characters.

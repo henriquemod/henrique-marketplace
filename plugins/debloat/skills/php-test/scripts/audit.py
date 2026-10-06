@@ -164,11 +164,11 @@ def clusters(rows: list[dict]) -> None:
     for r in rows:
         if r["ntok"] >= MIN_CLONE_TOKENS:
             groups[r["struct"]].append(r)
-    for n, members in enumerate(g for g in groups.values() if len(g) > 1):
+    for members in (g for g in groups.values() if len(g) > 1):
         files = {m["file"] for m in members}
         kind = "cross_file_template" if len(files) >= 3 else "within_file_clone"
         for i, m in enumerate(members):
-            m["cluster"] = {"id": n, "size": len(members), "files": len(files), "first": i == 0,
+            m["cluster"] = {"id": members[0]["struct"][:12], "size": len(members), "files": len(files), "first": i == 0,
                             "with": f"{members[0]['file']}:{members[0]['line']}"}
             if i:
                 m["findings"].append(kind)
@@ -186,7 +186,7 @@ def db_free_files(rows: list[dict]) -> list[dict]:
 
 
 def rank(rows: list[dict]) -> list[dict]:
-    """Leads ordered by expected waste: prior that the method is low value times its seconds per run."""
+    """Leads ordered by priority of review: prior that the method is low value times its seconds per run."""
     leads = []
     for r in rows:
         value = [f for f in r["findings"] if f in PRIOR]  # slow is a cost lever, listed apart
@@ -197,9 +197,9 @@ def rank(rows: list[dict]) -> list[dict]:
         if {"authz_status_only", "status_only_err"} & set(value) and OWNERSHIP.search(r["method"]):
             r["hint"] = "the name suggests an ownership (IDOR) check: likely keep"
             prior /= 2
-        r["score"] = round(prior * (seconds if seconds is not None else 0.13), 4)  # 0.13 s: the suite's median test
+        r["priority"] = round(prior * (seconds if seconds is not None else 0.13), 4)  # 0.13 s: the suite's median test
         leads.append(r)
-    return sorted(leads, key=lambda r: -r["score"])
+    return sorted(leads, key=lambda r: (-r["priority"], r.get("file", ""), r.get("line", 0)))
 
 
 def run_scan(files: list[str]) -> list[dict]:
@@ -257,7 +257,8 @@ def main() -> None:
         "db_free_files": db_free_files(rows),
         "inventory": str(out / "inventory.json"),
         "top": [{"test": f"{r['file']}:{r['line']}::{r['method']}", "suite": r["suite"], "findings": r["findings"],
-                 "seconds": r["junit"]["time"] if r.get("junit") else None, "cases": r["cases"],
+                 "priority": r["priority"], "seconds": r["junit"]["time"] if r.get("junit") else None,
+                 "cases": r["cases"],
                  "cluster": r.get("cluster"), "actions": [ACTION[f] for f in r["findings"]],
                  **({"hint": r["hint"]} if "hint" in r else {})} for r in leads[:a.top]],
     }

@@ -1,4 +1,8 @@
+import os
+import shutil
+import tempfile
 import unittest
+from pathlib import Path
 
 import audit
 import redundancy
@@ -72,6 +76,19 @@ class ClustersTest(unittest.TestCase):
         self.assertEqual([r["findings"] for r in rows], [[], ["within_file_clone"], [], []])
 
 
+    def test_cluster_id_is_stable_hash_prefix(self):
+        struct = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b"
+        rows = [{"file": f, "line": 1, "struct": struct, "ntok": 30, "findings": []} for f in ("a", "b", "c")]
+        audit.clusters(rows)
+        self.assertEqual({r["cluster"]["id"] for r in rows}, {"9f86d081884c"})
+
+        shuffled = [{"file": f, "line": 1, "struct": struct, "ntok": 30, "findings": []} for f in ("c", "a", "b")]
+        other = {"file": "d", "line": 1, "struct": "ab" * 20, "ntok": 30, "findings": []}
+        audit.clusters([other, *shuffled, {**other, "file": "e"}])
+        self.assertEqual({r["cluster"]["id"] for r in shuffled}, {"9f86d081884c"})
+        self.assertEqual(other["cluster"]["id"], "abababababab")
+
+
 class RankTest(unittest.TestCase):
     def test_an_ownership_name_halves_the_score_and_says_why(self):
         junit = {"time": 1.0, "runs": 1, "skipped": 0, "assertions": 1}
@@ -80,6 +97,20 @@ class RankTest(unittest.TestCase):
         ranked = audit.rank(rows)
         self.assertEqual([r["method"] for r in ranked], ["test_requires_authentication", "test_forbids_profile_of_another_company"])
         self.assertIn("ownership", ranked[1]["hint"])
+
+    def test_priority_is_the_prior_times_the_seconds(self):
+        junit = {"time": 2.0, "runs": 1, "skipped": 0, "assertions": 1}
+        ranked = audit.rank([{"method": "test_x", "findings": ["never_run"], "junit": junit}])
+        self.assertEqual(ranked[0]["priority"], 2.0)
+        self.assertNotIn("score", ranked[0])
+
+    def test_equal_priority_orders_by_path_then_line(self):
+        junit = {"time": 1.0, "runs": 1, "skipped": 0, "assertions": 1}
+        rows = [{"method": "test_x", "file": f, "line": n, "findings": ["never_run"], "junit": junit}
+                for f, n in (("b.php", 5), ("a.php", 30), ("a.php", 7))]
+        ranked = audit.rank(rows)
+        self.assertEqual(len({r["priority"] for r in ranked}), 1)
+        self.assertEqual([(r["file"], r["line"]) for r in ranked], [("a.php", 7), ("a.php", 30), ("b.php", 5)])
 
     def test_slow_alone_is_not_a_value_lead(self):
         self.assertEqual(audit.rank([{"method": "test_x", "findings": ["slow"], "junit": None}]), [])
@@ -111,6 +142,32 @@ class RedundancyTest(unittest.TestCase):
         self.assertEqual((held["lost"], held["inconclusive"]), (["m2"], None))
         self.assertIsNotNone(redundancy.lost_kills(full, without, log, ["T::a#x"])["inconclusive"])
         self.assertIsNotNone(redundancy.lost_kills(full, without, log, ["T::a"])["inconclusive"])
+
+
+class CacheStampTest(unittest.TestCase):
+    def test_leave_out_cache_stamp(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        files = {n: root / n for n in ("Source.php", "ATest.php", "phpunit.xml", "composer.lock")}
+        for n, f in files.items():
+            f.write_text(n)
+
+        def stamp(infection="0.35.6"):
+            return redundancy.cache_stamp(str(files["Source.php"]), [str(files["ATest.php"])], infection, root)
+
+        before = stamp()
+        for n, f in files.items():
+            with self.subTest(changed=n):
+                f.write_text(n + " edited")
+                self.assertNotEqual(stamp(), before)
+                f.write_text(n)
+                self.assertEqual(stamp(), before)
+        with self.subTest(changed="infection version"):
+            self.assertNotEqual(stamp("0.36.0"), before)
+        with self.subTest(changed="mtime only"):
+            for f in files.values():
+                os.utime(f, (1, 1))
+            self.assertEqual(stamp(), before)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@
 """
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -37,6 +38,19 @@ def px_cover_scripts() -> Path:
         sys.exit("px-cover's check.py not found: install the px-cover plugin")
     newest = max(found, key=lambda p: [int(n) for n in re.findall(r"\d+", p.parents[3].name)])
     return newest.parent
+
+
+def infection_version(scripts: Path) -> str:
+    """The Infection release px-cover's check.py downloads: a new one can change which mutants exist."""
+    return re.search(r'^INFECTION_VERSION = "([^"]+)"', (scripts / "check.py").read_text(), re.M)[1]
+
+
+def cache_stamp(source: str, tests: list[str], infection: str, root: Path = Path(".")) -> dict:
+    """What the cached full run depends on, by content: an mtime changes on a checkout, a hash does not."""
+    def digest(path) -> str | None:
+        return hashlib.sha1(Path(path).read_bytes()).hexdigest() if Path(path).is_file() else None
+    return {"infection": infection,
+            "files": {str(f): digest(f) for f in [source, *tests, root / "phpunit.xml", root / "composer.lock"]}}
 
 
 def case_lines(xml: str) -> dict[str, set[int]]:
@@ -119,7 +133,7 @@ def main() -> None:
 
     run = Path(a.run or STATE / "leave-out" / Path(a.source).stem)
     full_dir = run / "full"
-    stamp = {t: Path(t).stat().st_mtime for t in [a.source, *a.tests]}
+    stamp = cache_stamp(a.source, a.tests, infection_version(scripts))
     cached = full_dir / "stamp.json"
     if cached.exists() and json.loads(cached.read_text()) == stamp:
         full = json.loads((full_dir / "result.json").read_text())

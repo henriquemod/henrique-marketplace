@@ -111,7 +111,8 @@ function shapes(string $code, Node\Stmt\ClassMethod $m): array {
 function facts(array $stmts, array $own, array $verifying): array {
     $f = ['asserts' => [], 'status' => [], 'true_true' => 0, 'mocks' => 0, 'expectations' => 0, 'http' => 0,
           'db' => false, 'no_assert_ok' => false, 'expect_exception' => false,
-          'delegates' => false, 'route_registry' => false, 'eloquent_struct' => false, 'reflection' => false];
+          'delegates' => false, 'route_registry' => false, 'eloquent_struct' => false, 'reflection' => false,
+          'creates' => []];
     foreach ((new NodeFinder())->find($stmts, fn ($n) => $n instanceof Expr\MethodCall || $n instanceof Expr\StaticCall
         || $n instanceof Expr\NullsafeMethodCall || $n instanceof Expr\FuncCall || $n instanceof Expr\New_) as $call) {
         $name = name_of($call instanceof Expr\New_ ? $call->class : $call) ?? '';
@@ -169,12 +170,17 @@ function facts(array $stmts, array $own, array $verifying): array {
         if (in_array($name, STRUCT, true)) {
             $f['eloquent_struct'] = true;
         }
-        if ($call instanceof Expr\MethodCall && $call->var instanceof Expr\Variable && $call->var->name === 'this'
+        $onThis = $call instanceof Expr\MethodCall && $call->var instanceof Expr\Variable && $call->var->name === 'this';
+        if ($onThis && str_starts_with($name, 'create') && !in_array($name, MOCK, true)) {
+            $f['creates'][] = $name;  // fixture helpers; PHPUnit's own createMock and createStub are not
+        }
+        if ($onThis
             && (isset($verifying[$name]) || !isset($own[$name]) && !preg_match(DRIVES, $name) && !in_array($name, HTTP, true))) {
             $f['delegates'] = true;
         }
     }
     $f['db'] = $f['db'] || $f['http'] > 0;
+    $f['creates'] = array_values(array_unique($f['creates']));
     return $f;
 }
 
@@ -229,6 +235,12 @@ foreach (array_filter(array_map('trim', file('php://stdin'))) as $file) {
     $fqcn = $class->namespacedName?->toString() ?? $class->name->toString();
     $extends = $class->extends?->getAttribute('resolvedName')?->toString() ?? $class->extends?->toString();
     $enum = sut_is_enum($class, $ast);
+    $observerTrait = false;
+    foreach ($class->getTraitUses() as $use) {
+        foreach ($use->traits as $trait) {
+            $observerTrait = $observerTrait || $trait->getLast() === 'DisableModelObserver';
+        }
+    }
     foreach ($byName as $name => $m) {
         if (!is_test($m)) {
             continue;
@@ -243,7 +255,9 @@ foreach (array_filter(array_map('trim', file('php://stdin'))) as $file) {
         $rows[] = ['file' => $file, 'class' => $fqcn, 'method' => $name, 'line' => $m->getStartLine(),
             'end' => $m->getEndLine(), 'extends' => $extends, 'sut_is_enum' => $enum,
             'providers' => $provs, 'cases' => $provs ? $cases : 1, 'ntok' => $ntok, 'exact' => $exact, 'struct' => $struct,
+            'setup_hash' => isset($byName['setUp']) ? shapes($code, $byName['setUp'])[1] : '',
             'skips' => always_skips($m) || always_skips($byName['setUp'] ?? null), 'setup_db' => $setUp['db'],
+            'setup_creates' => $setUp['creates'], 'observer_trait' => $observerTrait,
             ...facts($m->stmts ?? [], $byName, $verifying)];
     }
 }
