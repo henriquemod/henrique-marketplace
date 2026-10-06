@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Run PHPUnit, coverage, Infection and Pint for one source file and print one JSON verdict.
+"""Run PHPUnit, coverage, Infection and Pint for one source file, or several, and print one JSON verdict.
 
 Run from the px-torre-core root (host side). Every PHP command runs inside the app container.
 
-    check.py <source.php> <test.php>... [--baseline FILE] [--out DIR] [--threads N] [--no-mutation] [--without ID...]
+    check.py <source.php>[,<source.php>...] <test.php>... [--baseline FILE] [--out DIR] [--threads N] [--no-mutation] [--without ID...]
+
+With several sources, Infection mutates all of them; `lines` and each method's `new_lines` describe the first one.
 """
 
 import argparse
@@ -158,8 +160,8 @@ def run(cmd: list[str]) -> subprocess.CompletedProcess:
     return subprocess.run(EXEC + cmd, capture_output=True, text=True)
 
 
-def write_phpunit_config(out: Path, source: str, tests: list[str]) -> None:
-    """The repo's phpunit.xml with absolute paths, our tests as the only suite, our source as the only source."""
+def write_phpunit_config(out: Path, sources: list[str], tests: list[str]) -> None:
+    """The repo's phpunit.xml with absolute paths, our tests as the only suite, our sources as the only sources."""
     tree = ET.parse("phpunit.xml")
     r = tree.getroot()
     r.set("bootstrap", container_path("vendor/autoload.php"))
@@ -170,8 +172,9 @@ def write_phpunit_config(out: Path, source: str, tests: list[str]) -> None:
     suite = ET.SubElement(ET.SubElement(r, "testsuites"), "testsuite", name="px-cover")
     for t in tests:
         ET.SubElement(suite, "file").text = container_path(t)
-    ET.SubElement(ET.SubElement(r, "source"), "include").append(ET.Element("file"))
-    r.find("source/include/file").text = container_path(source)
+    include = ET.SubElement(ET.SubElement(r, "source"), "include")
+    for s in sources:
+        ET.SubElement(include, "file").text = container_path(s)
     tree.write(out / "phpunit.xml")
 
 
@@ -188,7 +191,7 @@ def ensure_infection() -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("source")
+    ap.add_argument("source", help="one path, or a comma list passed as is to Infection's --filter")
     ap.add_argument("tests", nargs="+")
     ap.add_argument("--baseline", help="a previous check.py result for the same source")
     ap.add_argument("--out", help="run directory under storage/coverage/px-cover/")
@@ -201,17 +204,18 @@ def main() -> None:
                     help="keep these tests away from every mutant, to see which kills only they make")
     a = ap.parse_args()
 
-    if not Path("phpunit.xml").exists() or not Path(a.source).exists():
+    sources = a.source.split(",")
+    if not Path("phpunit.xml").exists() or not all(Path(s).exists() for s in sources):
         sys.exit("run from the px-torre-core root, with a source path relative to it")
     if run(["php", "-r", "echo 1;"]).returncode:
         sys.exit("app container not reachable: start Sail (vendor/bin/sail up -d) or set PX_COVER_EXEC")
 
-    out = Path(a.out or STATE / Path(a.source).stem)
+    out = Path(a.out or STATE / Path(sources[0]).stem)
     out.mkdir(parents=True, exist_ok=True)
     co = container_path(str(out))
     baseline = json.loads(Path(a.baseline).read_text()) if a.baseline else {}
 
-    write_phpunit_config(out, a.source, a.tests)
+    write_phpunit_config(out, sources, a.tests)
     unit = run(["php", "-d", "pcov.enabled=1", "-d", f"pcov.directory={ROOT}/app", "vendor/bin/phpunit",
                 "-c", f"{co}/phpunit.xml", f"--coverage-xml={co}/coverage-xml",
                 f"--log-junit={co}/junit.xml", f"--coverage-clover={co}/clover.xml"])
@@ -221,17 +225,18 @@ def main() -> None:
         sys.exit(1)
 
     junit = parse_junit((out / "junit.xml").read_text())
-    cov_file = next(f for f in (out / "coverage-xml").glob("*.php.xml"))
-    per_method_lines = parse_coverage_xml(cov_file.read_text())
-    clover = parse_clover((out / "clover.xml").read_text(), a.source)
+    cov_files = sorted((out / "coverage-xml").rglob("*.php.xml"))  # nested when sources sit in different folders
+    first = next((f for f in cov_files if f.name == f"{Path(sources[0]).name}.xml"), cov_files[0])
+    per_method_lines = parse_coverage_xml(first.read_text())
+    clover = parse_clover((out / "clover.xml").read_text(), sources[0])
 
     infection = None
     if not a.no_mutation:
         failing = {m for m, r in junit.items() if not r["passed"]} | set(a.without)
-        if failing:
-            cov_file.write_text(drop_failing(cov_file.read_text(), failing))
+        for f in cov_files if failing else []:
+            f.write_text(drop_failing(f.read_text(), failing))
         (out / "infection.json5").write_text(json.dumps({
-            "source": {"directories": [container_path(str(Path(a.source).parent))]},
+            "source": {"directories": sorted({container_path(str(Path(s).parent)) for s in sources})},
             "phpUnit": {"configDir": co},
             "tmpDir": f"{co}/tmp",
             "logs": {"json": f"{co}/infection.json"},

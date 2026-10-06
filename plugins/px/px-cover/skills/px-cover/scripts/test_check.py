@@ -126,5 +126,84 @@ class ConventionsTest(unittest.TestCase):
         self.assertEqual(check.conventions("T.php", text), [])
 
 
+class SeveralSourcesTest(unittest.TestCase):
+    """check.py's first argument may be a comma list; the container commands are faked, the files are real."""
+
+    def setUp(self):
+        import os
+        import shutil
+        import tempfile
+        from pathlib import Path
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        cwd = os.getcwd()
+        self.addCleanup(os.chdir, cwd)
+        os.chdir(self.tmp)
+        for f in ("app/A.php", "app/Sub/B.php", "tests/XTest.php"):
+            Path(f).parent.mkdir(parents=True, exist_ok=True)
+            Path(f).write_text("<?php\nuse DisableModelObserver;\nclass X { public function test_a(): void {} }\n")
+        Path("phpunit.xml").write_text("<phpunit><testsuites/><source/></phpunit>")
+
+    def fake_run(self, calls):
+        import json as _json
+        from pathlib import Path
+        from types import SimpleNamespace
+
+        def run(cmd):
+            calls.append(cmd)
+            if "vendor/bin/phpunit" in cmd:
+                out = Path(next(c for c in cmd if c.startswith("--log-junit=")).split("=", 1)[1].removeprefix("/var/www/html/")).parent
+                (out / "coverage-xml").mkdir(parents=True, exist_ok=True)
+                (out / "junit.xml").write_text('<testsuites><testcase name="test_a" class="X"/></testsuites>')
+                (out / "coverage-xml" / "Sub").mkdir(exist_ok=True)
+                for name in ("A.php.xml", "Sub/B.php.xml"):
+                    (out / "coverage-xml" / name).write_text(COVERAGE_XML)
+                (out / "clover.xml").write_text(CLOVER)
+            if any(c.startswith("--configuration=") for c in cmd):
+                conf = next(c for c in cmd if c.startswith("--configuration=")).split("=", 1)[1].removeprefix("/var/www/html/")
+                (Path(conf).parent / "infection.json").write_text(_json.dumps({"killed": [], "stats": {"msi": 0}}))
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+        return run
+
+    def test_comma_list_sources_reach_phpunit_and_infection(self):
+        import contextlib
+        import io
+        import json as _json
+        import sys
+        import xml.etree.ElementTree as ET
+        from pathlib import Path
+        from unittest import mock
+        calls = []
+        argv = ["check.py", "app/A.php,app/Sub/B.php", "tests/XTest.php", "--out", "out"]
+        with mock.patch.object(check, "run", self.fake_run(calls)), mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(check, "ensure_infection", return_value="/var/www/html/infection.phar"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            check.main()
+
+        files = [f.text for f in ET.parse("out/phpunit.xml").getroot().findall("source/include/file")]
+        self.assertEqual(files, ["/var/www/html/app/A.php", "/var/www/html/app/Sub/B.php"])
+        dirs = _json.loads(Path("out/infection.json5").read_text())["source"]["directories"]
+        self.assertEqual(dirs, ["/var/www/html/app", "/var/www/html/app/Sub"])
+        [infection] = [c for c in calls if any(x.startswith("--configuration=") for x in c)]
+        self.assertIn("--filter=app/A.php,app/Sub/B.php", infection)
+
+    def test_without_drops_the_left_out_test_from_every_sources_coverage_file(self):
+        import contextlib
+        import io
+        import sys
+        from pathlib import Path
+        from unittest import mock
+        argv = ["check.py", "app/A.php,app/Sub/B.php", "tests/XTest.php", "--out", "out",
+                "--without", "Tests\\Unit\\PhoneTest::test_b"]
+        with mock.patch.object(check, "run", self.fake_run([])), mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(check, "ensure_infection", return_value="/var/www/html/infection.phar"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            check.main()
+
+        for name in ("A.php.xml", "Sub/B.php.xml"):
+            with self.subTest(file=name):
+                self.assertNotIn("PhoneTest::test_b", Path("out/coverage-xml", name).read_text())
+
+
 if __name__ == "__main__":
     unittest.main()
