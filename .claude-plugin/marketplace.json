@@ -38,7 +38,7 @@
     {
       "name": "debloat",
       "source": "./plugins/debloat",
-      "description": "Find tests that cost more than they protect — dead, assertion-free, mock-only, status-only and templated tests ranked by JUnit cost, with Infection leave-out runs before anything is deleted; php-test covers PHPUnit"
+      "description": "Find tests that cost more than they protect — dead, assertion-free, mock-only, status-only and templated tests ranked by JUnit cost, with Infection leave-out runs before anything is deleted; php-test audits PHPUnit, php-speed squeezes a file, test, folder or branch for time and lines on a local branch, keeping only changes that lose no mutant kill"
     },
     {
       "name": "spec-guard",
