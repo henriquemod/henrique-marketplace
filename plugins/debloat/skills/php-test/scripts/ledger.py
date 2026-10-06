@@ -10,6 +10,7 @@
     ledger.py record --verifier <id> [FILE]   takes the verifier's agree/disagree (default runs/<id>/verifier.json)
     ledger.py evidence <id>   one redundancy.py leave-out per source over the `needs_evidence` rows
     ledger.py report <id>     renders runs/<id>/report.md from the manifest, the summary and the ledger
+    ledger.py decide <test id> accept|reject "<note>"   the person's decision on a verified or disputed row
 
 Only this script writes storage/coverage/debloat/ledger.json. Agents write verdict files under runs/<id>/.
 record and evidence rewrite runs/<id>/verifier-input.json: the proposed rows, without the reviewer's `why`.
@@ -39,6 +40,10 @@ FORMS = "branch | repo | an existing directory | an existing file"
 VERDICTS = ("delete", "replace", "merge", "move", "strengthen", "cheapen", "keep")
 LEVERS = ("fixture", "observers")
 VERDICT_FIELDS = ("verdict", "why", "reason", "obligations", "replacement", "drops", "lever", "source")
+COST_FACTS = ("creates", "setup_creates", "observer_trait")  # scan.php: what a test builds, and whether observers are off
+CHEAPEN_SOURCE = "suite time anatomy 2026-09-29"
+CHEAPEN_SAVING = {"observers": "model observers cost 307 ms per test against 154 ms without them",
+                  "fixture": "createFreight is used by 9,177 tests and costs 36.4 min"}
 
 
 def sha1(data: bytes) -> str:
@@ -139,7 +144,7 @@ def batches(leads: list[dict], size: int) -> list[list[dict]]:
 def lead_entry(r: dict) -> dict:
     return {"test": key(r), "file": r["file"], "line": r["line"], "end": r["end"], "findings": r["findings"],
             "priority": r["priority"], "cluster": r.get("cluster"), "hint": r.get("hint"),
-            "seconds": r["junit"]["time"] if r.get("junit") else None}
+            "seconds": r["junit"]["time"] if r.get("junit") else None, **{f: r[f] for f in COST_FACTS if f in r}}
 
 
 def cmd_start(a) -> None:
@@ -188,7 +193,8 @@ def cmd_start(a) -> None:
             files = {r["file"] for r in group}
             body = {"batch": i, "leads": [lead_entry(r) for r in group],
                     "inventory": [{"test": key(r), "file": r["file"], "line": r["line"], "end": r["end"],
-                                   "findings": r["findings"], "hash": {"body": r["exact"], "setup": r.get("setup_hash", "")}}
+                                   "findings": r["findings"], "hash": {"body": r["exact"], "setup": r.get("setup_hash", "")},
+                                   **{f: r[f] for f in COST_FACTS if f in r}}
                                   for r in rows if r["file"] in files]}
             written.append(run / "batches" / f"batch-{i:02d}.json")
             written[-1].write_text(json.dumps(body, indent=1, ensure_ascii=False))
@@ -287,7 +293,7 @@ def apply_verdicts(ledger: dict, plan: list) -> None:
             transition(row, "open", "record")
         elif not lead:
             row["origin"] = "reviewer"
-        for k in (*VERDICT_FIELDS, "evidence", "verifier"):
+        for k in (*VERDICT_FIELDS, "evidence", "verifier", "decision"):
             row.pop(k, None)
         row.update({k: v[k] for k in VERDICT_FIELDS if k in v})
         transition(row, status, "record", verdict=v["verdict"])
@@ -405,7 +411,12 @@ def render(manifest: dict, summary: dict, ledger: dict) -> str:
         found = [o.get("destination") for o in r.get("obligations") or []]
         return f" Obligation goes to: {'; '.join(map(str, found))}." if found else ""
 
-    section("Proposals", [line(k, f": {rows[k].get('verdict')}. {rows[k].get('why', '')}{destinations(rows[k])}") for k in rows
+    def saving(r: dict) -> str:
+        if r.get("verdict") != "cheapen":
+            return ""
+        return f" Saving (estimate, source: {CHEAPEN_SOURCE}): {CHEAPEN_SAVING[r['lever']]}."
+
+    section("Proposals", [line(k, f": {rows[k].get('verdict')}. {rows[k].get('why', '')}{destinations(rows[k])}{saving(rows[k])}") for k in rows
                           if status[k] in ("proposed", "verified", "accepted", "rejected")])
     clusters = {}
     for k, r in rows.items():
@@ -437,6 +448,21 @@ def cmd_report(a) -> None:
     print(run / "report.md")
 
 
+# ---- decide ----------------------------------------------------------------------------------------------
+
+def cmd_decide(a) -> None:
+    with locked():
+        ledger = load()
+        row = ledger["tests"].get(a.test)
+        if row is None:
+            sys.exit(f"{a.test} is not a ledger row; the ledger is unchanged")
+        if row["status"] not in ("verified", "disputed"):
+            sys.exit(f"{a.test} is {row['status']}, not verified or disputed; the ledger is unchanged")
+        row["decision"] = {"outcome": a.outcome, "note": a.note, "date": date.today().isoformat()}
+        transition(row, "accepted" if a.outcome == "accept" else "rejected", "decide")
+        save(ledger)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -452,8 +478,12 @@ def main() -> None:
     r.add_argument("--verifier", action="store_true")
     for name in ("evidence", "report"):
         sub.add_parser(name).add_argument("run")
+    d = sub.add_parser("decide")
+    d.add_argument("test")
+    d.add_argument("outcome", choices=("accept", "reject"))
+    d.add_argument("note")
     a = ap.parse_args()
-    {"start": cmd_start, "record": cmd_record, "evidence": cmd_evidence, "report": cmd_report}[a.cmd](a)
+    {"start": cmd_start, "record": cmd_record, "evidence": cmd_evidence, "report": cmd_report, "decide": cmd_decide}[a.cmd](a)
 
 
 if __name__ == "__main__":

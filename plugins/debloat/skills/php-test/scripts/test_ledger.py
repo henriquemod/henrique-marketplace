@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import date
 from pathlib import Path
 
 import ledger
@@ -735,6 +736,81 @@ class VerifierTest(RecordCase):
                                                {"test": lead_id("test_kept"), "outcome": "agree", "reason": "r"}])
             self.assertEqual(self.run_ledger("record", "--verifier", run_id, str(path)).returncode, 1)
             self.assertEqual(self.snapshot(), before)
+
+
+class DecideTest(RecordCase):
+    def seeded(self, **statuses):
+        """Leads named test_<status> in the given statuses, in a ledger that accepts the seeding."""
+        self.set_inventory(leads_in_one_file(*[f"test_{n}" for n in statuses]))
+        run_id = self.start("repo")
+        self.edit_ledger(lambda tests: [tests[lead_id(f"test_{n}")].update(status=s) for n, s in statuses.items()])
+        self.run_ledger("report", run_id)  # accepts the seeded edit and writes its hash
+        return run_id
+
+    def test_decide_records_accept_or_reject_with_note_and_date(self):
+        self.seeded(a="verified", b="verified", c="disputed", d="disputed")
+        today = date.today().isoformat()
+        cases = [("test_a", "accept", "accepted"), ("test_b", "reject", "rejected"),
+                 ("test_c", "accept", "accepted"), ("test_d", "reject", "rejected")]
+        for name, action, status in cases:
+            with self.subTest(test=name, action=action):
+                got = self.run_ledger("decide", lead_id(name), action, f"note for {name}")
+                self.assertEqual(got.returncode, 0, got.stderr)
+                row = self.ledger_json()[lead_id(name)]
+                self.assertEqual(row["status"], status)
+                self.assertEqual((row["decision"]["note"], row["decision"]["date"]), (f"note for {name}", today))
+                last = row["history"][-1]
+                self.assertEqual((last["to"], last["command"], last["date"]), (status, "decide", today))
+
+    def test_decide_refuses_rows_not_verified_or_disputed(self):
+        statuses = ["open", "kept", "proposed", "needs_evidence", "accepted", "rejected"]
+        self.seeded(**{s: s for s in statuses})
+        before = self.snapshot()
+        for status in statuses:
+            for action in ("accept", "reject"):
+                with self.subTest(status=status, action=action):
+                    got = self.run_ledger("decide", lead_id(f"test_{status}"), action, "a note")
+                    self.assertEqual(got.returncode, 1)
+                    self.assertIn(status, got.stderr)
+                    self.assertEqual(self.snapshot(), before)
+        with self.subTest(case="a test that is not in the ledger"):
+            self.assertEqual(self.run_ledger("decide", lead_id("test_nobody"), "accept", "a note").returncode, 1)
+            self.assertEqual(self.snapshot(), before)
+
+    def test_new_verdict_after_a_body_change_drops_the_old_decision(self):
+        self.seeded(a="disputed")
+        self.run_ledger("decide", lead_id("test_a"), "reject", "keep it for now")
+        inv = leads_in_one_file("test_a")
+        inv[0]["exact"] = "changed"
+        self.set_inventory(inv)
+        run_id = self.start("repo")
+        self.assertEqual(self.ledger_json()[lead_id("test_a")]["status"], "open")
+        tests = self.recorded(run_id, keep(lead_id("test_a")))
+        self.assertNotIn("decision", tests[lead_id("test_a")])
+
+
+class CheapenReportTest(RecordCase):
+    def test_cheapen_saving_is_marked_estimate_with_source(self):
+        self.set_inventory(leads_in_one_file("test_obs", "test_fix", "test_str"))
+        run_id = self.start("repo")
+        self.recorded(run_id, [verdict(lead_id("test_obs"), "cheapen", lever="observers"),
+                               verdict(lead_id("test_fix"), "cheapen", lever="fixture"),
+                               verdict(lead_id("test_str"), "strengthen")])
+        self.assertEqual(self.run_ledger("report", run_id).returncode, 0)
+        proposals = section((self.state / "runs" / run_id / "report.md").read_text(), "Proposals")
+        for name in ("test_obs", "test_fix"):
+            with self.subTest(test=name):
+                line = next(line for line in proposals.splitlines() if lead_id(name) in line)
+                self.assertIn("estimate", line)
+                self.assertIn("suite time anatomy 2026-09-29", line)
+        self.assertNotIn("estimate", next(line for line in proposals.splitlines() if lead_id("test_str") in line))
+
+    def test_batch_files_carry_the_scan_cost_facts(self):
+        facts = {"creates": ["createDriver"], "setup_creates": ["createFreight"], "observer_trait": False}
+        self.set_inventory([{**row, **facts} for row in leads_in_one_file("test_a")])
+        batch = json.loads(next((self.state / "runs" / self.start("repo") / "batches").glob("*.json")).read_text())
+        for entry in (batch["leads"][0], batch["inventory"][0]):
+            self.assertEqual({k: entry[k] for k in facts}, facts)
 
 
 if __name__ == "__main__":
