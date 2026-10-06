@@ -400,6 +400,7 @@ def render(manifest: dict, summary: dict, ledger: dict) -> str:
                         f"disputed: {n('disputed')}", f"unreviewed: {unreviewed}"])
     out = [header, "", f"{manifest['methods_timed']} of {manifest['methods_in_scope']} methods timed"]
     out += [f"- JUnit {s['path']}: CI run {s['ci_run_id']}, {s['conclusion']}" for s in manifest["junit_sources"]]
+    out += ["", "Leads are listed in order of `priority`: the prior low-value rate times seconds per run. It orders the review and says nothing about value."]
 
     def section(title: str, lines: list[str]) -> None:
         out.extend(["", f"## {title}", "", *(lines or ["None."])])

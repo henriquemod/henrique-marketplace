@@ -203,6 +203,18 @@ class StartTest(LedgerCase):
         self.assertEqual([[x["test"] for x in b["leads"]] for b in batches], [[f"{BETA}::test_c"], [f"{ALPHA}::test_b"]])
         self.assertIn(f"{ALPHA}::test_a", [x["test"] for x in batches[1]["inventory"]])
 
+    def test_start_twice_writes_identical_batches(self):
+        tied = [method(ALPHA, f"test_t{n}", f"tests/Unit/{f}Test.php", n, 0.5) for f, n in (("Zed", 5), ("Aaa", 30), ("Aaa", 7))]
+        self.set_inventory(base_inventory() + tied)
+        first, second = self.start("repo", "--batch", "2"), self.start("repo", "--batch", "2")
+        names = lambda run_id: sorted(p.name for p in (self.state / "runs" / run_id / "batches").glob("*.json"))  # noqa: E731
+        self.assertEqual(names(first), names(second))
+        self.assertGreater(len(names(first)), 1)
+        for name in names(first):
+            with self.subTest(batch=name):
+                self.assertEqual((self.state / "runs" / first / "batches" / name).read_bytes(),
+                                 (self.state / "runs" / second / "batches" / name).read_bytes())
+
 
 class LedgerGuardTest(LedgerCase):
     def test_history_is_append_only(self):
