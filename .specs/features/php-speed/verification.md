@@ -116,3 +116,79 @@ No `Swept` row resolves to `existing`. Each row cites a check or is an approved 
 - `npm run test:debloat`: php-test 66 OK, php-speed 56 OK
 - px-torre-core: C27 `check.py` exit 0 with jq `2`; `scan_check.py` exit 0 (C32, C37); C28 `speed.py start` exit 0 and cleanup exit 0; C57 `speed_gate_check.py` exit 0
 - End state of px-torre-core: on `main`, `git status --porcelain` empty, no `debloat/speed-*` branch, `storage/coverage/debloat/speed/company-freight-waiting-gr-modal-test` removed, and `brazilian-phone-helper-test` removed by C57 itself. `storage/coverage/px-cover/two-sources` is left in place (gitignored)
+
+---
+
+## Round 2 - scoped
+
+**Verdict**: PASS
+**Profile**: light
+**Diff range**: 2890ce9..6df52a4 (commits d3fa19b, 6df52a4)
+**Round**: 2 - scoped
+**Verifier**: independent sub-agent (author != verifier)
+
+Re-verified the 9 checks whose proofs or code this range touched: C5, C10, C11, C15, C24, C26, C29, C47, C50. All 9 pass at `6df52a4`, each with a located assertion. The other 48 checks are carried from `08e8f08`. `f99d65c` sits between `08e8f08` and this range's base and only deletes one comment in `scan.php`. The C29 `scan_check.py` run at HEAD below covers it.
+
+The code change in range is `speed.py:775-776`: a `why` returned by `mutation_gate` moves to `numbers["why"]`, where the report's rejected line reads it (`speed.py:862`). The only other readers of `numbers["mutation"]` are the accepted line's `mutation()` helper (keys on `killed_r`, absent on an inconclusive result) and the rejected line's `lost`. Neither reads `why`. The full suites are green at HEAD (see Gate).
+
+### Checks (verified at 6df52a4)
+
+Paths as in round 1: `T` = `plugins/debloat/skills/php-speed/scripts/test_speed.py`, `TC` = `plugins/px/px-cover/skills/px-cover/scripts/test_check.py`, `SC` = `plugins/debloat/skills/php-test/scripts/scan_check.py`. Each named test appears once as `ok` in the verbose runs listed under Gate.
+
+| Check | Claim | Proof run | Evidence | Result |
+| --- | --- | --- | --- | --- |
+| C5 | fails or errors in any one of 3 baseline runs: exit 4, names test, tree unchanged, no commit | `-k test_red_baseline_exits_4_and_edits_nothing` ok, `-k test_an_erroring_case_in_the_baseline_counts_as_red` ok, `-k test_one_red_run_of_three_counts_as_red` ok | `test_speed.py:280` `returncode == 4` and `:281` `XTest::test_a` in stderr, with only run 3 emitting `<error>` (stub `test_speed.py:64` maps `"error"` to `<error>boom</error>`; read at `speed.py:158`). Tree and commit clauses: failure sibling `:272-275`. The error test does not repeat them, and both cases exit at the same `red_cases` branch | PASS |
+| C10 | a failing or erroring case in any gate run rejects `red` | `-k test_any_failing_case_rejects_red` ok, `-k test_an_erroring_case_rejects_red` ok | `test_speed.py:396` `(status, reason, numbers["failing"]) == ("rejected", "red", ["...XTest::test_b"])` with `<error>` only in gate run 1; `:388` failure case now also pins `failing == ["...::test_c"]` | PASS |
+| C11 | lost = R kills - N kills; errored counts; boot line never lost; match on file, mutator, line, diff | `-k test_lost_kill_is_r_kills_minus_n_kills` ok, `-k test_no_lost_kill_when_replacements_kill_more` ok, `-k test_mutants_on_one_line_match_on_mutator_and_diff` ok | `test_speed.py:411` lost `[Plus app/A.php:4]`; `:426-427` empty case `accepted`, `lost == []`; `:421-422` two lost entries `Minus/4` and `Plus/4` from three line-4 mutants (Plus d1 kept, Minus d1, Plus d2). Drop the diff from the key and Plus d2 merges into the kept one. Drop the mutator and Minus d1 merges. Either way one entry is left and the assertion fails. Key at `speed.py:590-591` | PASS |
+| C15 | `mutation_inconclusive` for each of 4 causes | `-k test_inconclusive_mutation_rejects_each_cause` ok | `test_speed.py:492` reason per subTest; `:493` `numbers["why"].startswith(named[cause])` with `:482-484` naming side and cause for each (`removed side: Infection error`, `replacement side: 1 mutants timed out`, `removed side: zero test cases ran`, `replacement side: left-out tests credited with a kill`). This is also the gate-side proof that `why` lands in `numbers["why"]` (`speed.py:775-776`) | PASS |
+| C24 | one line per candidate; source count printed before each Infection run | `-k test_gate_prints_one_line_per_candidate` ok | `test_speed.py:615-618` `first = index("mutating 1 source files: app/A.php")`, `second = index("mutating 1 source files for the replacements")`, `assertLess(first, second)`, `assertLess(second, index("c01 push_down: accepted"))`. `str.index` raises when a line is absent; `:619-620` the two outcome lines | PASS |
+| C26 | single-source `check.py` behaves as before | TC `-k test_clover_reads_only_the_target_file_with_the_container_root_stripped` ok, `-k test_removes_only_the_named_data_set_when_the_id_carries_one` ok, `-k test_one_source_reaches_phpunit_and_infection_as_before` ok | `test_check.py:206` phpunit sources `["/var/www/html/app/A.php"]`; `:207` infection dirs `["/var/www/html/app"]`; `:209` `--filter=app/A.php`; `:211` `result.json` `("app/A.php", ["X::test_a"])`, all through `check.main()` with one source | PASS |
+| C29 | different entry points `fold_mixed_entry`; query strings count once | `-k test_fold_with_different_entry_points_is_rejected` ok; container `scan_check.py` exit 0 (from px-torre-core, `DEBLOAT_EXEC` as given) | `test_speed.py:642` `(reason == "fold_mixed_entry") == rejected` over the 3 subtests at `:635-637`. Query strings: fixture `scan_check.py:75` `getJson('/api/freights?status=1')`, expectation `scan_check.py:119` `["GET /api/freights"]`, printed `ok test_labelled: entry_points`; stripping at `scan.php:249` `explode('?', ...)[0]` | PASS |
+| C47 | `report` refuses, naming accepted changes without a verifier row, when the file is missing or incomplete | `-k test_report_refuses_without_a_complete_verifier_file` ok, `-k test_report_refuses_without_a_verifier_file` ok | `test_speed.py:901` non-zero with `rec["verifier"] = None` (`:865-872`, how a missing verifier file shows in the record); `:902` `c01` in stderr; `:903` no `report.md` written. Incomplete case `:894-896`. Route: `speed.py:878` `(rec.get("verifier") or {})` into `verifier_gaps` | PASS |
+| C50 | rejected candidate listed with gate reason and numbers | `-k test_report_lists_each_rejected_candidate_with_its_gate` ok, `-k test_rejected_inconclusive_mutation_names_its_cause` ok | `test_speed.py:921-922` `move`, `lost_kill`, `9.90 s`, `9.50 s`, `Plus app/A.php:7`; `:930-931` `mutation_inconclusive` and `replacement side: 1 mutants timed out` on the rejected line. This test seeds `numbers["why"]` directly, so it pins only the report side (`speed.py:862`). The C15 row pins the gate side, and together they cover the d3fa19b path | PASS |
+
+Carried from `08e8f08`: C1-C4, C6-C9, C12-C14, C16-C23, C25, C27, C28, C30-C46, C48, C49, C51-C57. Their round-1 citations resolve at `08e8f08` (`git show 08e8f08:<path>`). This range inserted lines into `test_speed.py` and `test_check.py` without changing those tests' bodies, so line numbers after the insertions moved. Their unit proofs re-ran green at HEAD in the full suites below. Round 1's container runs for C27, C28, C32, C37 and C57 were not repeated, except `scan_check.py`, which also re-proves C32 and C37 at HEAD.
+
+### Round-1 observations
+
+| Observation | Round-2 status |
+| --- | --- |
+| 1 (C11: empty case unnamed; mutator and diff not discriminated) | closed: sibling named in checks.md, `test_speed.py:426-427`; discriminating fixture `:413-422` |
+| 2 (C15: cause not asserted) | closed: `test_speed.py:493` |
+| 3 (C26: single-source `main()` unproven in unit tests) | closed: `test_check.py:190-211` |
+| 4 (C29: query-string stripping only proven by C32) | closed: `scan_check.py` is now a C29 proof line, ran exit 0 |
+| 5 (C24: second `mutating` line unasserted) | closed: `test_speed.py:616-618` |
+| 6 (C5, C10: `<error>` path unexercised) | closed: `test_speed.py:277-281`, `:390-396` |
+| 7 (C57: proof accepts either outcome) | open, not targeted by this range |
+| 8 (C3: no loop showing c01/c02 never offered later) | open, not targeted by this range |
+| C47 sampling note (missing-file case) | closed: `test_speed.py:898-903` |
+
+New observation (light profile, does not change the verdict): no proof feeds two *different* query strings for one path. The claim's "count as one" is covered by composing the stripping at `scan.php:249` with the same-string subtest at `test_speed.py:637`. The dedup at `scan.php:252` (`array_unique`) never sees two variants of one path.
+
+### Binding sources
+
+Carried from `08e8f08`: not run under `light`, and no binding source is marked.
+
+### Coverage
+
+Carried from `08e8f08`: not recomputed (`light`).
+
+### Test policy
+
+Carried from `08e8f08`: `checks.md` has no `Test policy` section.
+
+### Faults injected
+
+None (`light`).
+
+### Swept existing
+
+Carried from `08e8f08`: no `Swept` row resolves to `existing`, and this range changed no `Swept` row.
+
+### Gate (verified at 6df52a4)
+
+- `npm run test:debloat`: php-test 66 OK, php-speed 61 OK (round 1: 56; the 5 new tests are discovered)
+- `npm run test:px-cover`: 28 OK
+- `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -v -k <15 names>`: 15 ran, 15 ok
+- `python3 -m unittest discover -s plugins/px/px-cover/skills/px-cover/scripts -v -k <3 names>`: 3 ran, 3 ok
+- px-torre-core: `scan_check.py` exit 0 (14 `ok` lines, `scan_check ok`). Before and after: on `main`, `git status --porcelain` empty
