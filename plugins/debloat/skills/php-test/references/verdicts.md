@@ -80,7 +80,7 @@ Does not count:
 
 ## Known traps in px-torre-core
 
-- `Tests\TestCase::setUp` costs about 35 ms on every test (feature flags, disk fakes, `Http::fake`, service mocks). The Laravel boot costs about 70 ms more. Moving a database-free file to a lighter base class saves time. Deleting one 120 ms test saves little.
+- `Tests\TestCase::setUp` costs 1–2 ms on every test, measured (feature flags, disk fakes, `Http::fake`, service mocks). The Laravel boot costs 57 ms, and route loading is 32 of those 57 ms. So `setUp` is not where a database-free file loses time: moving it to a lighter base class saves the database work, not `setUp`'s 1–2 ms. Deleting one 120 ms test saves little.
 - The Inertia suite (about 7.2k executions) runs nightly only, not on PRs. Thinning it saves nightly time and code, not PR time.
 - 66 copies of `test_gate_denies_v2_user_without_super_admin_role` test one middleware (`InertiaRoleGate`). This is the model case for `replace`.
 - Route caching once hid two ownership tests, which returned 200 instead of 404. Status-only ownership tests are real guards.
@@ -100,9 +100,9 @@ OpenViking (Henrique's knowledge base):
 
 Papers and reports:
 
-- Shi, Gyori, Gligoric, Zaytsev, Marinov, "Balancing Trade-offs in Test-Suite Reduction", FSE 2014. Statement-coverage reduction lost up to 20.5% of killed mutants. Reduction based on killed mutants lost none (18 Java projects, PIT). https://mir.cs.illinois.edu/gyori/pubs/fse14reduction.pdf
+- Shi, Gyori, Gligoric, Zaytsev, Marinov, "Balancing Trade-offs in Test-Suite Reduction", FSE 2014. Statement-coverage reduction lost up to 20.5% of killed mutants. Reduction based on killed mutants lost none (18 Java projects, PIT). Their ISSTA 2018 study (Shi et al., ISSTA 2018) found that, on real CI failures, reduced suites missed up to 52.2%. https://mir.cs.illinois.edu/gyori/pubs/fse14reduction.pdf
 - Memon et al., "Taming Google-Scale Continuous Testing", ICSE-SEIP 2017. 91.3% of test targets never failed. The authors recommend running them less often, not deleting them.
 - Panichella et al., "Test Smells 20 Years Later", EMSE 2022. Smells were common but rarely matched real flaws: do not delete on smell counts alone.
 - Hora and Robbes, "Are Coding Agents Generating Over-Mocked Tests?", MSR 2026 (arXiv:2602.00409). 36% of agent test commits add mocks, against 26%.
-- Chen et al., "Rethinking the Value of Agent-Generated Tests", arXiv:2602.07900. More agent tests did not change outcomes on SWE-bench Verified.
+- Chen et al., "Rethinking the Value of Agent-Generated Tests", arXiv:2602.07900. A study of the throwaway troubleshooting tests that agents write while they work on an issue (SWE-bench Verified), not of tests kept as regression tests. It is no evidence about the value of a kept test.
 - Infection 0.35.6 source: mutant runs set `stopOnDefect` and `executionOrder="defects"`. The Stryker report's `killedBy` holds at most one test. The PHPUnit filter drops data-set keys, then the whole filter, past about 30k characters.

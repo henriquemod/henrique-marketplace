@@ -22,7 +22,7 @@ What the evidence says, and why the flow is shaped this way (sources in `referen
 Pass the argument to `ledger.py start` as it is. Do not interpret, trim or rewrite it. With no argument, pass `branch`: `start ""` exits 2. `ledger.py` accepts exactly four forms:
 
 - **`branch`**: the test methods this branch adds or changes against `origin/main`. This is the admission check: run it before a PR that adds tests, so new bloat never lands.
-- **`repo`**: all of `tests/`. Static only, never a test run.
+- **`repo`**: all of `tests/`. `--limit` bounds the leads a run reviews, so it bounds the leave-out runs too.
 - **a directory**: every `.php` file under it.
 - **a file**: that file, in depth.
 
