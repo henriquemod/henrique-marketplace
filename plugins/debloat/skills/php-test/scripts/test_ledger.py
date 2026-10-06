@@ -369,5 +369,373 @@ class ReportTest(LedgerCase):
         self.assertNotIn("failure", next(line for line in lines if "111" in line))
 
 
+STUB_LEAVE_OUT = """
+import json, os, sys
+source = sys.argv[2]
+with open(os.environ["STUB_LOG"], "a") as log:
+    log.write(json.dumps(sys.argv[1:]) + "\\n")
+lost = ["m7"] if "Lossy" in source else []
+print(json.dumps({"source": source, "lost": lost, "msi": [80.0, 70.0 if lost else 80.0],
+                  "inconclusive": "a left-out test ran again" if "Shaky" in source else None}))
+"""
+ALPHA_FILE = "tests/Unit/AlphaTest.php"
+
+
+def verdict(test, name, **fields):
+    return {"test": test, "verdict": name, "why": f"why {test}", **fields}
+
+
+def keep(*tests):
+    return [verdict(t, "keep") for t in tests]
+
+
+def leads_in_one_file(*names):
+    return [method(ALPHA, n, ALPHA_FILE, 10 + 10 * i, round(0.9 - i / 100, 2)) for i, n in enumerate(names)]
+
+
+def lead_id(name):
+    return f"{ALPHA}::{name}"
+
+
+class RecordCase(LedgerCase):
+    def write_verdicts(self, run_id, rows, batch=1):
+        folder = self.state / "runs" / run_id / "verdicts"
+        folder.mkdir(exist_ok=True)
+        path = folder / f"batch-{batch:02d}.json"
+        path.write_text(json.dumps({"batch": batch, "verdicts": rows}))
+        return path
+
+    def record(self, run_id, rows, batch=1):
+        return self.run_ledger("record", run_id, str(self.write_verdicts(run_id, rows, batch)))
+
+    def recorded(self, run_id, rows):
+        got = self.record(run_id, rows)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        return self.ledger_json()
+
+    def refused(self, run_id, rows, *named):
+        before = self.snapshot()
+        got = self.record(run_id, rows)
+        self.assertEqual(got.returncode, 1, got.stdout)
+        for text in named:
+            self.assertIn(text, got.stderr)
+        self.assertEqual(self.snapshot(), before)
+
+    def fresh_lead(self):
+        """One open lead, `test_a`, in a ledger of its own."""
+        shutil.rmtree(self.state, ignore_errors=True)
+        self.set_inventory(leads_in_one_file("test_a"))
+        return self.start("repo")
+
+    def evidence_stub(self):
+        (self.stubs / "redundancy.py").write_text(STUB_LEAVE_OUT)
+        return self.tmp / "leave-out.log"
+
+    def leave_outs(self, run_id, log):
+        got = self.run_ledger("evidence", run_id, STUB_LOG=str(log))
+        self.assertEqual(got.returncode, 0, got.stderr)
+        return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+
+
+class SelectionTest(LedgerCase):
+    def test_selection_takes_top_open_leads_in_file_batches(self):
+        def lead_rows(prefix, count, top):
+            cls, file = f"Tests\\Unit\\{prefix}Test", f"tests/Unit/{prefix}Test.php"
+            return [method(cls, f"test_{prefix}_{i}", file, 10 + 10 * i, round(top - i * 0.001, 4)) for i in range(count)]
+        low, big = lead_rows("Low", 10, 0.1), lead_rows("Big", 18, 0.95)
+        mid = lead_rows("One", 8, 0.8) + lead_rows("Two", 8, 0.7) + lead_rows("Three", 6, 0.6)
+        self.set_inventory(low + big + mid)  # the lowest priorities come first in file order
+        run_id = self.start("repo")
+
+        batches = [json.loads(p.read_text()) for p in sorted((self.state / "runs" / run_id / "batches").glob("*.json"))]
+        placed = [[x["test"] for x in b["leads"]] for b in batches]
+        expected = {f"{r['class']}::{r['method']}" for r in big + mid}
+        self.assertEqual(len(expected), 40)
+        self.assertEqual({t for b in placed for t in b}, expected)
+        self.assertEqual(sum(map(len, placed)), 40)
+        self.assertEqual(set(self.manifest(run_id)["selected"]), expected)
+        for group in placed:
+            files = {t.split("::")[0] for t in group}
+            if "Tests\\Unit\\BigTest" in files:
+                self.assertEqual((files, len(group)), ({"Tests\\Unit\\BigTest"}, 18))
+            else:
+                self.assertLessEqual(len(group), 15)
+        for prefix in ("Big", "One", "Two", "Three"):
+            holding = [g for g in placed if any(t.startswith(f"Tests\\Unit\\{prefix}Test::") for t in g)]
+            self.assertEqual(len(holding), 1, f"{prefix}'s leads were split across batches")
+
+
+class RecordGateTest(RecordCase):
+    def test_record_refuses_batch_missing_a_lead(self):
+        run_id = self.start("repo")
+        rows = keep(lead_id("test_a"), lead_id("test_b"))  # test_c of the same batch has no verdict
+        self.refused(run_id, rows, f"{BETA}::test_c")
+
+    def test_record_refuses_unknown_verdict(self):
+        run_id = self.start("repo")
+        everything = [lead_id("test_a"), lead_id("test_b"), f"{BETA}::test_c"]
+        rows = keep(*everything[:2]) + [verdict(everything[2], "remove")]
+        self.refused(run_id, rows, "remove")
+
+    def test_keep_verdict_sets_kept(self):
+        run_id = self.start("repo")
+        tests = self.recorded(run_id, keep(lead_id("test_a"), lead_id("test_b"), f"{BETA}::test_c"))
+        for t in tests.values():
+            self.assertEqual(t["status"], "kept")
+            self.assertEqual(t["verdict"], "keep")
+            self.assertEqual((t["history"][-1]["from"], t["history"][-1]["to"]), ("open", "kept"))
+
+    def test_verdicts_without_evidence_need_are_proposed(self):
+        names = ["test_move", "test_strengthen", "test_cheapen", "test_replace", "test_delete", "test_merge"]
+        self.set_inventory(leads_in_one_file(*names))
+        run_id = self.start("repo")
+        obsolete = [{"obligation": "o", "destination": "obsolete: the feature is gone"}]
+        rows = [verdict(lead_id("test_move"), "move"),
+                verdict(lead_id("test_strengthen"), "strengthen"),
+                verdict(lead_id("test_cheapen"), "cheapen", lever="fixture"),
+                verdict(lead_id("test_replace"), "replace", replacement={"registry": "routes", "property": "gate", "cluster": "ab12"}),
+                verdict(lead_id("test_delete"), "delete", reason="vacuous", obligations=obsolete),
+                verdict(lead_id("test_merge"), "merge", obligations=obsolete)]
+        tests = self.recorded(run_id, rows)
+        for name in names:
+            with self.subTest(verdict=name):
+                self.assertEqual(tests[lead_id(name)]["status"], "proposed")
+
+    def test_delete_and_merge_destinations(self):
+        (self.repo / "tests/Unit").mkdir(parents=True)
+        (self.repo / "tests/Unit/Dest.php").write_text("one\ntwo\nthree\n")
+        accepted = ["tests/Unit/Dest.php:3", "tests/Unit/Dest.php:1", "obsolete: the feature is gone", "vacuous: asserts nothing"]
+        refused = {"empty": "", "missing file": "tests/Unit/Nope.php:1", "line past the end": "tests/Unit/Dest.php:4",
+                   "line zero": "tests/Unit/Dest.php:0", "no line": "tests/Unit/Dest.php", "obsolete without reason": "obsolete:",
+                   "vacuous without reason": "vacuous:  "}
+        for name in ("delete", "merge"):
+            for dest in accepted:
+                with self.subTest(verdict=name, accepted=dest):
+                    run_id = self.fresh_lead()
+                    tests = self.recorded(run_id, [verdict(lead_id("test_a"), name, obligations=[{"obligation": "o", "destination": dest}])])
+                    self.assertEqual(tests[lead_id("test_a")]["status"], "proposed")
+            for label, dest in refused.items():
+                with self.subTest(verdict=name, refused=label):
+                    run_id = self.fresh_lead()
+                    self.refused(run_id, [verdict(lead_id("test_a"), name, obligations=[{"obligation": "o", "destination": dest}])])
+            for label, obligations in {"key missing": None, "empty list": []}.items():
+                with self.subTest(verdict=name, refused=f"no obligation, {label}"):
+                    run_id = self.fresh_lead()
+                    fields = {} if obligations is None else {"obligations": obligations}
+                    self.refused(run_id, [verdict(lead_id("test_a"), name, **fields)])
+            with self.subTest(verdict=name, refused="one good destination does not cover a bad one"):
+                run_id = self.fresh_lead()
+                both = [{"obligation": "o", "destination": accepted[0]}, {"obligation": "p", "destination": "tests/Unit/Nope.php:1"}]
+                self.refused(run_id, [verdict(lead_id("test_a"), name, obligations=both)])
+
+    def test_record_refuses_replace_without_registry_property_cluster(self):
+        whole = {"registry": "routes", "property": "gate", "cluster": "ab12cd34ef56"}
+        broken = {"no replacement": None, "empty replacement": {}, "no registry": {**whole, "registry": ""},
+                  "no property": {k: v for k, v in whole.items() if k != "property"},
+                  "no cluster": {k: v for k, v in whole.items() if k != "cluster"}}
+        for label, replacement in broken.items():
+            with self.subTest(case=label):
+                run_id = self.fresh_lead()
+                fields = {} if replacement is None else {"replacement": replacement}
+                self.refused(run_id, [verdict(lead_id("test_a"), "replace", **fields)])
+        run_id = self.fresh_lead()
+        tests = self.recorded(run_id, [verdict(lead_id("test_a"), "replace", replacement=whole)])
+        self.assertEqual(tests[lead_id("test_a")]["replacement"], whole)
+
+    def test_cheapen_levers(self):
+        for lever in ("fixture", "observers"):
+            with self.subTest(accepted=lever):
+                run_id = self.fresh_lead()
+                tests = self.recorded(run_id, [verdict(lead_id("test_a"), "cheapen", lever=lever)])
+                self.assertEqual((tests[lead_id("test_a")]["status"], tests[lead_id("test_a")]["lever"]), ("proposed", lever))
+        for label, fields in {"other lever": {"lever": "mocks"}, "no lever": {}}.items():
+            with self.subTest(refused=label):
+                run_id = self.fresh_lead()
+                self.refused(run_id, [verdict(lead_id("test_a"), "cheapen", **fields)])
+
+    def test_duplicate_delete_and_dropping_merge_need_evidence(self):
+        (self.repo / "tests").mkdir()
+        (self.repo / "tests/Dest.php").write_text("x\n")
+        self.set_inventory(leads_in_one_file("test_del", "test_merge"))
+        run_id = self.start("repo")
+        there = [{"obligation": "o", "destination": "tests/Dest.php:1"}]
+        tests = self.recorded(run_id, [
+            verdict(lead_id("test_del"), "delete", reason="duplicate", source="app/Models/Freight.php", obligations=there),
+            verdict(lead_id("test_merge"), "merge", drops=["case 2"], source="app/Models/Driver.php", obligations=there)])
+        self.assertEqual((tests[lead_id("test_del")]["status"], tests[lead_id("test_del")]["source"]), ("needs_evidence", "app/Models/Freight.php"))
+        self.assertEqual((tests[lead_id("test_merge")]["status"], tests[lead_id("test_merge")]["source"]), ("needs_evidence", "app/Models/Driver.php"))
+
+    def test_evidence_rows_without_source_are_refused(self):
+        (self.repo / "tests").mkdir()
+        (self.repo / "tests/Dest.php").write_text("x\n")
+        there = [{"obligation": "o", "destination": "tests/Dest.php:1"}]
+        cases = {"duplicate delete": verdict(lead_id("test_a"), "delete", reason="duplicate", obligations=there),
+                 "duplicate delete, blank source": verdict(lead_id("test_a"), "delete", reason="duplicate", source=" ", obligations=there),
+                 "dropping merge": verdict(lead_id("test_a"), "merge", drops=["case 2"], obligations=there)}
+        for label, row in cases.items():
+            with self.subTest(case=label):
+                self.refused(self.fresh_lead(), [row])
+
+    def test_reviewer_may_judge_unselected_methods_in_batch_files(self):
+        self.set_inventory(base_inventory() + [method(ALPHA, "test_fine", "tests/Unit/AlphaTest.php", 50, None, "f1", "s1")])
+        run_id = self.start("repo", "--limit", "1")  # selects test_a alone: the batch holds AlphaTest.php
+        selected, unselected_lead, not_a_lead, outside = lead_id("test_a"), lead_id("test_b"), lead_id("test_fine"), f"{BETA}::test_c"
+        self.assertEqual(self.manifest(run_id)["selected"], [selected])
+        self.refused(run_id, keep(selected, outside), outside)  # BetaTest.php is in no batch file
+        self.refused(run_id, keep(selected) + keep("Tests\\Unit\\NobodyTest::test_x"), "NobodyTest::test_x")
+
+        tests = self.recorded(run_id, keep(selected) + [verdict(unselected_lead, "strengthen"), verdict(not_a_lead, "keep")])
+        self.assertEqual((tests[selected]["origin"], tests[selected]["status"]), ("audit", "kept"))
+        self.assertEqual((tests[unselected_lead]["origin"], tests[unselected_lead]["status"]), ("reviewer", "proposed"))
+        self.assertEqual((tests[not_a_lead]["origin"], tests[not_a_lead]["status"]), ("reviewer", "kept"))
+        self.assertEqual(tests[not_a_lead]["hash"], {"body": "f1", "setup": "s1"})
+        self.start("repo", "--limit", "1")  # a later run reads the reviewer-made row without reopening it
+        self.assertEqual(self.ledger_json()[not_a_lead]["status"], "kept")
+
+    def test_record_reads_a_directory_and_refuses_rows_already_judged(self):
+        run_id = self.start("repo", "--batch", "2")
+        self.write_verdicts(run_id, keep(lead_id("test_a"), lead_id("test_b")), batch=1)
+        self.write_verdicts(run_id, keep(f"{BETA}::test_c"), batch=2)
+        got = self.run_ledger("record", run_id, str(self.state / "runs" / run_id / "verdicts"))
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertEqual({t["status"] for t in self.ledger_json().values()}, {"kept"})
+        before = self.snapshot()
+        again = self.run_ledger("record", run_id, str(self.state / "runs" / run_id / "verdicts"))
+        self.assertEqual(again.returncode, 1)
+        self.assertIn("already kept", again.stderr)
+        self.assertEqual(self.snapshot(), before)
+
+
+class EvidenceFlowTest(RecordCase):
+    def need_evidence(self, run_id, sources):
+        """Records a duplicate delete for each test, measured on the source given for it."""
+        (self.repo / "tests").mkdir(exist_ok=True)
+        (self.repo / "tests/Dest.php").write_text("x\n")
+        there = [{"obligation": "o", "destination": "tests/Dest.php:1"}]
+        self.recorded(run_id, [verdict(lead_id(n), "delete", reason="duplicate", source=src, obligations=there)
+                               for n, src in sources.items()])
+
+    def test_evidence_runs_one_leave_out_per_source(self):
+        log = self.evidence_stub()
+        self.set_inventory(leads_in_one_file("test_a", "test_b", "test_c"))
+        run_id = self.start("repo")
+        self.need_evidence(run_id, {"test_a": "app/Freight.php", "test_b": "app/Freight.php", "test_c": "app/Driver.php"})
+
+        calls = self.leave_outs(run_id, log)
+        self.assertEqual(len(calls), 2)
+        by_source = {c[1]: sorted(c[c.index("--without") + 1:]) for c in calls}
+        self.assertEqual(by_source, {"app/Freight.php": [lead_id("test_a"), lead_id("test_b")], "app/Driver.php": [lead_id("test_c")]})
+        for name in ("test_a", "test_b", "test_c"):
+            evidence = self.ledger_json()[lead_id(name)]["evidence"]
+            self.assertEqual(evidence, {"lost": [], "inconclusive": None, "msi": [80.0, 80.0]})
+
+    def test_lost_or_inconclusive_keeps_rows_needing_evidence(self):
+        log = self.evidence_stub()
+        self.set_inventory(leads_in_one_file("test_a", "test_b"))
+        run_id = self.start("repo")
+        self.need_evidence(run_id, {"test_a": "app/LossyFreight.php", "test_b": "app/ShakyDriver.php"})
+        self.leave_outs(run_id, log)
+
+        tests = self.ledger_json()
+        self.assertEqual((tests[lead_id("test_a")]["status"], tests[lead_id("test_a")]["evidence"]["lost"]), ("needs_evidence", ["m7"]))
+        self.assertEqual((tests[lead_id("test_b")]["status"], tests[lead_id("test_b")]["evidence"]["inconclusive"]),
+                         ("needs_evidence", "a left-out test ran again"))
+        self.assertEqual(self.run_ledger("report", run_id).returncode, 0)
+        settled = section((self.state / "runs" / run_id / "report.md").read_text(), "Not settled")
+        self.assertIn("m7", next(line for line in settled.splitlines() if lead_id("test_a") in line))
+        self.assertIn(lead_id("test_b"), settled)
+
+    def test_clean_leave_out_proposes_rows(self):
+        log = self.evidence_stub()
+        self.set_inventory(leads_in_one_file("test_a", "test_b"))
+        run_id = self.start("repo")
+        self.need_evidence(run_id, {"test_a": "app/Freight.php", "test_b": "app/LossyDriver.php"})
+        self.leave_outs(run_id, log)
+
+        tests = self.ledger_json()
+        self.assertEqual(tests[lead_id("test_a")]["status"], "proposed")
+        self.assertEqual((tests[lead_id("test_a")]["history"][-1]["from"], tests[lead_id("test_a")]["history"][-1]["command"]),
+                         ("needs_evidence", "evidence"))
+        self.assertEqual(tests[lead_id("test_b")]["status"], "needs_evidence")  # a lossy neighbour does not hold it back
+
+    def test_verifier_input_omits_reviewer_why(self):
+        log = self.evidence_stub()
+        self.set_inventory(leads_in_one_file("test_a", "test_b", "test_c"))
+        run_id = self.start("repo")
+        (self.repo / "tests").mkdir()
+        (self.repo / "tests/Dest.php").write_text("x\n")
+        there = [{"obligation": "asserts 200", "destination": "tests/Dest.php:1", "why": "SECRET-OBLIGATION-WHY"}]
+        self.recorded(run_id, [
+            verdict(lead_id("test_a"), "delete", reason="duplicate", source="app/Freight.php", obligations=there, why="SECRET-WHY-a"),
+            verdict(lead_id("test_b"), "strengthen", why="SECRET-WHY-b"),
+            verdict(lead_id("test_c"), "keep", why="SECRET-WHY-c")])
+        path = self.state / "runs" / run_id / "verifier-input.json"
+
+        rows = json.loads(path.read_text())
+        self.assertEqual([r["test"] for r in rows], [lead_id("test_b")])  # only the proposed row; test_a still needs evidence
+        self.assertEqual(rows[0]["verdict"], "strengthen")
+        path.unlink()
+        self.leave_outs(run_id, log)
+
+        rows = {r["test"]: r for r in json.loads(path.read_text())}
+        self.assertEqual(set(rows), {lead_id("test_a"), lead_id("test_b")})
+        self.assertEqual(rows[lead_id("test_a")]["evidence"], {"lost": [], "inconclusive": None, "msi": [80.0, 80.0]})
+        self.assertEqual(rows[lead_id("test_a")]["obligations"], [{"obligation": "asserts 200", "destination": "tests/Dest.php:1"}])
+        for row in rows.values():
+            self.assertNotIn("why", row)
+        self.assertNotIn("SECRET", path.read_text())
+
+
+class VerifierTest(RecordCase):
+    def write_results(self, run_id, results, name="verifier.json"):
+        path = self.state / "runs" / run_id / name
+        path.write_text(json.dumps({"results": results}))
+        return path
+
+    def test_verifier_agree_verifies_and_disagree_disputes(self):
+        self.set_inventory(leads_in_one_file("test_a", "test_b", "test_c"))
+        run_id = self.start("repo")
+        self.recorded(run_id, [verdict(lead_id(n), "strengthen") for n in ("test_a", "test_b", "test_c")])
+        self.write_results(run_id, [
+            {"test": lead_id("test_a"), "outcome": "agree", "reason": "the 200 check is the whole oracle"},
+            {"test": lead_id("test_b"), "outcome": "disagree", "reason": "it also pins the ownership 404"}])
+        got = self.run_ledger("record", "--verifier", run_id)
+        self.assertEqual(got.returncode, 0, got.stderr)
+
+        tests = self.ledger_json()
+        self.assertEqual((tests[lead_id("test_a")]["status"], tests[lead_id("test_a")]["verifier"]["reason"]),
+                         ("verified", "the 200 check is the whole oracle"))
+        self.assertEqual((tests[lead_id("test_b")]["status"], tests[lead_id("test_b")]["verifier"]["reason"]),
+                         ("disputed", "it also pins the ownership 404"))
+        self.assertEqual(tests[lead_id("test_c")]["status"], "proposed")
+        self.assertEqual(self.run_ledger("report", run_id).returncode, 0)
+        disputed = section((self.state / "runs" / run_id / "report.md").read_text(), "Disputed")
+        self.assertIn("it also pins the ownership 404", disputed)
+
+    def test_verifier_result_for_non_proposed_row_is_refused(self):
+        statuses = ["open", "kept", "needs_evidence", "verified", "disputed", "accepted", "rejected"]
+        self.set_inventory(leads_in_one_file(*[f"test_{s}" for s in statuses], "test_proposed"))
+        run_id = self.start("repo")
+
+        def seed(tests):
+            for s in statuses:
+                tests[lead_id(f"test_{s}")]["status"] = s
+            tests[lead_id("test_proposed")]["status"] = "proposed"
+        self.edit_ledger(seed)
+        self.run_ledger("report", run_id)  # accepts the seeded edit and writes its hash
+        before = self.snapshot()
+        for s in statuses:
+            with self.subTest(status=s):
+                path = self.write_results(run_id, [{"test": lead_id(f"test_{s}"), "outcome": "agree", "reason": "r"}])
+                got = self.run_ledger("record", "--verifier", run_id, str(path))
+                self.assertEqual(got.returncode, 1)
+                self.assertEqual(self.snapshot(), before)
+        with self.subTest(status="a valid result next to a refused one"):
+            path = self.write_results(run_id, [{"test": lead_id("test_proposed"), "outcome": "agree", "reason": "r"},
+                                               {"test": lead_id("test_kept"), "outcome": "agree", "reason": "r"}])
+            self.assertEqual(self.run_ledger("record", "--verifier", run_id, str(path)).returncode, 1)
+            self.assertEqual(self.snapshot(), before)
+
+
 if __name__ == "__main__":
     unittest.main()

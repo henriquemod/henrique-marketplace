@@ -5,10 +5,16 @@
                     [--limit 40] [--batch 15]
         Runs audit.py, writes runs/<id>/ (manifest, summary, inventory, batches), merges the leads into the
         ledger and prints the run id and the paths it wrote. The ledger is written last.
+    ledger.py record <id> <FILE|DIR>   the schema gate: takes reviewer verdict files, moves rows to kept, proposed
+                                       or needs_evidence. Any error refuses the whole call and changes no row.
+    ledger.py record --verifier <id> [FILE]   takes the verifier's agree/disagree (default runs/<id>/verifier.json)
     ledger.py evidence <id>   one redundancy.py leave-out per source over the `needs_evidence` rows
     ledger.py report <id>     renders runs/<id>/report.md from the manifest, the summary and the ledger
 
 Only this script writes storage/coverage/debloat/ledger.json. Agents write verdict files under runs/<id>/.
+record and evidence rewrite runs/<id>/verifier-input.json: the proposed rows, without the reviewer's `why`.
+Reviewer file: {"batch": N, "verdicts": [{"test", "verdict", "why", ...}]}. Verifier file:
+{"results": [{"test", "outcome": "agree"|"disagree", "reason"}]}.
 DEBLOAT_SCRIPTS names the directory that holds audit.py and redundancy.py (the tests point it at stubs).
 A row that needs evidence carries `source`, the source class whose mutants the leave-out is measured on.
 """
@@ -18,6 +24,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -29,7 +36,9 @@ SCRIPTS = Path(os.environ.get("DEBLOAT_SCRIPTS") or Path(__file__).resolve().par
 STATE = Path("storage/coverage/debloat")  # px-torre-core ignores storage/coverage
 LEDGER, DIGEST, LOCK, RUNS = STATE / "ledger.json", STATE / "ledger.sha1", STATE / "ledger.lock", STATE / "runs"
 FORMS = "branch | repo | an existing directory | an existing file"
-COUNTED = ["kept", "proposed", "needs_evidence", "verified", "disputed"]
+VERDICTS = ("delete", "replace", "merge", "move", "strengthen", "cheapen", "keep")
+LEVERS = ("fixture", "observers")
+VERDICT_FIELDS = ("verdict", "why", "reason", "obligations", "replacement", "drops", "lever", "source")
 
 
 def sha1(data: bytes) -> str:
@@ -178,12 +187,169 @@ def cmd_start(a) -> None:
         for i, group in enumerate(groups, 1):
             files = {r["file"] for r in group}
             body = {"batch": i, "leads": [lead_entry(r) for r in group],
-                    "inventory": [{"test": key(r), "line": r["line"], "end": r["end"], "findings": r["findings"]}
+                    "inventory": [{"test": key(r), "file": r["file"], "line": r["line"], "end": r["end"],
+                                   "findings": r["findings"], "hash": {"body": r["exact"], "setup": r.get("setup_hash", "")}}
                                   for r in rows if r["file"] in files]}
             written.append(run / "batches" / f"batch-{i:02d}.json")
             written[-1].write_text(json.dumps(body, indent=1, ensure_ascii=False))
         save(ledger)
     print("\n".join([run_id, *map(str, written)]))
+
+
+# ---- record: the schema gate -----------------------------------------------------------------------------
+
+def destination_error(dest) -> str | None:
+    """An obligation's destination is an existing path:line, `obsolete: <reason>` or `vacuous: <reason>`."""
+    dest = dest.strip() if isinstance(dest, str) else ""
+    if not dest:
+        return "an obligation has an empty destination"
+    for tag in ("obsolete", "vacuous"):
+        if dest.startswith(tag + ":"):
+            return None if dest[len(tag) + 1:].strip() else f"'{dest}' gives no reason"
+    m = re.fullmatch(r"(.+):(\d+)", dest)
+    if not m:
+        return f"'{dest}' is not path:line, obsolete: <reason> or vacuous: <reason>"
+    if not Path(m[1]).is_file():
+        return f"destination {dest}: {m[1]} does not exist"
+    lines = len(Path(m[1]).read_text(errors="replace").splitlines())
+    return None if 1 <= int(m[2]) <= lines else f"destination {dest}: {m[1]} has {lines} lines"
+
+
+def judge(v: dict) -> tuple[list[str], str]:
+    """The errors in one verdict, and the status it earns."""
+    verdict = v.get("verdict")
+    if verdict not in VERDICTS:
+        return [f"verdict {verdict!r} is not one of {', '.join(VERDICTS)}"], ""
+    errors = []
+    if verdict in ("delete", "merge"):
+        obligations = v.get("obligations")
+        if not isinstance(obligations, list) or not obligations:
+            errors.append(f"{verdict} has no obligation")
+        else:
+            errors += [e for o in obligations if (e := destination_error(o.get("destination") if isinstance(o, dict) else None))]
+    if verdict == "replace":
+        rep = v.get("replacement")
+        missing = [k for k in ("registry", "property", "cluster") if not (isinstance(rep, dict) and str(rep.get(k) or "").strip())]
+        if missing:
+            errors.append(f"replace needs a replacement naming {', '.join(missing)}")
+    if verdict == "cheapen" and v.get("lever") not in LEVERS:
+        errors.append(f"cheapen lever {v.get('lever')!r} is not one of {', '.join(LEVERS)}")
+    needs_evidence = (verdict == "delete" and v.get("reason") == "duplicate") or (verdict == "merge" and bool(v.get("drops")))
+    if needs_evidence and not str(v.get("source") or "").strip():
+        errors.append(f"{verdict} needs the source path its leave-out is measured on")
+    return errors, "kept" if verdict == "keep" else "needs_evidence" if needs_evidence else "proposed"
+
+
+def read_json(path: Path, errors: list[str]):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError) as e:
+        errors.append(f"{path}: cannot read: {e}")
+
+
+def plan_verdicts(run: Path, ledger: dict, files: list[Path]) -> tuple[list[str], list]:
+    errors, plan, seen = [], [], set()
+    for f in files:
+        data = read_json(f, errors)
+        if data is None:
+            continue
+        n = data.get("batch") if isinstance(data, dict) else None
+        batch_file = run / "batches" / f"batch-{n:02d}.json" if isinstance(n, int) else run
+        if not batch_file.is_file() or not isinstance(data.get("verdicts"), list):
+            errors.append(f"{f}: needs a batch number of this run and a verdicts list")
+            continue
+        batch = json.loads(batch_file.read_text())
+        leads, inventory = {x["test"] for x in batch["leads"]}, {x["test"]: x for x in batch["inventory"]}
+        errors += [f"{f}: missing a verdict for {t}" for t in sorted(leads - {v.get("test") for v in data["verdicts"]})]
+        for v in data["verdicts"]:
+            t = v.get("test")
+            row = ledger["tests"].get(t)
+            if t not in inventory:
+                errors.append(f"{f}: {t} is in no method of batch {data['batch']}")
+            elif t in seen:
+                errors.append(f"{f}: {t} has two verdicts")
+            elif row and row["status"] != "open":
+                errors.append(f"{f}: {t} is already {row['status']}")
+            else:
+                found, status = judge(v)
+                errors += [f"{f}: {t}: {e}" for e in found]
+                plan.append((t, v, status, inventory[t], t in leads))
+            seen.add(t)
+    return errors, plan
+
+
+def apply_verdicts(ledger: dict, plan: list) -> None:
+    for t, v, status, entry, lead in plan:
+        row = ledger["tests"].get(t)
+        if row is None:
+            row = ledger["tests"][t] = {"origin": "reviewer", "history": [], "file": entry["file"], "line": entry["line"],
+                                        "hash": entry["hash"], "findings": entry["findings"]}
+            transition(row, "open", "record")
+        elif not lead:
+            row["origin"] = "reviewer"
+        for k in (*VERDICT_FIELDS, "evidence", "verifier"):
+            row.pop(k, None)
+        row.update({k: v[k] for k in VERDICT_FIELDS if k in v})
+        transition(row, status, "record", verdict=v["verdict"])
+
+
+def plan_verifier(ledger: dict, path: Path) -> tuple[list[str], list]:
+    errors: list[str] = []
+    data = read_json(path, errors)
+    results = data.get("results") if isinstance(data, dict) else None
+    if errors or not isinstance(results, list):
+        return errors or [f"{path}: needs a results list"], []
+    plan, seen = [], set()
+    for r in results:
+        t, row = r.get("test"), ledger["tests"].get(r.get("test"))
+        if row is None or t in seen:
+            errors.append(f"{t} is not a ledger row, or has two results")
+        elif row["status"] != "proposed":
+            errors.append(f"{t} is {row['status']}, not proposed")
+        elif r.get("outcome") not in ("agree", "disagree") or not str(r.get("reason") or "").strip():
+            errors.append(f"{t}: needs an outcome of agree or disagree and a reason")
+        else:
+            plan.append((row, r["outcome"], r["reason"]))
+        seen.add(t)
+    return errors, plan
+
+
+def write_verifier_input(run: Path, ledger: dict) -> None:
+    """What the verifier may read: each proposed row, never the reviewer's `why`."""
+    extra = ("file", "line", "verdict", "reason", "replacement", "drops", "lever", "source")
+    rows = [{"test": k, **{f: row[f] for f in extra if f in row}, "evidence": row.get("evidence"),
+             "obligations": [{f: o[f] for f in ("obligation", "destination") if f in o} for o in row.get("obligations") or [] if isinstance(o, dict)]}
+            for k, row in sorted(ledger["tests"].items()) if row["status"] == "proposed"]
+    (run / "verifier-input.json").write_text(json.dumps(rows, indent=1, ensure_ascii=False))
+
+
+def cmd_record(a) -> None:
+    run = RUNS / a.run
+    if not (run / "manifest.json").exists():
+        sys.exit(f"no run {a.run} under {RUNS}")
+    if a.verifier:
+        source = Path(a.path or run / "verifier.json")
+    elif a.path:
+        source = Path(a.path)
+    else:
+        sys.exit("record needs the verdicts file or directory")
+    with locked():
+        ledger = load()
+        if a.verifier:
+            errors, plan = plan_verifier(ledger, source)
+        else:
+            files = sorted(source.glob("*.json")) if source.is_dir() else [source]
+            errors, plan = plan_verdicts(run, ledger, files) if files else ([f"{source}: no verdict files"], [])
+        if errors:
+            sys.exit("record refused, the ledger is unchanged:\n" + "\n".join(f"- {e}" for e in errors))
+        if a.verifier:
+            for row, outcome, reason in plan:
+                row["verifier"] = {"outcome": outcome, "reason": reason}
+                transition(row, "verified" if outcome == "agree" else "disputed", "record --verifier")
+        else:
+            apply_verdicts(ledger, plan)
+        save(ledger)
+        write_verifier_input(run, ledger)
 
 
 # ---- evidence --------------------------------------------------------------------------------------------
@@ -212,6 +378,7 @@ def cmd_evidence(a) -> None:
                 if not res["lost"] and not res["inconclusive"]:
                     transition(tests[k], "proposed", "evidence")
         save(ledger)
+        write_verifier_input(RUNS / a.run, ledger)
 
 
 # ---- report ----------------------------------------------------------------------------------------------
@@ -234,7 +401,11 @@ def render(manifest: dict, summary: dict, ledger: dict) -> str:
     def line(k: str, extra: str = "") -> str:
         return f"- `{k}` ({status[k]}){extra}"
 
-    section("Proposals", [line(k, f": {rows[k].get('verdict')}") for k in rows
+    def destinations(r: dict) -> str:
+        found = [o.get("destination") for o in r.get("obligations") or []]
+        return f" Obligation goes to: {'; '.join(map(str, found))}." if found else ""
+
+    section("Proposals", [line(k, f": {rows[k].get('verdict')}. {rows[k].get('why', '')}{destinations(rows[k])}") for k in rows
                           if status[k] in ("proposed", "verified", "accepted", "rejected")])
     clusters = {}
     for k, r in rows.items():
@@ -244,13 +415,14 @@ def render(manifest: dict, summary: dict, ledger: dict) -> str:
             [f"- cluster {c}: {', '.join(f'`{k}`' for k in ks)}" for c, ks in clusters.items()]
             + [f"- `{f['file']}`: {f['methods']} methods, {f['seconds']} s" for f in summary.get("db_free_files", [])])
     section("Kept on purpose", [line(k) for k in rows if status[k] == "kept"])
-    section("Disputed", [line(k) for k in rows if status[k] == "disputed"])
+    section("Disputed", [line(k, f": {rows[k].get('verifier', {}).get('reason', '')}") for k in rows if status[k] == "disputed"])
     settled = []
     for k, r in rows.items():
         if status[k] == "open":
             settled.append(f"- `{k}` (unreviewed)")
         elif status[k] == "needs_evidence":
-            settled.append(line(k, f": lost {r.get('evidence', {}).get('lost') or 'none recorded'}"))
+            ev = r.get("evidence", {})
+            settled.append(line(k, f": lost {ev.get('lost') or 'none'}" + (f", inconclusive: {ev['inconclusive']}" if ev.get("inconclusive") else "")))
     section("Not settled", settled)
     return "\n".join(out) + "\n"
 
@@ -274,10 +446,14 @@ def main() -> None:
     s.add_argument("--junit-source", nargs=3, action="append", default=[], metavar=("FILE", "CI_RUN_ID", "CONCLUSION"))
     s.add_argument("--limit", type=int, default=40)
     s.add_argument("--batch", type=int, default=15)
+    r = sub.add_parser("record")
+    r.add_argument("run")
+    r.add_argument("path", nargs="?")
+    r.add_argument("--verifier", action="store_true")
     for name in ("evidence", "report"):
         sub.add_parser(name).add_argument("run")
     a = ap.parse_args()
-    {"start": cmd_start, "evidence": cmd_evidence, "report": cmd_report}[a.cmd](a)
+    {"start": cmd_start, "record": cmd_record, "evidence": cmd_evidence, "report": cmd_report}[a.cmd](a)
 
 
 if __name__ == "__main__":
