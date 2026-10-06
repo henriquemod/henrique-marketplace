@@ -238,34 +238,6 @@ class LedgerGuardTest(LedgerCase):
         self.assertEqual((history[2]["from"], history[2]["to"], history[2]["command"]), ("kept", "open", "start"))
         self.assertRegex(history[2]["date"], r"^\d{4}-\d{2}-\d{2}$")
 
-    def test_hand_edited_ledger_is_refused(self):
-        self.start("repo")
-        digest = self.state / "ledger.sha1"
-        ledger_bytes = (self.state / "ledger.json").read_bytes()
-        self.assertEqual(digest.read_text().strip(), hashlib.sha1(ledger_bytes).hexdigest())
-
-        hand_edit = json.loads(ledger_bytes)
-        hand_edit["tests"][f"{ALPHA}::test_a"]["status"] = "kept"
-        (self.state / "ledger.json").write_text(json.dumps(hand_edit, indent=1, sort_keys=True))
-        hand_edit_bytes = (self.state / "ledger.json").read_bytes()
-        edited = self.snapshot()
-        runs = sorted(p.name for p in (self.state / "runs").iterdir())
-        for args in (("start", "repo"), ("report", runs[0]), ("evidence", runs[0])):
-            with self.subTest(command=args[0]):
-                got = self.run_ledger(*args)
-                self.assertEqual(got.returncode, 1)
-                self.assertIn("ledger.json", got.stderr)
-                self.assertEqual(self.snapshot(), edited)
-                self.assertEqual(sorted(p.name for p in (self.state / "runs").iterdir()), runs)
-
-        digest.unlink()
-        self.assertEqual(self.run_ledger("report", runs[0]).returncode, 0)
-        self.assertEqual(digest.read_text().strip(), hashlib.sha1(hand_edit_bytes).hexdigest())
-        digest.unlink()
-        self.start("repo")
-        self.assertEqual(digest.read_text().strip(), hashlib.sha1((self.state / "ledger.json").read_bytes()).hexdigest())
-        self.assertEqual(self.ledger_json()[f"{ALPHA}::test_a"]["status"], "kept")
-
     def test_second_command_on_a_locked_ledger_exits_busy(self):
         self.start("repo")
         before = self.snapshot()
@@ -433,6 +405,11 @@ class RecordCase(LedgerCase):
         for text in named:
             self.assertIn(text, got.stderr)
         self.assertEqual(self.snapshot(), before)
+
+    def write_results(self, run_id, results, name="verifier.json"):
+        path = self.state / "runs" / run_id / name
+        path.write_text(json.dumps({"results": results}))
+        return path
 
     def fresh_lead(self):
         """One open lead, `test_a`, in a ledger of its own."""
@@ -700,11 +677,6 @@ class EvidenceFlowTest(RecordCase):
 
 
 class VerifierTest(RecordCase):
-    def write_results(self, run_id, results, name="verifier.json"):
-        path = self.state / "runs" / run_id / name
-        path.write_text(json.dumps({"results": results}))
-        return path
-
     def test_verifier_agree_verifies_and_disagree_disputes(self):
         self.set_inventory(leads_in_one_file("test_a", "test_b", "test_c"))
         run_id = self.start("repo")
@@ -827,3 +799,44 @@ class CheapenReportTest(RecordCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HandEditTest(RecordCase):
+    def runs(self):
+        return sorted(p.name for p in (self.state / "runs").iterdir())
+
+    def test_hand_edited_ledger_is_refused(self):
+        self.set_inventory(base_inventory() + [method(ALPHA, "test_d", ALPHA_FILE, 50, 0.4)])
+        self.start("repo", "--batch", "2")  # Alpha's leads share batch 1, test_c is batch 2 alone
+        digest = self.state / "ledger.sha1"
+        ledger_bytes = (self.state / "ledger.json").read_bytes()
+        self.assertEqual(digest.read_text().strip(), hashlib.sha1(ledger_bytes).hexdigest())
+
+        b, c, d = lead_id("test_b"), f"{BETA}::test_c", lead_id("test_d")
+        self.edit_ledger(lambda tests: [tests[b].update(status="proposed"), tests[d].update(status="verified")])
+        self.run_ledger("report", self.runs()[0])  # accepts the seeded edit and writes its hash
+
+        hand_edit = json.loads((self.state / "ledger.json").read_bytes())
+        hand_edit["tests"][f"{ALPHA}::test_a"]["status"] = "kept"
+        (self.state / "ledger.json").write_text(json.dumps(hand_edit, indent=1, sort_keys=True))
+        hand_edit_bytes = (self.state / "ledger.json").read_bytes()
+        edited = self.snapshot()
+        runs = self.runs()
+        reviewer = self.write_verdicts(runs[0], keep(c), batch=2)  # c is open and alone in its batch
+        verifier = self.write_results(runs[0], [{"test": b, "outcome": "agree", "reason": "r"}])  # b is proposed
+        for args in (("start", "repo"), ("report", runs[0]), ("evidence", runs[0]), ("record", runs[0], str(reviewer)),
+                     ("record", "--verifier", runs[0], str(verifier)), ("decide", d, "accept", "a note")):  # d is verified, and the hand edit touches only test_a
+            with self.subTest(command=args[0] + (" --verifier" if "--verifier" in args else "")):
+                got = self.run_ledger(*args)
+                self.assertEqual(got.returncode, 1)
+                self.assertIn("ledger.json", got.stderr)
+                self.assertEqual(self.snapshot(), edited)
+                self.assertEqual(sorted(p.name for p in (self.state / "runs").iterdir()), runs)
+
+        digest.unlink()
+        self.assertEqual(self.run_ledger("report", runs[0]).returncode, 0)
+        self.assertEqual(digest.read_text().strip(), hashlib.sha1(hand_edit_bytes).hexdigest())
+        digest.unlink()
+        self.start("repo")
+        self.assertEqual(digest.read_text().strip(), hashlib.sha1((self.state / "ledger.json").read_bytes()).hexdigest())
+        self.assertEqual(self.ledger_json()[f"{ALPHA}::test_a"]["status"], "kept")
