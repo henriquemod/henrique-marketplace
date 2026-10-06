@@ -108,7 +108,7 @@ function shapes(string $code, Node\Stmt\ClassMethod $m): array {
 }
 
 // What a method calls, asserts and builds. Shared by test methods and by setUp.
-function facts(array $stmts, array $own, array $verifying): array {
+function facts(array $stmts, array $own, array $verifying, array &$seen = []): array {
     $f = ['asserts' => [], 'status' => [], 'true_true' => 0, 'mocks' => 0, 'expectations' => 0, 'http' => 0,
           'db' => false, 'no_assert_ok' => false, 'expect_exception' => false,
           'delegates' => false, 'route_registry' => false, 'eloquent_struct' => false, 'reflection' => false,
@@ -171,6 +171,12 @@ function facts(array $stmts, array $own, array $verifying): array {
             $f['eloquent_struct'] = true;
         }
         $onThis = $call instanceof Expr\MethodCall && $call->var instanceof Expr\Variable && $call->var->name === 'this';
+        if ($onThis && isset($own[$name]) && !isset($seen[$name])) {
+            $seen[$name] = true;
+            $helper = facts($own[$name]->stmts ?? [], $own, $verifying, $seen);
+            $f['http'] += $helper['http'];
+            $f['db'] = $f['db'] || $helper['db'];
+        }
         if ($onThis && str_starts_with($name, 'create') && !in_array($name, MOCK, true)) {
             $f['creates'][] = $name;  // fixture helpers; PHPUnit's own createMock and createStub are not
         }
@@ -190,6 +196,7 @@ function facts(array $stmts, array $own, array $verifying): array {
 // for an assertion that is not on PHPUnit\Framework\Assert (a response's, or one of Laravel's), which has none.
 function assert_calls(string $code, array $stmts): array {
     $out = [];
+    $printer = new PhpParser\PrettyPrinter\Standard();
     foreach ((new NodeFinder())->find($stmts, fn ($n) => ($n instanceof Expr\MethodCall || $n instanceof Expr\StaticCall)
         && str_starts_with(name_of($n) ?? '', 'assert')) as $call) {
         $name = name_of($call);
@@ -208,14 +215,15 @@ function assert_calls(string $code, array $stmts): array {
         }
         $from = $call->getStartFilePos();
         $out[] = ['name' => $name, 'on' => $own ? 'this' : 'other', 'message' => $message,
-                  'text' => substr($code, $from, $call->getEndFilePos() - $from + 1)];
+                  'text' => substr($code, $from, $call->getEndFilePos() - $from + 1),
+                  'signature' => $printer->prettyPrintExpr(new Expr\FuncCall(new Node\Name($name), $call->args))];
     }
     return $out;
 }
 
 // HTTP calls as "VERB /path" (query string dropped, a non-literal path is "VERB ?"), then the public methods of the
 // class under test: static calls on it, and calls on a variable that holds a new instance or a container-made one.
-function entry_points(array $stmts, string $sut): array {
+function entry_points(array $stmts, string $sut, array $own = [], array $context = []): array {
     $finder = new NodeFinder();
     $held = [];
     foreach ($finder->findInstanceOf($stmts, Expr\Assign::class) as $as) {
@@ -239,6 +247,27 @@ function entry_points(array $stmts, string $sut): array {
             $out[] = "$sut::$name";
             continue;
         }
+        if ($call->var instanceof Expr\Variable && $call->var->name === 'this' && isset($own[$name]) && !isset($context['seen'][$name])) {
+            $child = $context;
+            $child['seen'][$name] = true;
+            $child['values'] = [];
+            foreach ($own[$name]->params as $i => $param) {
+                $arg = isset($call->args[$i]) && $call->args[$i] instanceof Node\Arg && $call->args[$i]->name === null
+                    ? $call->args[$i]->value : $param->default;
+                foreach ($call->args as $named) {
+                    if ($named instanceof Node\Arg && $named->name?->toString() === $param->var->name) {
+                        $arg = $named->value;
+                    }
+                }
+                $child['values'][$param->var->name] = literal_prefix($arg, $context);
+            }
+            foreach ($finder->findInstanceOf(writes($own[$name]->stmts ?? []), Expr\Variable::class) as $var) {
+                if (is_string($var->name)) {
+                    unset($child['values'][$var->name]);
+                }
+            }
+            $out = [...$out, ...entry_points($own[$name]->stmts ?? [], $sut, $own, $child)];
+        }
         if (in_array($name, HTTP, true) && on_this_chain($call)) {
             $args = $call->args;
             $verb = strtoupper(preg_replace('/Json$/', '', $name));
@@ -246,11 +275,78 @@ function entry_points(array $stmts, string $sut): array {
                 $verb = ($args[0]->value ?? null) instanceof Node\Scalar\String_ ? strtoupper($args[0]->value->value) : '?';
                 array_shift($args);
             }
-            $path = ($args[0]->value ?? null) instanceof Node\Scalar\String_ ? explode('?', $args[0]->value->value)[0] : '?';
+            [$prefix, $complete] = literal_prefix($args[0]->value ?? null, $context);
+            $path = $complete || str_contains($prefix, '?') ? explode('?', $prefix)[0] : '?';
             $out[] = "$verb $path";
         }
     }
     return array_values(array_unique($out));
+}
+
+
+function literal_prefix(?Node $expr, array $context = []): array {
+    if ($expr instanceof Node\Scalar\String_) {
+        return [$expr->value, true];
+    }
+    if ($expr instanceof Expr\Variable && is_string($expr->name)) {
+        return $context['values'][$expr->name] ?? ['', false];
+    }
+    if ($expr instanceof Expr\PropertyFetch && $expr->var instanceof Expr\Variable && $expr->var->name === 'this'
+        && $expr->name instanceof Node\Identifier) {
+        return $context['props'][$expr->name->toString()] ?? ['', false];
+    }
+    if ($expr instanceof Expr\BinaryOp\Concat) {
+        [$left, $complete] = literal_prefix($expr->left, $context);
+        if (!$complete) {
+            return [$left, false];
+        }
+        [$right, $complete] = literal_prefix($expr->right, $context);
+        return [$left . $right, $complete];
+    }
+    if ($expr instanceof Node\Scalar\InterpolatedString) {
+        $prefix = '';
+        foreach ($expr->parts as $part) {
+            [$text, $complete] = $part instanceof Node\InterpolatedStringPart ? [$part->value, true] : literal_prefix($part, $context);
+            $prefix .= $text;
+            if (!$complete) {
+                return [$prefix, false];
+            }
+        }
+        return [$prefix, true];
+    }
+    return ['', false];
+}
+
+function writes(array $nodes): array {
+    $out = [];
+    foreach ((new NodeFinder())->find($nodes, fn ($n) => $n instanceof Expr\Assign || $n instanceof Expr\AssignRef
+        || $n instanceof Expr\AssignOp || $n instanceof Expr\PreInc || $n instanceof Expr\PostInc
+        || $n instanceof Expr\PreDec || $n instanceof Expr\PostDec || $n instanceof Node\Stmt\Unset_) as $write) {
+        $out = [...$out, ...($write instanceof Node\Stmt\Unset_ ? $write->vars : [$write->var])];
+    }
+    return $out;
+}
+
+function literal_props(Node\Stmt\Class_ $class): array {
+    $props = [];
+    foreach ($class->getProperties() as $property) {
+        if ($property->isPrivate()) {
+            foreach ($property->props as $prop) {
+                if ($prop->default instanceof Node\Scalar\String_) {
+                    $props[$prop->name->toString()] = [$prop->default->value, true];
+                }
+            }
+        }
+    }
+    foreach ((new NodeFinder())->findInstanceOf(writes($class->stmts), Expr\PropertyFetch::class) as $write) {
+        if ($write->var instanceof Expr\Variable && $write->var->name === 'this') {
+            if (!$write->name instanceof Node\Identifier) {
+                return [];
+            }
+            unset($props[$write->name->toString()]);
+        }
+    }
+    return $props;
 }
 
 function short(string $name): string {
@@ -404,6 +500,7 @@ foreach (array_filter(array_map('trim', file('php://stdin'))) as $file) {
         }
     }
     $sut = preg_replace('/Test$/', '', $class->name->toString());
+    $context = ['props' => literal_props($class)];
     $setupProps = assigned_props(($byName['setUp'] ?? null)?->stmts ?? []);
     foreach ($byName as $name => $m) {
         if (!is_test($m)) {
@@ -422,7 +519,7 @@ foreach (array_filter(array_map('trim', file('php://stdin'))) as $file) {
             'setup_hash' => isset($byName['setUp']) ? shapes($code, $byName['setUp'])[1] : '',
             'skips' => always_skips($m) || always_skips($byName['setUp'] ?? null), 'setup_db' => $setUp['db'],
             'setup_creates' => $setUp['creates'], 'observer_trait' => $observerTrait, 'traits' => $traits,
-            'assert_calls' => assert_calls($code, $m->stmts ?? []), 'entry_points' => entry_points($m->stmts ?? [], $sut),
+            'assert_calls' => assert_calls($code, $m->stmts ?? []), 'entry_points' => entry_points($m->stmts ?? [], $sut, $byName, $context),
             'setup_props' => $setupProps, 'reads_props' => read_props($m, $byName),
             'sleeps' => (bool) (new NodeFinder())->findFirst($m->stmts ?? [], fn ($n) => $n instanceof Expr\FuncCall
                 && in_array(name_of($n), ['sleep', 'usleep'], true)),
