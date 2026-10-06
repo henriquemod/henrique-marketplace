@@ -179,7 +179,8 @@ def ensure_infection() -> str:
     phar = STATE / f"infection-{INFECTION_VERSION}.phar"
     if not phar.exists():
         url = f"https://github.com/infection/infection/releases/download/{INFECTION_VERSION}/infection.phar"
-        got = run(["curl", "-sSfL", "-o", container_path(str(phar)), url])
+        # --create-dirs: a caller with its own --out (debloat) never creates STATE
+        got = run(["curl", "-sSfL", "--create-dirs", "-o", container_path(str(phar)), url])
         if got.returncode:
             sys.exit(f"could not download Infection: {got.stderr.strip()}")
     return container_path(str(phar))

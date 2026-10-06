@@ -1,6 +1,6 @@
 {
   "name": "px-cover",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Generate PHPUnit tests for one px-torre-core class with five agents modeled on Uber's AutoCover — preparer, generator, executor, validator, fixer — where a test survives only if it passes and kills an Infection mutant the existing suite lets through.",
   "skills": [
     "./skills"
