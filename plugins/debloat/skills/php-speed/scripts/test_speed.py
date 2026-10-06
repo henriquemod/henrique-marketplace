@@ -19,7 +19,7 @@ SKILL_DIR = Path(__file__).resolve().parents[1]
 PLUGIN = SKILL_DIR.parents[1]
 
 STUB_EXEC = r'''
-import json, os, sys, xml.etree.ElementTree as ET
+import json, os, subprocess, sys, xml.etree.ElementTree as ET
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 root, args = os.environ["DEBLOAT_ROOT"], sys.argv[1:]
@@ -54,10 +54,16 @@ if "vendor/bin/phpunit" in args:
                        for f, ns in lines.items())
         Path(host(arg("--coverage-clover="))).write_text(f"<coverage><project>{body}</project></coverage>")
         sys.exit(0)
-    n = len(calls("junit"))
-    record({"kind": "junit", "files": files, "args": args})
-    runs = scenario["junit"]
-    cases = runs[min(n, len(runs) - 1)]
+    contents = {f: Path(f).read_text() for f in files}
+    at_head = all(subprocess.run(["git", "show", f"HEAD:{f}"], capture_output=True, text=True).stdout == contents[f] for f in files)
+    side = "before" if at_head else "after"
+    runs = scenario.get("before_junit", scenario["junit"][:3]) if at_head else scenario["junit"][-3:]
+    n = sum(c.get("side") == side for c in calls("junit"))
+    record({"kind": "junit", "side": side, "files": files, "args": args, "contents": contents})
+    if scenario.get("down_side") == side:
+        (Path(os.environ["STUB_SCENARIO"]).parent / "down").write_text("")
+        sys.exit(1)
+    cases = runs[n % len(runs)]
     body = ""
     for f, cls, name, time, ok in cases:
         if f in files:
@@ -171,6 +177,7 @@ class SpeedCase(unittest.TestCase):
         return got
 
     def start(self, scope=X):
+        self.scenario["before_junit"] = self.scenario["junit"][:3]
         return self.ok("start", scope).stdout.split("\n")[-3]
 
     def record(self, slug="x-test"):
@@ -197,9 +204,10 @@ class SpeedCase(unittest.TestCase):
     def candidate(self, cid, slug="x-test"):
         return next(c for c in self.record(slug)["candidates"] if c["id"] == cid)
 
-    def apply(self, after=FASTER, rows=None, extra=None):
+    def apply(self, after=FASTER, rows=None, extra=None, before=None):
         """The squeezer's edit: the target changes, the scan sees `rows`, and the gate's runs time `after`."""
         self.scenario["old_scan"] = {X: self.scenario["scan"][X]}
+        self.scenario["before_junit"] = self.timing(*(before if before is not None else self.record()["current"]["files"][X]["totals"]))
         if rows is not None:
             self.scenario["scan"] = {**self.scenario["scan"], X: rows}
         self.scenario["junit"] = self.scenario["junit"] + (self.timing(*after) if after else [])
@@ -334,6 +342,13 @@ class OrderTest(SpeedCase):
 
 
 class ScanCandidatesTest(SpeedCase):
+    def test_scan_does_not_move_a_test_with_database_setup(self):
+        self.scenario["scan"][X] = [row("test_a", 5, db=False, http=0, setup_db=True)]
+
+        self.start()
+
+        self.assertEqual(self.record()["candidates"], [])
+
     def test_scan_facts_yield_observers_fixture_move_and_sleep_candidates(self):
         other, oc = "tests/Unit/OtherTest.php", "Tests\\Unit\\OtherTest"
         self.write(other, "x\n")
@@ -378,6 +393,78 @@ class ProposeTest(SpeedCase):
 
 
 class GateTest(SpeedCase):
+    def test_gate_times_current_head_instead_of_the_stored_baseline(self):
+        self.scenario["junit"] = self.timing(2.80, 2.66, 2.74)
+        self.start()
+        head_text = (self.repo / X).read_text()
+        self.propose(self.push_down())
+        self.apply(before=[3.34, 3.32, 3.34], after=[3.13, 3.14, 3.11])
+        candidate_text = (self.repo / X).read_text()
+
+        c, _ = self.gate("c01")
+
+        self.assertEqual(c["status"], "accepted", c)
+        self.assertEqual((c["numbers"]["before"], c["numbers"]["after"]), (3.34, 3.13))
+        measured = self.calls("junit")[3:]
+        self.assertEqual([x["side"] for x in measured], ["before", "after", "after", "before", "before", "after"])
+        self.assertEqual([x["contents"] for x in measured], [{X: head_text}, {X: candidate_text}, {X: candidate_text},
+                                                           {X: head_text}, {X: head_text}, {X: candidate_text}])
+
+    def test_gate_rejects_a_slowdown_hidden_by_the_stored_baseline(self):
+        self.start()
+        self.propose(self.push_down())
+        self.apply(before=[9.0, 9.1, 9.2], after=[9.5, 9.6, 9.7])
+
+        c, _ = self.gate("c01")
+
+        self.assertEqual((c["status"], c.get("reason")), ("rejected", "not_faster"))
+        self.assertEqual(c["numbers"]["paired_savings"], [-0.5, -0.5, -0.5])
+
+    def test_a_consistent_small_saving_passes_despite_the_file_spread(self):
+        self.start()
+        self.propose(self.push_down())
+        self.apply(before=[10.81, 10.29, 10.55], after=[10.66, 10.14, 10.40])
+
+        c, _ = self.gate("c01")
+
+        self.assertEqual(c["status"], "accepted", c)
+        self.assertEqual(c["numbers"]["paired_savings"], [0.15, 0.15, 0.15])
+
+    def test_no_edit_is_reported_without_running_tests(self):
+        self.start()
+        self.propose(self.push_down())
+
+        c, _ = self.gate("c01")
+
+        self.assertEqual((c["status"], c["reason"]), ("rejected", "no_change"))
+        self.assertEqual(len(self.calls("junit")), 3)
+
+    def test_a_red_fresh_head_rejects_the_candidate(self):
+        self.start()
+        self.propose(self.push_down())
+        self.apply()
+        self.scenario["before_junit"] = self.timing(*BASE, fail={(1, "test_c")})
+
+        c, _ = self.gate("c01")
+
+        self.assertEqual((c["status"], c.get("reason")), ("rejected", "red"))
+        self.assertEqual(c["numbers"]["failing"], [f"{XC}::test_c"])
+        self.assertEqual(self.status(), "")
+
+    def test_a_container_loss_during_head_timing_restores_the_edit(self):
+        self.start()
+        head = self.git("rev-parse", "HEAD").strip()
+        self.propose(self.push_down())
+        self.apply(extra={"tests/Unit/NewTest.php": "<?php\n"})
+        self.scenario["down_side"] = "before"
+
+        got = self.speed("gate", "x-test", "c01")
+
+        self.assertEqual(got.returncode, 5, got.stdout + got.stderr)
+        self.assertEqual(self.status(), "")
+        self.assertEqual(self.git("rev-parse", "HEAD").strip(), head)
+        self.assertIsNone(self.candidate("c01")["status"])
+
     def test_any_failing_case_rejects_red(self):
         self.start()
         self.propose(self.push_down())
@@ -492,15 +579,15 @@ class GateTest(SpeedCase):
                 self.assertEqual((c["status"], c["reason"]), ("rejected", "mutation_inconclusive"))
                 self.assertTrue(c["numbers"]["why"].startswith(named[cause]), c["numbers"]["why"])
 
-    def test_speed_change_must_beat_lowest_before_run(self):
+    def test_speed_change_rejects_an_inconsistent_paired_saving(self):
         self.start()
-        for i, (after, want) in enumerate((([9.9, 10.0, 10.1], "not_faster"), (FASTER, "accepted"),
-                                           ([9.85, 9.85, 9.85], "not_faster"))):
-            with self.subTest(after=after):
-                self.propose(self.push_down(f"test_{'abc'[i]}"))
-                self.apply(after=after)
-                c, _ = self.gate(f"c{i + 1:02d}")
-                self.assertEqual(c.get("reason") or c["status"], want)
+        self.propose(self.push_down())
+        self.apply(before=BASE, after=[9.8, 10.5, 10.0])
+
+        c, _ = self.gate("c01")
+
+        self.assertEqual((c["status"], c.get("reason")), ("rejected", "not_faster"))
+        self.assertEqual(c["numbers"]["paired_savings"], [0.2, -0.1, 0.2])
 
     def test_accepted_candidate_commits_with_lever_tests_and_seconds(self):
         old = [row("test_a", 5, entry_points=["GET /a"], assert_calls=[asserting("$r->assertOk()", on="other", message=None)]),
@@ -529,6 +616,22 @@ class GateTest(SpeedCase):
         c, _ = self.gate("c01")
         self.assertEqual(c["status"], "accepted", c)
         self.assertEqual(sorted(self.git("show", "--name-only", "--format=", "HEAD").split()), [new, X])
+
+    def test_paired_timing_includes_a_deleted_file_before_and_a_new_file_after(self):
+        self.start()
+        new = "tests/Unit/XMovedTest.php"
+        self.propose({"lever": "move", "tests": [t(X, "test_a")], "replacements": [t(new, "test_a")]})
+        self.scenario["scan"][new] = [row("test_a", 3, file=new, cls="Tests\\Unit\\XMovedTest")]
+        self.apply(extra={new: "<?php\n"})
+        (self.repo / X).unlink()
+        self.scenario["junit"] = self.timing(*FASTER, file=new, cls="Tests\\Unit\\XMovedTest", names=("test_a",))
+
+        c, _ = self.gate("c01")
+
+        self.assertEqual(c["status"], "accepted", c)
+        self.assertEqual(c["numbers"]["before_totals"], BASE)
+        self.assertEqual(c["numbers"]["after_totals"], FASTER)
+        self.assertEqual(self.git("show", "--name-status", "--format=", "HEAD").splitlines(), [f"A\t{new}", f"D\t{X}"])
 
     def test_rejected_candidate_restores_files_and_records_reason(self):
         self.start()
@@ -623,6 +726,55 @@ class GateTest(SpeedCase):
 # ---- fold under a written exception ------------------------------------------------------------------------
 
 class FoldTest(SpeedCase):
+    def test_fold_shares_a_response_assertion_across_different_request_chains(self):
+        first = {"name": "assertStatus", "on": "other", "message": None, "signature": "assertStatus(422)",
+                 "text": "$this->authGet($this->endpoint . '?filter[phase]=nope')->assertStatus(422)"}
+        second = {**first, "text": "$this->authGet($this->endpoint . '?filter[status]=999')->assertStatus(422)"}
+
+        c = self.fold([row("test_a", 5, assert_calls=[first]), row("test_b", 10, assert_calls=[second])],
+                      row("test_ab", 5, assert_calls=[first, second]))
+
+        self.assertEqual(c["status"], "accepted", c)
+
+    def test_fold_keeps_each_distinct_chained_request_assertion(self):
+        first = {"name": "assertStatus", "on": "other", "message": None, "signature": "assertStatus(422)",
+                 "text": "$this->authGet($this->endpoint . '?filter[phase]=nope')->assertStatus(422)"}
+        second = {**first, "text": "$this->authGet($this->endpoint . '?filter[status]=999')->assertStatus(422)"}
+
+        c = self.fold([row("test_a", 5, assert_calls=[first]), row("test_b", 10, assert_calls=[second])],
+                      row("test_ab", 5, assert_calls=[first]))
+
+        self.assertEqual((c["status"], c.get("reason")), ("rejected", "fold_lost_assertion"))
+
+    def test_fold_does_not_share_response_assertions_with_different_arguments(self):
+        first = {"name": "assertStatus", "on": "other", "message": None, "signature": "assertStatus(422)",
+                 "text": "$this->getJson('/api/a')->assertStatus(422)"}
+        second = {**first, "signature": "assertStatus(404)", "text": "$this->getJson('/api/a')->assertStatus(404)"}
+
+        c = self.fold([row("test_a", 5, assert_calls=[first]), row("test_b", 10, assert_calls=[second])],
+                      row("test_ab", 5, assert_calls=[first]))
+
+        self.assertEqual((c["status"], c.get("reason")), ("rejected", "fold_unlabelled"))
+
+    def test_fold_preserves_whitespace_inside_response_assertion_arguments(self):
+        first = {"name": "assertSee", "on": "other", "message": None, "signature": "assertSee('a  b')",
+                 "text": "$response->assertSee('a  b')"}
+        second = {**first, "signature": "assertSee('a b')", "text": "$response->assertSee('a b')"}
+
+        c = self.fold([row("test_a", 5, assert_calls=[first]), row("test_b", 10, assert_calls=[second])],
+                      row("test_ab", 5, assert_calls=[first]))
+
+        self.assertEqual((c["status"], c.get("reason")), ("rejected", "fold_unlabelled"))
+
+    def test_fold_still_rejects_an_unresolved_route(self):
+        shared = [asserting("$r->assertOk()", on="other", message=None)]
+
+        c = self.fold([row("test_a", 5, entry_points=["GET ?"], assert_calls=shared),
+                       row("test_b", 10, entry_points=["GET ?"], assert_calls=shared)],
+                      row("test_ab", 5, assert_calls=shared))
+
+        self.assertEqual((c["status"], c.get("reason")), ("rejected", "fold_mixed_entry"))
+
     def fold(self, originals, folded):
         self.scenario["scan"][X] = originals + [row("test_c", 15)]
         self.start()
@@ -741,13 +893,24 @@ class MergeTest(SpeedCase):
         merges = [c["tests"] for c in self.record()["candidates"] if c["lever"] == "merge"]
         self.assertEqual(sorted(merges), [[t(X, "test_a"), t(X, "test_b")], [t(X, "test_e"), t(X, "test_f")]])
 
-    def merge(self, after, lines=10, keys=True):
+    def merge(self, after, lines=10, keys=True, before=None):
         self.two_near_copy_groups()
         self.start()
         c = next(c for c in self.record()["candidates"] if c["lever"] == "merge")
-        self.apply(after=after, rows=[row("test_a", 5, provider_keys=keys), row("test_c", 15), row("test_d", 16)])
+        self.apply(after=after, rows=[row("test_a", 5, provider_keys=keys), row("test_c", 15), row("test_d", 16)], before=before)
         self.write(X, "".join(f"line {i}\n" for i in range(lines)))
         return self.gate(c["id"])[0]
+
+    def test_merge_accepts_a_faster_change_when_head_has_slowed_since_start(self):
+        c = self.merge([10.9, 11.0, 10.8], before=[11.1, 11.3, 11.2])
+
+        self.assertEqual(c["status"], "accepted", c)
+        self.assertEqual((c["numbers"]["before"], c["numbers"]["after"]), (11.2, 10.9))
+
+    def test_merge_rejects_a_slowdown_hidden_by_an_old_slower_baseline(self):
+        c = self.merge([9.5, 9.6, 9.7], before=[9.0, 9.1, 9.2])
+
+        self.assertEqual((c["status"], c.get("reason")), ("rejected", "slower"))
 
     def test_merge_without_fewer_lines_is_rejected(self):
         for lines in (20, 21):

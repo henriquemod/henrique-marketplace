@@ -32,7 +32,7 @@ Reply with the path and the count per lever.
 You receive one candidate as JSON. Edit the working tree for that candidate only:
 
 - Touch only the target's test files and new `*Test.php` files under `tests/`. Anything else is rejected and wastes a gate.
-- Keep every assertion. In a fold, give each `$this->assert*` the `$message` argument that names the behavior of the test it came from, such as `'ongoing excludes cancelled freights'`. A response assertion (`$response->assertOk()`) has no message: keep it only when every original makes it with the same text.
+- Keep every assertion. In a fold, give each `$this->assert*` the `$message` argument that names the behavior of the test it came from, such as `'ongoing excludes cancelled freights'`. A response assertion (`$response->assertOk()`) has no message: keep it only when every original calls the same assertion method with the same arguments. The receiver and request chain do not need to match.
 - A new data provider has a string key per case that names the rule the case checks.
 - For a scan candidate with `props` (`fixture`), move the build of those properties out of `setUp` into the tests that read them.
 - Follow the file's own style. Run nothing and commit nothing.

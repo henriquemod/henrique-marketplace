@@ -159,12 +159,14 @@ def parse_junit(xml: str) -> list[dict]:
     return cases
 
 
-def timed_runs(rec: dict, files: list[str], label: str) -> list[list[dict]]:
-    """Runs `files` 3 times with --log-junit and returns the cases of each run."""
+def timed_runs(rec: dict, files: list[str], label: str, count: int = 3) -> list[list[dict]] | None:
+    """None means an unreachable runner; absent JUnit counts as red."""
+    if not files:
+        return [[] for _ in range(count)]
     out = run_dir(rec["slug"]) / "junit"
     conf = phpunit_config(out, files)
     runs = []
-    for i in range(3):
+    for i in range(count):
         junit = out / f"{label}-{i + 1}.xml"
         junit.unlink(missing_ok=True)
         got = subprocess.run(EXEC + ["php", "-d", "xdebug.mode=off", "vendor/bin/phpunit", "-c", container(conf),
@@ -177,6 +179,33 @@ def timed_runs(rec: dict, files: list[str], label: str) -> list[list[dict]]:
             continue
         runs.append(parse_junit(junit.read_text()))
     return runs
+
+
+def paired_runs(rec: dict, paths: list[tuple[str, str]], old_copy: dict[str, str], touched: list[str], label: str):
+    """Use real paths so __DIR__ and sibling includes match HEAD."""
+    candidate = {p: Path(p).read_bytes() if Path(p).exists() else None for _, p in paths}
+    head = {p: Path(old_copy[p]).read_bytes() if p in old_copy else None for p in candidate}
+    runs = {"before": [], "after": []}
+
+    def write(contents):
+        for p, content in contents.items():
+            if content is None:
+                Path(p).unlink(missing_ok=True)
+            else:
+                Path(p).write_bytes(content)
+
+    try:
+        for i in range(3):
+            for side in (("before", "after") if i % 2 == 0 else ("after", "before")):
+                write(head if side == "before" else candidate)
+                files = sorted(old_copy) if side == "before" else touched
+                measured = timed_runs(rec, files, f"{label}-{side}-{i + 1}", count=1)
+                if measured is None:
+                    return None
+                runs[side].extend(measured)
+    finally:
+        write(candidate)
+    return runs["before"], runs["after"]
 
 
 def file_stats(runs: list[list[dict]], files: list[str]) -> dict:
@@ -291,7 +320,7 @@ def scan_candidates(rows: list[dict]) -> list[dict]:
             out.append({"lever": "fixture", "tests": everyone, "replacements": everyone, "props": idle,
                         "why": f"setUp builds {', '.join(idle)}, which most tests of {cls} never read"})
         if first["extends"] == DB_BASE:
-            free = [tid(m) for m in ms if not m.get("db") and not m.get("http")]
+            free = [tid(m) for m in ms if not m.get("db") and not m.get("http") and not m.get("setup_db")]
             if free:  # ponytail: one move per class, so one Infection pair; split per test if a group keeps failing
                 out.append({"lever": "move", "tests": free, "why": "no database or HTTP call in a database test class"})
         out += [{"lever": "sleep", "tests": [tid(m)], "replacements": [tid(m)], "why": "calls sleep or usleep"}
@@ -492,18 +521,24 @@ def norm(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def assertion_key(call: dict) -> str:
+    if call["message"] is None and "signature" in call:
+        return call["signature"]
+    return norm(call["text"])
+
+
 def fold_error(c: dict, old: dict[str, dict], new: dict[str, dict]) -> str | None:
     originals = [old[t] for t in c["tests"] if t in old]
     folded = [new[t] for t in c.get("replacements", []) if t in new]
     entries = {frozenset(o.get("entry_points", [])) for o in originals}
     if len(entries) > 1 or any(e.endswith(" ?") for o in originals for e in o.get("entry_points", [])):
         return "fold_mixed_entry"
-    texts = [{norm(x["text"]) for x in o.get("assert_calls", [])} for o in originals]
-    distinct = set().union(*texts) if texts else set()
+    assertions = [{assertion_key(x) for x in o.get("assert_calls", [])} for o in originals]
+    distinct = {norm(x["text"]) for o in originals for x in o.get("assert_calls", [])}
     for f in folded:
         for call in f.get("assert_calls", []):
             labelled = call["on"] == "this" and call["message"] is True
-            shared = call["message"] is None and all(norm(call["text"]) in t for t in texts)
+            shared = call["message"] is None and all(assertion_key(call) in a for a in assertions)
             if not labelled and not shared:
                 return "fold_unlabelled"
     if sum(len(f.get("assert_calls", [])) for f in folded) < len(distinct):
@@ -708,7 +743,7 @@ def cmd_gate(a) -> None:
 
 def gate(rec: dict, c: dict, paths: list[tuple[str, str]]) -> dict | None:
     if not paths:
-        return {"reason": "red", "why": "the candidate changed no file"}
+        return {"reason": "no_change", "why": "the candidate changed no file"}
     bad = outside(rec, paths)
     if bad:
         return {"reason": "outside_tests", "paths": bad}
@@ -744,28 +779,30 @@ def gate(rec: dict, c: dict, paths: list[tuple[str, str]]) -> dict | None:
     if c["lever"] == "delete" and destination_error(c, old, new_rows):
         return {"reason": "no_destination"}
 
-    runs = timed_runs(rec, touched, f"{c['id']}")
-    if runs is None:
+    paired = paired_runs(rec, paths, old_copy, touched, c["id"])
+    if paired is None:
         return None
-    red = red_cases(runs)
+    before_runs, runs = paired
+    red = red_cases(before_runs + runs)
     if red:
         return {"reason": "red", "failing": red}
     stats = file_stats(runs, touched)
     gone = sorted({p for _, p in paths} - set(touched))
     stats.update({f: {"totals": [0.0, 0.0, 0.0], "cases": 0, "methods": 0, "lines": 0, "fastest": 0.0} for f in gone})
-    before_totals = sum_totals(rec["current"]["files"], [*touched, *gone])
+    before_totals = sum_totals(file_stats(before_runs, sorted(old_copy)), sorted(old_copy))
     after_totals = sum_totals(stats, [*touched, *gone])
+    savings = [round(before - after, 4) for before, after in zip(before_totals, after_totals)]
     numbers = {"before": statistics.median(before_totals), "after": statistics.median(after_totals),
-               "before_totals": before_totals, "after_totals": after_totals}
+               "before_totals": before_totals, "after_totals": after_totals, "paired_savings": savings}
     if c["lever"] == "merge":
-        lines_before = sum(rec["current"]["files"].get(f, {}).get("lines", 0) for f in touched)
+        lines_before = sum(len(Path(cp).read_text().splitlines()) for cp in old_copy.values())
         lines_after = sum(stats[f]["lines"] for f in touched)
         numbers.update(lines_before=lines_before, lines_after=lines_after)
         if lines_after >= lines_before:
             return {**numbers, "reason": "no_line_saving"}
         if numbers["after"] > max(before_totals):
             return {**numbers, "reason": "slower"}
-    elif not numbers["after"] < min(before_totals):
+    elif not all(saving > 0 for saving in savings):
         return {**numbers, "reason": "not_faster"}
 
     if not reachable():
