@@ -243,6 +243,7 @@ foreach (array_filter(array_map('trim', file('php://stdin'))) as $file) {
         $rows[] = ['file' => $file, 'class' => $fqcn, 'method' => $name, 'line' => $m->getStartLine(),
             'end' => $m->getEndLine(), 'extends' => $extends, 'sut_is_enum' => $enum,
             'providers' => $provs, 'cases' => $provs ? $cases : 1, 'ntok' => $ntok, 'exact' => $exact, 'struct' => $struct,
+            'setup_hash' => isset($byName['setUp']) ? shapes($code, $byName['setUp'])[1] : '',
             'skips' => always_skips($m) || always_skips($byName['setUp'] ?? null), 'setup_db' => $setUp['db'],
             ...facts($m->stmts ?? [], $byName, $verifying)];
     }

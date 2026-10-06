@@ -81,6 +81,12 @@ class RankTest(unittest.TestCase):
         self.assertEqual([r["method"] for r in ranked], ["test_requires_authentication", "test_forbids_profile_of_another_company"])
         self.assertIn("ownership", ranked[1]["hint"])
 
+    def test_priority_is_the_prior_times_the_seconds(self):
+        junit = {"time": 2.0, "runs": 1, "skipped": 0, "assertions": 1}
+        ranked = audit.rank([{"method": "test_x", "findings": ["never_run"], "junit": junit}])
+        self.assertEqual(ranked[0]["priority"], 2.0)
+        self.assertNotIn("score", ranked[0])
+
     def test_slow_alone_is_not_a_value_lead(self):
         self.assertEqual(audit.rank([{"method": "test_x", "findings": ["slow"], "junit": None}]), [])
 
