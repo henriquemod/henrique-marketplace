@@ -29,6 +29,7 @@ Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts
 
 **C5** - When a test case fails or errors in any one of the 3 baseline runs, `speed.py start` exits 4 and names that test. The working tree is unchanged, and the branch has no commit beyond the start commit (plan criterion 5)
 Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_red_baseline_exits_4_and_edits_nothing`
+Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_an_erroring_case_in_the_baseline_counts_as_red`
 Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_one_red_run_of_three_counts_as_red`
 
 **C6** - The path gate passes a candidate whose diff touches only the target file and a new `tests/Unit/NewTest.php`. It rejects with `outside_tests`, table-driven over 7 paths: `app/X.php`, `tests/TestCase.php`, `tests/Traits/T.php`, `tests/Helper.php`, `phpunit.xml`, `composer.json`, `.github/workflows/x.yml` (plan criteria 6 and 7)
@@ -50,9 +51,12 @@ Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts
 
 **C10** - A candidate after which one test case of the touched files fails in any of the gate's runs is rejected with `red` (plan criterion 9)
 Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_any_failing_case_rejects_red`
+Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_an_erroring_case_rejects_red`
 
 **C11** - Suppose the removed or changed tests kill mutants m1 and m2, and their replacements kill only m1. Then the lost kills are [m2], and the candidate is rejected with `lost_kill`, listing m2's mutator, file and line. If the replacements kill m1, m2 and m3, the lost kills are empty. Mutants match on file, mutator, line and diff hash, read from each side's `infection.json`. A mutant counts as killed when it is listed under `killed` or `errored`, as Infection's own score counts it. A mutant on a boot line of its file is never counted as lost (plan criteria 10 and 11)
 Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_lost_kill_is_r_kills_minus_n_kills`
+Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_no_lost_kill_when_replacements_kill_more`
+Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_mutants_on_one_line_match_on_mutator_and_diff`
 
 **C12** - The mutation gate makes two `check.py` calls:
 - the removed-or-changed side gets a copy of the test file from the last accepted commit, and `--without` lists every method not in that set;
@@ -102,6 +106,7 @@ Proof: `python3 -m unittest discover -s plugins/px/px-cover/skills/px-cover/scri
 **C26** - One source path behaves as before: the existing single-source proofs of `check.py` pass unchanged (Landing door: `check.py` takes several sources)
 Proof: `python3 -m unittest discover -s plugins/px/px-cover/skills/px-cover/scripts -k test_clover_reads_only_the_target_file_with_the_container_root_stripped`
 Proof: `python3 -m unittest discover -s plugins/px/px-cover/skills/px-cover/scripts -k test_removes_only_the_named_data_set_when_the_id_carries_one`
+Proof: `python3 -m unittest discover -s plugins/px/px-cover/skills/px-cover/scripts -k test_one_source_reaches_phpunit_and_infection_as_before`
 
 **C27** - In px-torre-core, `check.py app/PHP8/Helpers/BrazilianPhoneHelper.php,app/PHP8/Helpers/UtmParametersHelper.php tests/Unit/BrazilianPhoneHelperTest.php tests/Unit/Helpers/UtmParametersHelperTest.php` exits 0. Its `infection.json` holds mutants whose `originalFilePath` covers both helper files (Landing door: `check.py` takes several sources)
 Proof: `PX_COVER_EXEC='docker exec -i -u 1000:1000 -e HOME=/tmp -w /var/www/html px-app' python3 ~/Development/henrique-marketplace/plugins/px/px-cover/skills/px-cover/scripts/check.py app/PHP8/Helpers/BrazilianPhoneHelper.php,app/PHP8/Helpers/UtmParametersHelper.php tests/Unit/BrazilianPhoneHelperTest.php tests/Unit/Helpers/UtmParametersHelperTest.php --out storage/coverage/px-cover/two-sources`, then `jq -r '[.killed[],.escaped[],.uncovered[]] | map(.mutator.originalFilePath) | unique | length' storage/coverage/px-cover/two-sources/infection.json` prints 2
@@ -116,6 +121,7 @@ Proof: `DEBLOAT_EXEC='docker exec -i -u 1000:1000 -e HOME=/tmp -w /var/www/html 
 
 **C29** - A fold whose originals have different entry points is rejected with `fold_mixed_entry`. Examples: `GET /a` against `GET /b`, or a route against a public method. Two calls to the same path with different query strings count as one entry point (plan criterion 19)
 Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_fold_with_different_entry_points_is_rejected`
+Proof: `DEBLOAT_EXEC='docker exec -i -u 1000:1000 -e HOME=/tmp -w /var/www/html px-app' python3 ~/Development/henrique-marketplace/plugins/debloat/skills/php-test/scripts/scan_check.py` (from the px-torre-core root: `GET /api/freights?status=1` reads as the entry point `GET /api/freights`)
 
 **C30** - In a folded test, each assertion call must be either a `$this->assert*` call with its `$message` filled, or a response assertion with the same text in every original. Any other call is rejected with `fold_unlabelled`. That covers a `$this->assert*` call without a message, and a response assertion found in only some originals, such as `$response->assertJsonCount(1)` in one of them. Table-driven over those 2 cases (plan criterion 20)
 Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_fold_assert_without_message_is_rejected`
@@ -184,6 +190,7 @@ Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts
 
 **C47** - `speed.py report` refuses with a non-zero exit, naming the accepted changes without a verifier row, when the verifier file is missing or incomplete (plan criterion 34)
 Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_report_refuses_without_a_complete_verifier_file`
+Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_report_refuses_without_a_verifier_file`
 
 **C48** - The report header gives the target's total median seconds, test cases, test methods and lines, before and after. A run record with 25.5 → 20.1 s, 141 → 120 cases, 141 → 120 methods and 5048 → 4310 lines prints those 8 numbers (plan criterion 34)
 Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_report_header_has_before_and_after_totals`
@@ -193,6 +200,7 @@ Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts
 
 **C50** - Each rejected candidate is listed with its gate reason and that gate's numbers (plan criterion 36)
 Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_report_lists_each_rejected_candidate_with_its_gate`
+Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_rejected_inconclusive_mutation_names_its_cause`
 
 **C51** - A change the verifier disagreed with is listed under `## Disputed`, and the branch's `HEAD` is the same sha before and after `speed.py report` (plan criterion 37)
 Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_disputed_change_is_listed_and_not_reverted`

@@ -187,6 +187,29 @@ class SeveralSourcesTest(unittest.TestCase):
         [infection] = [c for c in calls if any(x.startswith("--configuration=") for x in c)]
         self.assertIn("--filter=app/A.php,app/Sub/B.php", infection)
 
+    def test_one_source_reaches_phpunit_and_infection_as_before(self):
+        import contextlib
+        import io
+        import json as _json
+        import sys
+        import xml.etree.ElementTree as ET
+        from pathlib import Path
+        from unittest import mock
+        calls = []
+        with mock.patch.object(check, "run", self.fake_run(calls)), \
+                mock.patch.object(sys, "argv", ["check.py", "app/A.php", "tests/XTest.php", "--out", "out"]), \
+                mock.patch.object(check, "ensure_infection", return_value="/var/www/html/infection.phar"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            check.main()
+
+        files = [f.text for f in ET.parse("out/phpunit.xml").getroot().findall("source/include/file")]
+        self.assertEqual(files, ["/var/www/html/app/A.php"])
+        self.assertEqual(_json.loads(Path("out/infection.json5").read_text())["source"]["directories"], ["/var/www/html/app"])
+        [infection] = [c for c in calls if any(x.startswith("--configuration=") for x in c)]
+        self.assertIn("--filter=app/A.php", infection)
+        result = _json.loads(Path("out/result.json").read_text())
+        self.assertEqual((result["source"], list(result["methods"])), ("app/A.php", ["X::test_a"]))
+
     def test_without_drops_the_left_out_test_from_every_sources_coverage_file(self):
         import contextlib
         import io

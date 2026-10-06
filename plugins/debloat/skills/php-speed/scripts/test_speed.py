@@ -61,7 +61,7 @@ if "vendor/bin/phpunit" in args:
     body = ""
     for f, cls, name, time, ok in cases:
         if f in files:
-            body += f'<testcase name={quoteattr(name)} class="{cls}" file="{root}/{f}" time="{time}">' + ("" if ok else "<failure>boom</failure>") + "</testcase>"
+            body += f'<testcase name={quoteattr(name)} class="{cls}" file="{root}/{f}" time="{time}">' + {True: "", "error": "<error>boom</error>"}.get(ok, "<failure>boom</failure>") + "</testcase>"
     Path(host(arg("--log-junit="))).write_text(f'<testsuites><testsuite name="all">{body}</testsuite></testsuites>')
     sys.exit(0)
 sys.exit(f"stub exec: unexpected {args}")
@@ -152,10 +152,10 @@ class SpeedCase(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", msg)
 
-    def timing(self, *totals, file=X, cls=XC, names=("test_a", "test_b", "test_c"), fail=()):
-        """One run per total; the total is split evenly over the cases. `fail` lists (run index, name)."""
-        return [[[file, cls, n, round(total / len(names), 6), (i, n) not in fail] for n in names]
-                for i, total in enumerate(totals)]
+    def timing(self, *totals, file=X, cls=XC, names=("test_a", "test_b", "test_c"), fail=(), error=()):
+        """One run per total; the total is split evenly over the cases. `fail` and `error` list (run index, name)."""
+        return [[[file, cls, n, round(total / len(names), 6), "error" if (i, n) in error else (i, n) not in fail]
+                 for n in names] for i, total in enumerate(totals)]
 
     def speed(self, *args):
         (self.tmp / "scenario.json").write_text(json.dumps(self.scenario))
@@ -274,6 +274,12 @@ class StartTest(SpeedCase):
         self.assertEqual(self.git("rev-parse", "HEAD").strip(), head)
         self.assertEqual(self.git("log", "--oneline", f"{head}..", "--branches=debloat/*"), "")
 
+    def test_an_erroring_case_in_the_baseline_counts_as_red(self):
+        self.scenario["junit"] = self.timing(*BASE, error={(2, "test_a")})
+        got = self.speed("start", X)
+        self.assertEqual(got.returncode, 4)
+        self.assertIn(f"{XC}::test_a", got.stderr)
+
     def test_one_red_run_of_three_counts_as_red(self):
         self.scenario["junit"] = self.timing(*BASE, fail={(1, "test_c")})
         got = self.speed("start", X)
@@ -379,6 +385,15 @@ class GateTest(SpeedCase):
         self.scenario["junit"] += self.timing(*FASTER, fail={(1, "test_c")})
         c, _ = self.gate("c01")
         self.assertEqual((c["status"], c["reason"]), ("rejected", "red"))
+        self.assertEqual(c["numbers"]["failing"], [f"{XC}::test_c"])
+
+    def test_an_erroring_case_rejects_red(self):
+        self.start()
+        self.propose(self.push_down())
+        self.apply(after=None)
+        self.scenario["junit"] += self.timing(*FASTER, error={(0, "test_b")})
+        c, _ = self.gate("c01")
+        self.assertEqual((c["status"], c["reason"], c["numbers"]["failing"]), ("rejected", "red", [f"{XC}::test_b"]))
 
     def lost_case(self, n_kills, n_errored=()):
         self.scenario["boot"] = {"app/A.php": [9]}
@@ -394,6 +409,17 @@ class GateTest(SpeedCase):
         c = self.lost_case([mutant(3)])
         self.assertEqual((c["status"], c["reason"]), ("rejected", "lost_kill"))
         self.assertEqual(c["numbers"]["mutation"]["lost"], [{"file": "app/A.php", "mutator": "Plus", "line": 4}])
+
+    def test_mutants_on_one_line_match_on_mutator_and_diff(self):
+        kept = mutant(4, diff="d1")
+        self.scenario["check"] = {"r": {"log": {"killed": [kept, mutant(4, mutator="Minus", diff="d1"), mutant(4, diff="d2")]}},
+                                  "n": {"log": {"killed": [kept]}}}
+        self.start()
+        self.propose(self.push_down())
+        self.apply()
+        c, _ = self.gate("c01")
+        self.assertEqual(c["numbers"]["mutation"]["lost"], [{"file": "app/A.php", "mutator": "Minus", "line": 4},
+                                                            {"file": "app/A.php", "mutator": "Plus", "line": 4}])
 
     def test_no_lost_kill_when_replacements_kill_more(self):
         c = self.lost_case([mutant(3), mutant(5)], n_errored=[mutant(4)])
@@ -453,6 +479,9 @@ class GateTest(SpeedCase):
             "zero test cases": {"r": {"result": {"mutants": {"killed": {}}, "methods": {f"{XC}::test_a": {}, f"{XC}::test_b": {}}}}},
             "left-out credited": {"n": {"log": {"killed": [mutant(3, killer="There was 1 failure:\n\n1) Tests\\Unit\\XTest::test_b\nboom")]}}},
         }
+        named = {"Infection error": "removed side: Infection error", "timeout": "replacement side: 1 mutants timed out",
+                 "zero test cases": "removed side: zero test cases ran",
+                 "left-out credited": "replacement side: left-out tests credited with a kill"}
         self.start()
         for i, (cause, check) in enumerate(causes.items()):
             with self.subTest(cause=cause):
@@ -461,6 +490,7 @@ class GateTest(SpeedCase):
                 self.apply()
                 c, _ = self.gate(f"c{i + 1:02d}")
                 self.assertEqual((c["status"], c["reason"]), ("rejected", "mutation_inconclusive"))
+                self.assertTrue(c["numbers"]["why"].startswith(named[cause]), c["numbers"]["why"])
 
     def test_speed_change_must_beat_lowest_before_run(self):
         self.start()
@@ -582,8 +612,10 @@ class GateTest(SpeedCase):
         self.apply(after=[10.0, 10.0, 10.0])
         _, rejected = self.gate("c02")
 
-        self.assertIn("mutating 1 source files", accepted)
-        self.assertLess(accepted.index("mutating 1 source files"), accepted.index("c01 push_down: accepted"))
+        first = accepted.index("mutating 1 source files: app/A.php")
+        second = accepted.index("mutating 1 source files for the replacements")
+        self.assertLess(first, second)
+        self.assertLess(second, accepted.index("c01 push_down: accepted"))
         self.assertIn("c01 push_down: accepted, median 10.20 s -> 9.90 s", accepted)
         self.assertIn("c02 push_down: rejected (not_faster), median 9.90 s -> 10.00 s", rejected)
 
@@ -863,6 +895,13 @@ class ReportTest(SpeedCase):
         self.assertIn("c03", got.stderr)
         self.assertNotIn("c01 ", got.stderr)
 
+    def test_report_refuses_without_a_verifier_file(self):
+        self.run_with([self.accepted()], verifier=None)
+        got = self.speed("report", "x-test")
+        self.assertNotEqual(got.returncode, 0)
+        self.assertIn("c01", got.stderr)
+        self.assertFalse((self.repo / "storage/coverage/debloat/speed/x-test/report.md").exists())
+
     def test_report_header_has_before_and_after_totals(self):
         self.run_with([])
         text = self.report()
@@ -881,6 +920,15 @@ class ReportTest(SpeedCase):
         line = next(x for x in self.section(self.report(), "Rejected").splitlines() if x.startswith("- "))
         for part in ("move", "lost_kill", "9.90 s", "9.50 s", "Plus app/A.php:7"):
             self.assertIn(part, line)
+
+    def test_rejected_inconclusive_mutation_names_its_cause(self):
+        inconclusive = {"id": "c04", "lever": "fold", "tests": [t(X, "test_a")], "status": "rejected",
+                        "reason": "mutation_inconclusive", "numbers": {"before": 10.2, "after": 9.9,
+                                                                       "why": "replacement side: 1 mutants timed out"}}
+        self.run_with([inconclusive])
+        line = next(x for x in self.section(self.report(), "Rejected").splitlines() if x.startswith("- "))
+        self.assertIn("mutation_inconclusive", line)
+        self.assertIn("replacement side: 1 mutants timed out", line)
 
     def test_disputed_change_is_listed_and_not_reverted(self):
         self.run_with([self.accepted()], verifier={"c01": {"candidate": "c01", "outcome": "disagree", "reason": "gone",
