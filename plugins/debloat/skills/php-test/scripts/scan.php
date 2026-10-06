@@ -264,7 +264,6 @@ function on_this_chain(Expr $e): bool {
     return $e instanceof Expr\Variable && $e->name === 'this';
 }
 
-// $this->prop names written by assignment.
 function assigned_props(array $stmts): array {
     $out = [];
     foreach ((new NodeFinder())->findInstanceOf($stmts, Expr\Assign::class) as $as) {
