@@ -1,0 +1,15 @@
+{
+  "name": "debloat",
+  "version": "0.1.0",
+  "description": "Find tests that cost more than they protect: a static scan for dead, assertion-free, mock-only, status-only and templated tests, ranked by JUnit cost, with Infection leave-out runs to prove redundancy before anything is deleted. php-test covers PHPUnit, calibrated on px-torre-core.",
+  "skills": [
+    "./skills"
+  ],
+  "dependencies": [
+    "engineer",
+    "px-cover"
+  ],
+  "author": {
+    "name": "Henrique Souza"
+  }
+}

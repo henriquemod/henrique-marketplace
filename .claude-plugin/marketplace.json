@@ -36,6 +36,11 @@
       "description": "Gera testes PHPUnit para uma classe do px-torre-core com cinco agentes no modelo do AutoCover (Uber); um teste só fica se passar e matar um mutante do Infection que a suíte atual deixa escapar"
     },
     {
+      "name": "debloat",
+      "source": "./plugins/debloat",
+      "description": "Find tests that cost more than they protect — dead, assertion-free, mock-only, status-only and templated tests ranked by JUnit cost, with Infection leave-out runs before anything is deleted; php-test covers PHPUnit"
+    },
+    {
       "name": "spec-guard",
       "source": "./plugins/spec-guard",
       "description": "Keeps spec-driven scratch files out of the PR — commit them freely so a bad turn cannot lose the work, then have the agent's push blocked until they are untracked"

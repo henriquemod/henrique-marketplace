@@ -6,9 +6,10 @@
     "hp": "bin/hp.js"
   },
   "scripts": {
-    "test": "node --test 'bin/**/*.test.js' 'opencode/**/*.test.js' && sh plugins/engineer/hooks/test-prompt-router.sh && sh plugins/spec-guard/hooks/test-push-gate.sh && sh plugins/comment-guardrails/hooks/cg-count-check.sh && npm run test:visual-mental-map && npm run test:drawing-charts && npm run test:px-cover",
+    "test": "node --test 'bin/**/*.test.js' 'opencode/**/*.test.js' && sh plugins/engineer/hooks/test-prompt-router.sh && sh plugins/spec-guard/hooks/test-push-gate.sh && sh plugins/comment-guardrails/hooks/cg-count-check.sh && npm run test:visual-mental-map && npm run test:drawing-charts && npm run test:px-cover && npm run test:debloat",
     "test:visual-mental-map": "uv run --with 'typst>=0.15,<0.16' --with 'Pillow>=11,<13' --with pymupdf python -m unittest discover -s plugins/utils/skills/visual-mental-map/scripts/tests",
     "test:drawing-charts": "npm test --prefix plugins/utils/skills/drawing-charts/scripts",
-    "test:px-cover": "python3 -m unittest discover -s plugins/px/px-cover/skills/px-cover/scripts"
+    "test:px-cover": "python3 -m unittest discover -s plugins/px/px-cover/skills/px-cover/scripts",
+    "test:debloat": "python3 -m unittest discover -s plugins/debloat/skills/php-test/scripts"
   }
 }
