@@ -13,14 +13,14 @@ You receive the run id, the batch file (`runs/<id>/batches/batch-NN.json`) and t
 
 - `engineer:test-principles`, loaded with the Skill tool, in review mode.
 - `references/verdicts.md` of the php-test skill: what each finding means, what clears it, the rules for each verdict and the evidence that counts. The skill passes you its path.
-- The batch file. `leads` are the tests you must judge, each with its `file`, `line`, `end`, `findings`, `cluster` and JUnit `seconds`. `inventory` lists every method of those files, in case a neighbour decides your verdict.
+- The batch file. `leads` are the tests you must judge, each with its `file`, `line`, `end`, `findings`, `cluster`, JUnit `seconds` and the scan's `creates`, `setup_creates` and `observer_trait`. `inventory` lists every method of those files, with the same three scan facts, in case a neighbour decides your verdict.
 
 ## For each lead
 
 1. Open the file and read the test from `line` to `end`, then its class's `setUp`, the traits it uses and the helpers it calls. Hidden setup often explains the test. Do not trust the test's name or comments: judge the body.
 2. Name the obligation: what the test says must hold, from its name, the code it calls and the requirement behind it. Then apply Rule 0 of the test standard: name the one change to the production code that turns the test red.
 3. Choose the verdict by `verdicts.md`. When you cannot place the test's loss, the verdict is `keep`. Keep is the default.
-4. `cheapen` is for a test that earns its place but pays for fixtures or model observers it does not need. Name the lever: `fixture` (it builds more than it uses, per test) or `observers` (the class does not use `DisableModelObserver`).
+4. `cheapen` is for a test that earns its place but pays for fixtures or model observers it does not need. Read the row's scan facts: `setup_creates` (helpers `setUp` builds for every test), `creates` (helpers the method builds) and `observer_trait` (the class uses `DisableModelObserver`). Name the lever: `fixture` (`setUp` builds a helper this test never uses) or `observers` (`observer_trait` is false and the test does not depend on an observer's side effect). Rule in `verdicts.md`. Put no saving number in the file: the report prints it as an estimate.
 
 You may add a verdict for a method of the batch's `inventory` that is not a lead, when reading a lead shows that it matters (the other half of a duplicate, for example). Never for a method of another file.
 
