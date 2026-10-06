@@ -33,6 +33,7 @@ Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts
 
 **C6** - The path gate passes a candidate whose diff touches only the target file and a new `tests/Unit/NewTest.php`. It rejects with `outside_tests`, table-driven over 7 paths: `app/X.php`, `tests/TestCase.php`, `tests/Traits/T.php`, `tests/Helper.php`, `phpunit.xml`, `composer.json`, `.github/workflows/x.yml` (plan criteria 6 and 7)
 Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_path_gate_rejects_every_path_outside_tests`
+Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_path_gate_passes_the_target_and_a_new_test_file`
 
 **C7** - Candidates given in shuffled order are tried in this order: `delete`, `fold`, `move`, `push_down`, `observers`, `fixture`, `sleep`, then `merge`. No `merge` candidate is offered while a speed candidate has no outcome (plan criteria 8 and 24)
 Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_candidates_are_tried_in_lever_order`
@@ -148,6 +149,7 @@ Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts
 
 **C37** - Two bodies whose 4-token shingles reach Jaccard 0.8 are grouped as near-copies; at 0.79 they are not. Variables become `$V`, strings `S` and numbers `N`, so bodies that differ only in those score 1.0 (plan criterion 24)
 Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_near_copy_groups_at_jaccard_point_eight`
+Proof: `DEBLOAT_EXEC='docker exec -i -u 1000:1000 -e HOME=/tmp -w /var/www/html px-app' python3 ~/Development/henrique-marketplace/plugins/debloat/skills/php-test/scripts/scan_check.py` (from the px-torre-core root: two bodies that differ only in a variable name and literals get equal `struct_tokens`)
 
 **C38** - A merge that leaves the touched file with as many lines as before, or more, is rejected with `no_line_saving` (plan criterion 25)
 Proof: `python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts -k test_merge_without_fewer_lines_is_rejected`

@@ -92,6 +92,18 @@ class BrazilianPhoneHelperTest extends TestCase
         sleep(0);
     }
 
+    public function test_twin_one(): void
+    {
+        $alpha = 'x';
+        $this->assertSame(1, $alpha);
+    }
+
+    public function test_twin_two(): void
+    {
+        $beta = "y";
+        $this->assertSame(2.5, $beta);
+    }
+
     private function helper(): void
     {
         $this->user;
@@ -144,6 +156,11 @@ def main() -> None:
                 failed.append(f"{m}: {k} is {got!r}, expected {want!r}")
             else:
                 print(f"ok {m}: {k}")
+    twins = [by_method.get(m, {}).get("struct_tokens") for m in ("test_twin_one", "test_twin_two")]
+    if not twins[0] or twins[0] != twins[1] or "$V" not in twins[0] or "S" not in twins[0] or "N" not in twins[0]:
+        failed.append(f"struct_tokens of bodies that differ only in a variable and literals differ: {twins}")
+    else:
+        print("ok test_twin_one, test_twin_two: struct_tokens match with $V, S and N")
     if failed:
         sys.exit("scan_check FAILED\n" + "\n".join(failed))
     print("scan_check ok: body helpers, setUp helpers, the observer trait and the six php-speed facts read as expected"
