@@ -236,6 +236,7 @@ def main() -> None:
     for j in a.junit:
         times.update(parse_junit(Path(j).read_text()))
     for r in rows:
+        r.pop("struct_tokens", None)  # php-speed's near-copy input; it would bloat a repo-wide inventory
         r["suite"] = find_suite(r["file"])
         r["junit"] = times.get(f"{r['class']}::{r['method']}")
         r["findings"] = patterns(r) + (["slow"] if r["junit"] and r["junit"]["time"] >= SLOW_SECONDS else [])

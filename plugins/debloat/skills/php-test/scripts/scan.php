@@ -184,6 +184,167 @@ function facts(array $stmts, array $own, array $verifying): array {
     return $f;
 }
 
+// php-speed's facts: what a fold must keep, what it calls, what setUp builds and who reads it.
+
+// Every assertion call in source order. `message` says whether PHPUnit's $message parameter is filled; it is null
+// for an assertion that is not on PHPUnit\Framework\Assert (a response's, or one of Laravel's), which has none.
+function assert_calls(string $code, array $stmts): array {
+    $out = [];
+    foreach ((new NodeFinder())->find($stmts, fn ($n) => ($n instanceof Expr\MethodCall || $n instanceof Expr\StaticCall)
+        && str_starts_with(name_of($n) ?? '', 'assert')) as $call) {
+        $name = name_of($call);
+        $own = $call instanceof Expr\StaticCall
+            ? in_array(strtolower(name_of($call->class) ?? ''), ['self', 'static', 'parent'], true)
+            : $call->var instanceof Expr\Variable && $call->var->name === 'this';
+        $message = null;
+        if ($own && method_exists(PHPUnit\Framework\Assert::class, $name)) {
+            $message = false;
+            foreach ((new ReflectionMethod(PHPUnit\Framework\Assert::class, $name))->getParameters() as $i => $param) {
+                if ($param->getName() === 'message') {
+                    $message = count($call->args) > $i
+                        || (bool) array_filter($call->args, fn ($a) => $a instanceof Node\Arg && $a->name?->toString() === 'message');
+                }
+            }
+        }
+        $from = $call->getStartFilePos();
+        $out[] = ['name' => $name, 'on' => $own ? 'this' : 'other', 'message' => $message,
+                  'text' => substr($code, $from, $call->getEndFilePos() - $from + 1)];
+    }
+    return $out;
+}
+
+// HTTP calls as "VERB /path" (query string dropped, a non-literal path is "VERB ?"), then the public methods of the
+// class under test: static calls on it, and calls on a variable that holds a new instance or a container-made one.
+function entry_points(array $stmts, string $sut): array {
+    $finder = new NodeFinder();
+    $held = [];
+    foreach ($finder->findInstanceOf($stmts, Expr\Assign::class) as $as) {
+        $made = $as->expr instanceof Expr\New_ ? name_of($as->expr->class)
+            : (in_array(name_of($as->expr), ['app', 'resolve', 'make'], true)
+                && ($as->expr->args[0]->value ?? null) instanceof Expr\ClassConstFetch ? name_of($as->expr->args[0]->value->class) : null);
+        if ($as->var instanceof Expr\Variable && $made !== null && short($made) === $sut) {
+            $held[$as->var->name] = true;
+        }
+    }
+    $out = [];
+    foreach ($finder->find($stmts, fn ($n) => $n instanceof Expr\MethodCall || $n instanceof Expr\StaticCall) as $call) {
+        $name = name_of($call) ?? '';
+        if ($call instanceof Expr\StaticCall) {
+            if (short(name_of($call->class) ?? '') === $sut) {
+                $out[] = "$sut::$name";
+            }
+            continue;
+        }
+        if ($call->var instanceof Expr\Variable && isset($held[$call->var->name])) {
+            $out[] = "$sut::$name";
+            continue;
+        }
+        if (in_array($name, HTTP, true) && on_this_chain($call)) {
+            $args = $call->args;
+            $verb = strtoupper(preg_replace('/Json$/', '', $name));
+            if ($name === 'call' || $name === 'json') {
+                $verb = ($args[0]->value ?? null) instanceof Node\Scalar\String_ ? strtoupper($args[0]->value->value) : '?';
+                array_shift($args);
+            }
+            $path = ($args[0]->value ?? null) instanceof Node\Scalar\String_ ? explode('?', $args[0]->value->value)[0] : '?';
+            $out[] = "$verb $path";
+        }
+    }
+    return array_values(array_unique($out));
+}
+
+function short(string $name): string {
+    return basename(str_replace('\\', '/', $name));
+}
+
+function on_this_chain(Expr $e): bool {
+    while ($e instanceof Expr\MethodCall) {
+        $e = $e->var;
+    }
+    return $e instanceof Expr\Variable && $e->name === 'this';
+}
+
+// $this->prop names written by assignment.
+function assigned_props(array $stmts): array {
+    $out = [];
+    foreach ((new NodeFinder())->findInstanceOf($stmts, Expr\Assign::class) as $as) {
+        if ($as->var instanceof Expr\PropertyFetch && $as->var->var instanceof Expr\Variable
+            && $as->var->var->name === 'this' && $as->var->name instanceof Node\Identifier) {
+            $out[] = $as->var->name->toString();
+        }
+    }
+    return array_values(array_unique($out));
+}
+
+// $this->prop names read by the method and by the class's own methods it calls, at any depth.
+function read_props(Node\Stmt\ClassMethod $m, array $own, array &$seen = []): array {
+    $seen[$m->name->toString()] = true;
+    $finder = new NodeFinder();
+    $written = [];
+    foreach ($finder->findInstanceOf($m->stmts ?? [], Expr\Assign::class) as $as) {
+        $written[spl_object_id($as->var)] = true;
+    }
+    $out = [];
+    foreach ($finder->findInstanceOf($m->stmts ?? [], Expr\PropertyFetch::class) as $f) {
+        if ($f->var instanceof Expr\Variable && $f->var->name === 'this' && $f->name instanceof Node\Identifier
+            && !isset($written[spl_object_id($f)])) {
+            $out[] = $f->name->toString();
+        }
+    }
+    foreach ($finder->findInstanceOf($m->stmts ?? [], Expr\MethodCall::class) as $call) {
+        $name = name_of($call);
+        if ($call->var instanceof Expr\Variable && $call->var->name === 'this' && isset($own[$name]) && !isset($seen[$name])) {
+            $out = [...$out, ...read_props($own[$name], $own, $seen)];
+        }
+    }
+    $out = array_values(array_unique($out));
+    sort($out);
+    return $out;
+}
+
+// true when every case of every provider has a string key, false when one has not or the cases are built
+// dynamically, null when the test has no provider.
+function provider_keys(array $provs, array $byName): ?bool {
+    if (!$provs) {
+        return null;
+    }
+    $finder = new NodeFinder();
+    foreach ($provs as $p) {
+        $stmts = ($byName[$p] ?? null)?->stmts;
+        if ($stmts === null) {
+            return false;
+        }
+        $yields = $finder->findInstanceOf($stmts, Expr\Yield_::class);
+        $return = $finder->findFirstInstanceOf($stmts, Node\Stmt\Return_::class);
+        $keys = $yields ? array_map(fn ($y) => $y->key, $yields)
+            : ($return?->expr instanceof Expr\Array_ ? array_map(fn ($i) => $i?->key, $return->expr->items) : null);
+        if ($keys === null || !$keys || array_filter($keys, fn ($k) => !$k instanceof Node\Scalar\String_)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function struct_tokens(string $code, Node\Stmt\ClassMethod $m): array {
+    if ($m->stmts === null) {
+        return [];
+    }
+    $from = $m->getStartFilePos();
+    $body = substr($code, $from, $m->getEndFilePos() - $from + 1);
+    $out = [];
+    foreach (token_get_all("<?php " . substr($body, strpos($body, '{'))) as $t) {
+        if (!is_array($t)) {
+            $out[] = $t;
+        } elseif (!in_array($t[0], [T_OPEN_TAG, T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+            $out[] = match ($t[0]) {
+                T_VARIABLE => '$V', T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE => 'S', T_LNUMBER, T_DNUMBER => 'N',
+                default => $t[1],
+            };
+        }
+    }
+    return $out;
+}
+
 // Only a skip that always runs: a markTestSkipped inside an `if` is a guard, not a dead test.
 function always_skips(?Node\Stmt\ClassMethod $m): bool {
     foreach ($m?->stmts ?? [] as $stmt) {
@@ -236,11 +397,15 @@ foreach (array_filter(array_map('trim', file('php://stdin'))) as $file) {
     $extends = $class->extends?->getAttribute('resolvedName')?->toString() ?? $class->extends?->toString();
     $enum = sut_is_enum($class, $ast);
     $observerTrait = false;
+    $traits = [];
     foreach ($class->getTraitUses() as $use) {
         foreach ($use->traits as $trait) {
             $observerTrait = $observerTrait || $trait->getLast() === 'DisableModelObserver';
+            $traits[] = $trait->toString();
         }
     }
+    $sut = preg_replace('/Test$/', '', $class->name->toString());
+    $setupProps = assigned_props(($byName['setUp'] ?? null)?->stmts ?? []);
     foreach ($byName as $name => $m) {
         if (!is_test($m)) {
             continue;
@@ -257,7 +422,12 @@ foreach (array_filter(array_map('trim', file('php://stdin'))) as $file) {
             'providers' => $provs, 'cases' => $provs ? $cases : 1, 'ntok' => $ntok, 'exact' => $exact, 'struct' => $struct,
             'setup_hash' => isset($byName['setUp']) ? shapes($code, $byName['setUp'])[1] : '',
             'skips' => always_skips($m) || always_skips($byName['setUp'] ?? null), 'setup_db' => $setUp['db'],
-            'setup_creates' => $setUp['creates'], 'observer_trait' => $observerTrait,
+            'setup_creates' => $setUp['creates'], 'observer_trait' => $observerTrait, 'traits' => $traits,
+            'assert_calls' => assert_calls($code, $m->stmts ?? []), 'entry_points' => entry_points($m->stmts ?? [], $sut),
+            'setup_props' => $setupProps, 'reads_props' => read_props($m, $byName),
+            'sleeps' => (bool) (new NodeFinder())->findFirst($m->stmts ?? [], fn ($n) => $n instanceof Expr\FuncCall
+                && in_array(name_of($n), ['sleep', 'usleep'], true)),
+            'provider_keys' => provider_keys($provs, $byName), 'struct_tokens' => struct_tokens($code, $m),
             ...facts($m->stmts ?? [], $byName, $verifying)];
     }
 }
