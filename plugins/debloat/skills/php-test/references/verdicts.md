@@ -88,15 +88,17 @@ Does not count:
 
 ## Sources
 
-OpenViking (Henrique's knowledge base):
+Internal PX measurements of px-torre-core (not published). This file and the scripts hold every figure that the skill uses, so you do not need these sources to run it:
 
-- `viking://user/default/resources/torre-test-suite/findings/2026-09-29-bloat-catalog.md`: the catalog. The detectors, the clone method, the sampled low-value rates and the ranked thinning list come from it.
-- `viking://user/default/resources/torre-test-suite/findings/2026-09-29-suite-time-anatomy.md`: where the time goes. The `cheapen` saving estimates (observers 307 against 154 ms per test, `createFreight` in 9,177 tests at 36.4 min) come from it.
-- `viking://user/default/resources/torre-test-suite/decisions.md`: do the high-confidence cleanups and stop the inflow at PR time. Providers save code, not runtime.
-- `viking://user/default/resources/torre-test-suite/datasets/2026-09-29-test-value-labels-100.json`: 100 hand labels. The calibration in this skill ran against them.
-- `viking://user/default/resources/test-effectiveness/industry-research-2026-10/review-and-restructure.md`: obligation map, merge and move rules, strengthen versus delete.
-- `viking://user/default/resources/test-effectiveness/industry-research-2026-10/deterministic-gates.md`: execution receipts, protected validators.
-- `viking://user/default/resources/test-effectiveness/case-forkspan-browser-suite-2026-10.md`: 295 tests down to 45. In that case, 222 proofs ran nothing, kept journeys were already red, and builders re-added vacuous assertions.
+- A bloat catalog (2026-09-29): the detectors, the clone method and the sampled low-value rates.
+- A suite time anatomy (2026-09-29): the `cheapen` estimates (observers 307 against 154 ms per test, `createFreight` in 9,177 tests at 36.4 min).
+- 100 test-value labels (2026-09-29, one annotator, a model): the calibration in this skill ran against them.
+- The decision that followed: do the high-confidence cleanups, and stop the inflow at PR time. Providers save code, not runtime.
+
+Other internal notes (2026-10, not published):
+
+- Research notes on test review: the obligation map, the merge and move rules, strengthen against delete, execution receipts and protected validators.
+- A browser suite reduction in a different project (Playwright, 295 tests to 45). In that case, 222 proofs ran nothing, kept journeys were already red, and builders re-added vacuous assertions. This is the reason for the execution receipt rule.
 
 Papers and reports:
 
