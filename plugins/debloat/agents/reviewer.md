@@ -42,7 +42,7 @@ Write the verdict file, with exactly one verdict for every lead, and nothing els
 - `delete` and `merge` need `obligations`: one entry per obligation, each with a `destination` that is an existing `path:line` (relative to the repo root), `obsolete: <reason>` or `vacuous: <reason>`. A missing or empty destination makes `ledger.py` refuse the whole file. No destination means the verdict is `keep`.
 - `delete` with `reason: "duplicate"`, and `merge` with `drops` (the provider cases you would drop), also need `source`: the one source file where the obligation lives, so the leave-out can measure it. Give `source` only when you give one of those. Never put a leave-out result in the file: the script measures it.
 - `replace` needs `replacement`: `{"registry": ..., "property": ..., "cluster": <the lead's cluster id>}`.
-- `cheapen` needs `lever`: `fixture` or `observers`.
+- `cheapen` needs `lever`: `fixture` or `observers`. `fixture` also needs `helper`: the `setup_creates` helper the test does not use, such as `"createFreight"`.
 - Skip a field that does not apply. Do not invent a verdict name.
 
 Before you finish, check that every lead of `leads` appears once. Reply with the path you wrote and the count per verdict.

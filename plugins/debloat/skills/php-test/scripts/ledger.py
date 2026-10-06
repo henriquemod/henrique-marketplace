@@ -39,11 +39,11 @@ LEDGER, DIGEST, LOCK, RUNS = STATE / "ledger.json", STATE / "ledger.sha1", STATE
 FORMS = "branch | repo | an existing directory | an existing file"
 VERDICTS = ("delete", "replace", "merge", "move", "strengthen", "cheapen", "keep")
 LEVERS = ("fixture", "observers")
-VERDICT_FIELDS = ("verdict", "why", "reason", "obligations", "replacement", "drops", "lever", "source")
+VERDICT_FIELDS = ("verdict", "why", "reason", "obligations", "replacement", "drops", "lever", "helper", "source")
 COST_FACTS = ("creates", "setup_creates", "observer_trait")  # scan.php: what a test builds, and whether observers are off
 CHEAPEN_SOURCE = "suite time anatomy 2026-09-29"
-CHEAPEN_SAVING = {"observers": "model observers cost 307 ms per test against 154 ms without them",
-                  "fixture": "createFreight is used by 9,177 tests and costs 36.4 min"}
+OBSERVER_SAVING = "model observers cost 307 ms per test against 154 ms without them"
+FIXTURE_SAVING = {"createFreight": "createFreight is used by 9,177 tests and costs 36.4 min"}  # the only helper measured
 
 
 def sha1(data: bytes) -> str:
@@ -240,6 +240,8 @@ def judge(v: dict) -> tuple[list[str], str]:
             errors.append(f"replace needs a replacement naming {', '.join(missing)}")
     if verdict == "cheapen" and v.get("lever") not in LEVERS:
         errors.append(f"cheapen lever {v.get('lever')!r} is not one of {', '.join(LEVERS)}")
+    if verdict == "cheapen" and v.get("lever") == "fixture" and not str(v.get("helper") or "").strip():
+        errors.append("cheapen with lever fixture needs the helper the test does not use")
     needs_evidence = (verdict == "delete" and v.get("reason") == "duplicate") or (verdict == "merge" and bool(v.get("drops")))
     if needs_evidence and not str(v.get("source") or "").strip():
         errors.append(f"{verdict} needs the source path its leave-out is measured on")
@@ -322,7 +324,7 @@ def plan_verifier(ledger: dict, path: Path) -> tuple[list[str], list]:
 
 def write_verifier_input(run: Path, ledger: dict) -> None:
     """What the verifier may read: each proposed row, never the reviewer's `why`."""
-    extra = ("file", "line", "verdict", "reason", "replacement", "drops", "lever", "source")
+    extra = ("file", "line", "verdict", "reason", "replacement", "drops", "lever", "helper", "source")
     rows = [{"test": k, **{f: row[f] for f in extra if f in row}, "evidence": row.get("evidence"),
              "obligations": [{f: o[f] for f in ("obligation", "destination") if f in o} for o in row.get("obligations") or [] if isinstance(o, dict)]}
             for k, row in sorted(ledger["tests"].items()) if row["status"] == "proposed"]
@@ -415,7 +417,10 @@ def render(manifest: dict, summary: dict, ledger: dict) -> str:
     def saving(r: dict) -> str:
         if r.get("verdict") != "cheapen":
             return ""
-        return f" Saving (estimate, source: {CHEAPEN_SOURCE}): {CHEAPEN_SAVING[r['lever']]}."
+        measured = OBSERVER_SAVING if r["lever"] == "observers" else FIXTURE_SAVING.get(r.get("helper"))
+        if measured is None:
+            return f" Saving: not measured for {r.get('helper') or 'this helper'}."
+        return f" Saving (estimate, source: {CHEAPEN_SOURCE}): {measured}."
 
     section("Proposals", [line(k, f": {rows[k].get('verdict')}. {rows[k].get('why', '')}{destinations(rows[k])}{saving(rows[k])}") for k in rows
                           if status[k] in ("proposed", "verified", "accepted", "rejected")])

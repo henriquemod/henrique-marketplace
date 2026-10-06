@@ -482,7 +482,7 @@ class RecordGateTest(RecordCase):
         obsolete = [{"obligation": "o", "destination": "obsolete: the feature is gone"}]
         rows = [verdict(lead_id("test_move"), "move"),
                 verdict(lead_id("test_strengthen"), "strengthen"),
-                verdict(lead_id("test_cheapen"), "cheapen", lever="fixture"),
+                verdict(lead_id("test_cheapen"), "cheapen", lever="fixture", helper="createFreight"),
                 verdict(lead_id("test_replace"), "replace", replacement={"registry": "routes", "property": "gate", "cluster": "ab12"}),
                 verdict(lead_id("test_delete"), "delete", reason="vacuous", obligations=obsolete),
                 verdict(lead_id("test_merge"), "merge", obligations=obsolete)]
@@ -533,12 +533,13 @@ class RecordGateTest(RecordCase):
         self.assertEqual(tests[lead_id("test_a")]["replacement"], whole)
 
     def test_cheapen_levers(self):
-        for lever in ("fixture", "observers"):
+        for lever, fields in {"fixture": {"helper": "createFreight"}, "observers": {}}.items():
             with self.subTest(accepted=lever):
                 run_id = self.fresh_lead()
-                tests = self.recorded(run_id, [verdict(lead_id("test_a"), "cheapen", lever=lever)])
+                tests = self.recorded(run_id, [verdict(lead_id("test_a"), "cheapen", lever=lever, **fields)])
                 self.assertEqual((tests[lead_id("test_a")]["status"], tests[lead_id("test_a")]["lever"]), ("proposed", lever))
-        for label, fields in {"other lever": {"lever": "mocks"}, "no lever": {}}.items():
+        for label, fields in {"other lever": {"lever": "mocks"}, "no lever": {},
+                              "fixture without helper": {"lever": "fixture"}}.items():
             with self.subTest(refused=label):
                 run_id = self.fresh_lead()
                 self.refused(run_id, [verdict(lead_id("test_a"), "cheapen", **fields)])
@@ -775,10 +776,11 @@ class DecideTest(RecordCase):
 
 class CheapenReportTest(RecordCase):
     def test_cheapen_saving_is_marked_estimate_with_source(self):
-        self.set_inventory(leads_in_one_file("test_obs", "test_fix", "test_str"))
+        self.set_inventory(leads_in_one_file("test_obs", "test_fix", "test_other", "test_str"))
         run_id = self.start("repo")
         self.recorded(run_id, [verdict(lead_id("test_obs"), "cheapen", lever="observers"),
-                               verdict(lead_id("test_fix"), "cheapen", lever="fixture"),
+                               verdict(lead_id("test_fix"), "cheapen", lever="fixture", helper="createFreight"),
+                               verdict(lead_id("test_other"), "cheapen", lever="fixture", helper="createDriver"),
                                verdict(lead_id("test_str"), "strengthen")])
         self.assertEqual(self.run_ledger("report", run_id).returncode, 0)
         proposals = section((self.state / "runs" / run_id / "report.md").read_text(), "Proposals")
@@ -787,6 +789,9 @@ class CheapenReportTest(RecordCase):
                 line = next(line for line in proposals.splitlines() if lead_id(name) in line)
                 self.assertIn("estimate", line)
                 self.assertIn("suite time anatomy 2026-09-29", line)
+        other = next(line for line in proposals.splitlines() if lead_id("test_other") in line)
+        self.assertIn("not measured for createDriver", other)
+        self.assertNotIn("createFreight", other)
         self.assertNotIn("estimate", next(line for line in proposals.splitlines() if lead_id("test_str") in line))
 
     def test_batch_files_carry_the_scan_cost_facts(self):

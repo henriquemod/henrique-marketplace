@@ -47,9 +47,9 @@ Never delete a test because it is flaky: the flake can be a real race. Use px-to
 **Cheapen** when the obligation is real and the oracle is fine, and the cost sits in what the test builds. Keep its level and its assertions. The scan gives three facts per method: `setup_creates` (the `$this->create*` helpers `setUp` calls, which every test of the class pays for), `creates` (the ones the method calls) and `observer_trait` (whether the class uses `DisableModelObserver`). Read the test before you choose a lever:
 
 - `observers`: `observer_trait` is false and nothing the test asserts depends on a model observer's side effect. Name the observer you checked. If the test needs it, keep the test.
-- `fixture`: a helper in `setup_creates` that the method never uses, or builds more than it reads. Name the helper and the cheaper build. A helper that the other tests of the class need stays in `setUp`.
+- `fixture`: a helper in `setup_creates` that the method never uses, or builds more than it reads. Put the helper in `helper`, and name the cheaper build in `why`. A helper that the other tests of the class need stays in `setUp`.
 
-The report prints the saving as an estimate from the 2026-09-29 suite time anatomy (model observers on cost 307 ms per test against 154 ms; `createFreight` is used by 9,177 tests and costs 36.4 min in total). It is not measured on this test, so do not write a number of your own.
+The report prints the saving as an estimate from the 2026-09-29 suite time anatomy (model observers on cost 307 ms per test against 154 ms; `createFreight` is used by 9,177 tests and costs 36.4 min in total). The anatomy measured no other helper, so for any other `helper` the report says that the saving is not measured. It is not measured on this test, so do not write a number of your own.
 
 **Keep**, even when a finding fires:
 

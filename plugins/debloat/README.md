@@ -84,7 +84,7 @@ The first line of the report counts the leads in each status. A lead is a test m
 | `Disputed` | The proposals that the verifier does not agree with, and its reason | Read the reason, then decide. |
 | `Not settled` | The leads with no verdict, and the leads where the leave-out lost a mutant | Run the audit again, or keep the test. |
 
-A `cheapen` saving is an estimate from the suite time anatomy of 2026-09-29. It is not a measurement of that test.
+A `cheapen` saving is an estimate from the suite time anatomy of 2026-09-29. It is not a measurement of that test. The anatomy has a figure only for model observers and for the `createFreight` helper. For a different helper, the report says that the saving is not measured.
 
 ### Record your decision
 
