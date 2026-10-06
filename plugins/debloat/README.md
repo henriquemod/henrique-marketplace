@@ -4,7 +4,10 @@ debloat finds PHPUnit tests that cost more than they protect, and gets evidence 
 
 You get a report. Each proposal in the report has a verdict, the evidence, and the new location of the check that the test did. A second agent examines every proposal. You make the decision. debloat does not change a test during the audit.
 
-The plugin has one skill, `php-test`. We built and calibrated it on the `px-torre-core` repo.
+The plugin has two skills, built and calibrated on the `px-torre-core` repo:
+
+- `php-test` audits a suite and reports. It changes no test.
+- `php-speed` changes the tests you point it at, on a local branch, and keeps a change only when the gate proves it. See [Squeeze tests](#squeeze-tests).
 
 ## Quick start
 
@@ -114,6 +117,31 @@ A reviewer judges a lead one time. A new audit run selects only `open` leads. A 
 
 Only `ledger.py` writes the ledger. Do not edit the ledger by hand. See [Troubleshooting](#troubleshooting) if you must.
 
+## Squeeze tests
+
+`php-speed` makes a test file, one test, a folder or the tests of your branch faster first, then shorter. It edits only those test files and new `*Test.php` files under `tests/`. It never changes `app/`, `tests/TestCase.php`, traits, helpers, `phpunit.xml` or CI.
+
+```text
+/php-speed tests/PHP8/Feature/CompanyFreight/CompanyFreightTest.php
+```
+
+The scope is a file, `<file>::<method>`, a directory or `branch`. The working tree must be clean. The app container mounts your checkout, so the checkout stays on the branch `debloat/speed-<slug>` until the run ends.
+
+For each candidate change, an agent edits the tests and `speed.py gate` decides:
+
+1. The change touches only allowed paths, and a moved test stays in its `phpunit.xml` testsuite.
+2. The lever's own rules hold. A fold, for example, keeps every assertion with a failure message.
+3. Three timed runs pass, and their median beats the fastest of the three runs before the change. A merge must save lines and must not be slower than the slowest run before.
+4. Infection runs on the old form of the removed or changed tests and on their replacements. Every mutant that the old tests kill, the new ones must kill too. Lines that an empty test on the same base class covers (the Laravel boot) do not count.
+
+A change that passes becomes one local commit, such as `test(debloat): move test_canonicaliza_telefone 3.1s -> 2.0s`. A change that fails is restored, and the run goes on. `php-speed` never pushes.
+
+When every candidate has an outcome, a `debloat:speed-verifier` agent reads each commit again, and `speed.py report` writes `storage/coverage/debloat/speed/<slug>/report.md`. The report gives the totals before and after, each accepted and rejected change with its numbers, the changes the verifier disputes, and the floor: the part of the time that every test pays for boot and database setup, which no test edit removes. Every time is measured locally in the app container.
+
+To review the result, run the `git diff` command on the last line of the report. Merge the branch, or delete it.
+
+`php-speed` folds tests that share one setup into one test. This is a written exception to rule 5 of `engineer:test-principles`, with four conditions. The conditions are in `skills/php-speed/references/levers.md`.
+
 ## Reference
 
 ### Findings
@@ -213,8 +241,8 @@ These variables set the command that runs PHP:
 
 | Variable | Used by | Default |
 |---|---|---|
-| `DEBLOAT_EXEC` | `audit.py` | `docker compose exec -T -u sail -e XDEBUG_MODE=off laravel.test` |
-| `PX_COVER_EXEC` | `redundancy.py`, through `check.py` | The same command |
+| `DEBLOAT_EXEC` | `audit.py`, `speed.py` | `docker compose exec -T -u sail -e XDEBUG_MODE=off laravel.test` |
+| `PX_COVER_EXEC` | `redundancy.py` and `speed.py`, through `check.py` | The same command |
 
 ### Files
 

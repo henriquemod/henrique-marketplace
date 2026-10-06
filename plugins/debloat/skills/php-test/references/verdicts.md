@@ -40,6 +40,8 @@ Never delete a test because it is flaky: the flake can be a real race. Use px-to
 
 **Merge** clones into a provider only when they differ in input alone and check the same obligation. Keep every partition, boundary and failure outcome that the originals carried. Give each case a name that states the rule it checks, not the input.
 
+**Fold** is php-speed's lever, not a verdict here. A folded test is not a rule-5 finding when it meets php-speed's conditions: the tests it came from call the same route or public method, their fixtures can exist together in one database state, every assertion carries a failure message that names the behavior of the test it came from, and the mutation gate showed no lost kill (php-speed's `references/levers.md`). Judge it by those conditions, not by its number of assertions.
+
 **Move** a test down a level only when the lower level still contains the fault. A mocked database cannot prove a constraint, a transaction or a query. Keep integration tests for the real schema, SQL, serialization, transactions, routing, auth and framework seams.
 
 **Strengthen** when the obligation is real and the oracle is weak. Name the missing check, a plausible fault that passes today, and the cheapest proof. Example: a rejection test that asserts only 403 also asserts that no transfer row exists.

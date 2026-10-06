@@ -10,6 +10,6 @@
     "test:visual-mental-map": "uv run --with 'typst>=0.15,<0.16' --with 'Pillow>=11,<13' --with pymupdf python -m unittest discover -s plugins/utils/skills/visual-mental-map/scripts/tests",
     "test:drawing-charts": "npm test --prefix plugins/utils/skills/drawing-charts/scripts",
     "test:px-cover": "python3 -m unittest discover -s plugins/px/px-cover/skills/px-cover/scripts",
-    "test:debloat": "python3 -m unittest discover -s plugins/debloat/skills/php-test/scripts"
+    "test:debloat": "python3 -m unittest discover -s plugins/debloat/skills/php-test/scripts && python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts"
   }
 }
