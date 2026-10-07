@@ -82,7 +82,7 @@ without = args[args.index("--without") + 1:] if "--without" in args else []
 files = args[1:args.index("--out")]
 side = "r" if any("/r-side/" in f for f in files) else "n"
 with Path(os.environ["STUB_LOG"]).open("a") as f:
-    f.write(json.dumps({"kind": "check", "side": side, "sources": args[0], "files": files, "without": without,
+    f.write(json.dumps({"kind": "check", "side": side, "sources": args[0], "files": files, "without": without, "args": args,
                         "lines": json.loads(Path(args[args.index("--mutation-lines") + 1]).read_text()) if "--mutation-lines" in args else None,
                         "timeout": args[args.index("--mutation-timeout") + 1] if "--mutation-timeout" in args else None,
                         "contents": {p: Path(p).read_text() for p in files}}) + "\n")
@@ -583,6 +583,36 @@ class GateTest(SpeedCase):
     def test_a_mutant_in_another_file_does_not_stand_in_for_a_lost_one(self):
         c = self.lost_case([mutant(3), mutant(4, file="app/B.php")])
         self.assertEqual(c["numbers"]["mutation"]["lost"], [{"file": "app/A.php", "mutator": "Plus", "line": 4}])
+
+    def test_requested_threads_reach_both_mutation_sides_while_timing_stays_serial(self):
+        self.start()
+        self.propose(self.push_down())
+        self.apply()
+        self.ok("gate", "x-test", "c01", "--threads", "4")
+
+        self.assertEqual([call["args"][call["args"].index("--threads") + 1] for call in self.calls("check")], ["4", "4"])
+        self.assertEqual(self.candidate("c01")["numbers"]["mutation"]["threads"], 4)
+        self.assertFalse(any("--threads" in call["args"] for call in self.calls("junit")))
+
+    def test_mutation_threads_default_to_one_on_both_sides(self):
+        self.start()
+        self.propose(self.push_down())
+        self.apply()
+        self.gate("c01")
+
+        self.assertEqual([call["args"][call["args"].index("--threads") + 1] for call in self.calls("check")], ["1", "1"])
+
+    def test_invalid_threads_leave_the_candidate_and_working_tree_untouched(self):
+        self.start()
+        self.propose(self.push_down())
+        self.apply()
+        status = self.status()
+        got = self.speed("gate", "x-test", "c01", "--threads", "-1")
+
+        self.assertEqual(got.returncode, 2)
+        self.assertIn("--threads must be positive", got.stderr)
+        self.assertEqual(self.status(), status)
+        self.assertIsNone(self.candidate("c01")["status"])
 
     def test_r_side_uses_old_file_and_n_side_current_file(self):
         self.scenario["scan"][X][0]["assert_calls"] = [asserting("$this->assertSame(1, $a)", message=False)]

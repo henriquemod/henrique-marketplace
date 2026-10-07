@@ -1,6 +1,6 @@
 {
   "name": "debloat",
-  "version": "0.3.4",
+  "version": "0.4.0",
   "description": "Find tests that cost more than they protect, and squeeze the ones you point at. php-test audits PHPUnit suites: a static scan for dead, assertion-free, mock-only, status-only and templated tests, ranked by JUnit cost, with Infection leave-out runs before anything is deleted. php-speed applies changes on a local branch and keeps each one only when the tests stay green, lose no mutant kill and run faster. Calibrated on px-torre-core.",
   "skills": [
     "./skills"

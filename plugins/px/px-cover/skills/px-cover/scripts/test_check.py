@@ -194,6 +194,8 @@ class SeveralSourcesTest(unittest.TestCase):
 
         def run(cmd, progress=False):
             calls.append(cmd)
+            if "--do-not-cache-result" in cmd:
+                return SimpleNamespace(returncode=0, stdout="", stderr="")
             if "vendor/bin/phpunit" in cmd:
                 out = Path(next(c for c in cmd if c.startswith("--log-junit=")).split("=", 1)[1].removeprefix("/var/www/html/")).parent
                 (out / "coverage-xml").mkdir(parents=True, exist_ok=True)
@@ -285,6 +287,99 @@ class SeveralSourcesTest(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()):
             check.main()
         return calls
+
+    def test_parallel_workers_are_prepared_before_infection_with_distinct_tokens(self):
+        import xml.etree.ElementTree as ET
+        from unittest import mock
+        from types import SimpleNamespace
+        from pathlib import Path
+        Path("phpunit.xml").write_text('<phpunit><testsuites/><source/><php>'
+                                      '<server name="APP_ENV" value="testing"/>'
+                                      '<server name="TEST_TOKEN" value="99" force="true"/>'
+                                      '<server name="LARAVEL_PARALLEL_TESTING" value="0" force="true"/>'
+                                      '</php></phpunit>')
+        calls, tokens = [], []
+        delegate = self.fake_run(calls)
+
+        def run(cmd, progress=False):
+            if any(arg.endswith("parallel-phpunit.xml") for arg in cmd):
+                calls.append(cmd)
+                tokens.append(ET.parse("out/parallel-phpunit.xml").find("php/server[@name='TEST_TOKEN']").get("value"))
+                return SimpleNamespace(returncode=0, stdout="", stderr="")
+            return delegate(cmd, progress)
+
+        import contextlib
+        import io
+        import sys
+        with mock.patch.object(check, "run", run), mock.patch.object(sys, "argv", [
+                "check.py", "app/A.php", "tests/XTest.php", "--out", "out", "--threads", "3"]), \
+                mock.patch.object(check, "ensure_infection", return_value="infection.phar"), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            check.main()
+
+        self.assertEqual(tokens, ["1", "2", "3"])
+        infection = next(cmd for cmd in calls if any(a.startswith("--configuration=") for a in cmd))
+        self.assertEqual(infection[:2], ["env", "LARAVEL_PARALLEL_TESTING=1"])
+        self.assertIn("--threads=3", infection)
+        self.assertLess(max(i for i, cmd in enumerate(calls) if "--do-not-cache-result" in cmd), calls.index(infection))
+        config = ET.parse("out/phpunit.xml")
+        self.assertEqual(config.getroot().get("bootstrap"), "/var/www/html/out/parallel-bootstrap.php")
+        self.assertIsNone(config.find("php/server[@name='TEST_TOKEN']"))
+        self.assertEqual(config.find("php/server[@name='LARAVEL_PARALLEL_TESTING']").get("value"), "1")
+        self.assertEqual(config.find("php/server[@name='APP_ENV']").get("value"), "testing")
+
+    def test_preparation_failure_leaves_methods_unscored_and_never_starts_infection(self):
+        import contextlib
+        import io
+        import json
+        import sys
+        from pathlib import Path
+        from types import SimpleNamespace
+        from unittest import mock
+        calls = []
+        delegate = self.fake_run(calls)
+        def run(cmd, progress=False):
+            if "--do-not-cache-result" in cmd:
+                calls.append(cmd)
+                return SimpleNamespace(returncode=1, stdout="Laravel did not isolate the Infection worker database", stderr="")
+            return delegate(cmd, progress)
+        Path("out").mkdir()
+        Path("out/infection.json").write_text('{"killed": [], "stats": {"msi": 100}}')
+        with mock.patch.object(check, "run", run), mock.patch.object(sys, "argv", [
+                "check.py", "app/A.php", "tests/XTest.php", "--out", "out", "--threads", "2"]), \
+                mock.patch.object(check, "ensure_infection", return_value="infection.phar"), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            check.main()
+
+        result = json.loads(Path("out/result.json").read_text())
+        self.assertEqual(result["mutants"], {"error": "parallel database 1 preparation failed: Laravel did not isolate the Infection worker database"})
+        self.assertEqual(result["methods"]["X::test_a"]["status"], "unscored")
+        self.assertFalse(any(a.startswith("--configuration=") for cmd in calls for a in cmd))
+
+    def test_default_worker_count_keeps_serial_database_setup(self):
+        calls = self.invoke()
+        infection = next(cmd for cmd in calls if any(a.startswith("--configuration=") for a in cmd))
+        self.assertIn("--threads=1", infection)
+        self.assertNotIn("LARAVEL_PARALLEL_TESTING=1", infection)
+        self.assertFalse(any("--do-not-cache-result" in cmd for cmd in calls))
+
+    def test_coverage_only_does_not_prepare_parallel_databases(self):
+        calls = self.invoke(["--threads", "4", "--no-mutation"])
+        self.assertFalse(any("--do-not-cache-result" in cmd for cmd in calls))
+
+    def test_nonpositive_thread_count_is_rejected_before_container_access(self):
+        import contextlib
+        import io
+        import sys
+        from unittest import mock
+        with mock.patch.object(sys, "argv", ["check.py", "app/A.php", "tests/XTest.php", "--out", "out", "--threads", "0"]), \
+                mock.patch.object(check, "run", self.fake_run([])), \
+                mock.patch.object(check, "ensure_infection", return_value="infection.phar"), \
+                contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()) as stderr, self.assertRaises(SystemExit) as error:
+            check.main()
+        self.assertEqual(error.exception.code, 2)
+        self.assertIn("--threads must be positive", stderr.getvalue())
 
     def test_mutation_timeout_exceeds_the_measured_class_time(self):
         import json
