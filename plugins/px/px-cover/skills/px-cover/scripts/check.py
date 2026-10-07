@@ -9,13 +9,17 @@ With several sources, Infection mutates all of them; `lines` and each method's `
 """
 
 import argparse
+import codecs
 import hashlib
 import json
+import math
 import os
 import re
+import select
 import shlex
 import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -27,6 +31,7 @@ STATE = Path("storage/coverage/px-cover")  # gitignored by the repo, mounted in 
 COV_NS = "{https://schema.phpunit.de/coverage/1.0}"
 KILLER = re.compile(r"There w(?:as|ere) \d+ (?:failure|error)s?:\s+\d+\) ([\w\\]+::\w+)")
 SNAKE = re.compile(r"^test_[a-z0-9_]+$")
+HEARTBEAT_SECONDS = 15
 
 
 def container_path(host_rel: str) -> str:
@@ -156,8 +161,29 @@ def verdict(source, tests, junit, per_method_lines, clover, infection, baseline)
     }
 
 
-def run(cmd: list[str]) -> subprocess.CompletedProcess:
-    return subprocess.run(EXEC + cmd, capture_output=True, text=True)
+def run(cmd: list[str], progress: bool = False) -> subprocess.CompletedProcess:
+    if not progress:
+        return subprocess.run(EXEC + cmd, capture_output=True, text=True)
+    started = time.monotonic()
+    print("Infection running: 0s elapsed", file=sys.stderr, flush=True)
+    chunks = []
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    with subprocess.Popen(EXEC + cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
+        next_heartbeat = started + HEARTBEAT_SECONDS
+        while True:
+            ready, _, _ = select.select([process.stdout], [], [], max(0, next_heartbeat - time.monotonic()))
+            if ready:
+                data = os.read(process.stdout.fileno(), 65536)
+                chunk = decoder.decode(data, final=not data)
+                chunks.append(chunk)
+                print(chunk, end="", file=sys.stderr, flush=True)
+                if not data:
+                    break
+            now = time.monotonic()
+            if now >= next_heartbeat:
+                print(f"\nInfection running: {now - started:.0f}s elapsed", file=sys.stderr, flush=True)
+                next_heartbeat = now + HEARTBEAT_SECONDS
+        return subprocess.CompletedProcess(EXEC + cmd, process.wait(), "".join(chunks), "")
 
 
 def write_phpunit_config(out: Path, sources: list[str], tests: list[str]) -> None:
@@ -200,6 +226,10 @@ def main() -> None:
     # ponytail: one thread; a database per thread (like ParaTest's TEST_TOKEN) would allow more.
     ap.add_argument("--threads", type=int, default=1)
     ap.add_argument("--no-mutation", action="store_true")
+    ap.add_argument("--only", nargs="+", default=[], metavar="CLASS::METHOD",
+                    help="collect coverage only for these methods, including every data set")
+    ap.add_argument("--covered-only", action="store_true", help="do not generate uncovered mutants")
+    ap.add_argument("--progress", action="store_true", help="stream Infection progress and a heartbeat to stderr")
     ap.add_argument("--without", nargs="*", default=[], metavar="CLASS::METHOD[#DATASET]",
                     help="keep these tests away from every mutant, to see which kills only they make")
     a = ap.parse_args()
@@ -216,9 +246,12 @@ def main() -> None:
     baseline = json.loads(Path(a.baseline).read_text()) if a.baseline else {}
 
     write_phpunit_config(out, sources, a.tests)
-    unit = run(["php", "-d", "pcov.enabled=1", "-d", f"pcov.directory={ROOT}/app", "vendor/bin/phpunit",
+    unit_cmd = ["php", "-d", "pcov.enabled=1", "-d", f"pcov.directory={ROOT}/app", "vendor/bin/phpunit",
                 "-c", f"{co}/phpunit.xml", f"--coverage-xml={co}/coverage-xml",
-                f"--log-junit={co}/junit.xml", f"--coverage-clover={co}/clover.xml"])
+                f"--log-junit={co}/junit.xml", f"--coverage-clover={co}/clover.xml"]
+    if a.only:
+        unit_cmd.append("--filter=/^(?:" + "|".join(map(re.escape, a.only)) + ")(?:$| with data set |#)/")
+    unit = run(unit_cmd)
     if not (out / "junit.xml").exists():
         print(json.dumps({"source": a.source, "tests": a.tests, "error": "phpunit did not run",
                           "output": (unit.stdout + unit.stderr)[-3000:]}, indent=1))
@@ -237,15 +270,24 @@ def main() -> None:
             f.write_text(drop_failing(f.read_text(), failing))
         (out / "infection.json5").write_text(json.dumps({
             "source": {"directories": sorted({container_path(str(Path(s).parent)) for s in sources})},
+            # Infection checks class-level JUnit times against this limit,
+            # even with --only-covering-test-cases.
+            "timeout": max(10, math.ceil(2 * sum(float(c.get("time", "0"))
+                                                 for c in ET.parse(out / "junit.xml").iter("testcase")) + 5)),
             "phpUnit": {"configDir": co},
             "tmpDir": f"{co}/tmp",
             "logs": {"json": f"{co}/infection.json"},
             "mutators": {"@default": True},
         }, indent=1))
         (out / "infection.json").unlink(missing_ok=True)
-        mut = run(["php", ensure_infection(), f"--configuration={co}/infection.json5", f"--coverage={co}",
+        mut_cmd = ["php", ensure_infection(), f"--configuration={co}/infection.json5", f"--coverage={co}",
                    "--skip-initial-tests", f"--filter={a.source}", "--only-covering-test-cases",
-                   "--with-uncovered", f"--threads={a.threads}", "--no-progress", "--no-interaction"])
+                   f"--threads={a.threads}", "--force-progress" if a.progress else "--no-progress", "--no-interaction"]
+        if a.covered_only:
+            mut_cmd.append("--max-timeouts=0")
+        else:
+            mut_cmd.append("--with-uncovered")
+        mut = run(mut_cmd, progress=a.progress)
         if (out / "infection.json").exists():
             infection = summarize_infection(json.loads((out / "infection.json").read_text()))
         else:

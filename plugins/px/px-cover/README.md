@@ -37,6 +37,8 @@ The agents decide what to test and write the code. The scripts in `skills/px-cov
 
 px-cover gets Infection 0.35.6 the first time it runs. It keeps the file in `storage/coverage/px-cover/`. The repo ignores that directory, so Git does not show it.
 
+`check.py` sets Infection's timeout to twice the fresh JUnit time plus five seconds, with a ten-second minimum. Infection uses class-level JUnit times even when running only covering methods. Callers can select methods before coverage with `--only CLASS::METHOD ...`, omit uncovered mutants with `--covered-only`, and stream progress plus a 15-second heartbeat to stderr with `--progress`. Stdout remains the JSON verdict. Covered-only runs stop on the first mutant timeout.
+
 ## Install px-cover
 
 1. Install the plugin with `hp`:
