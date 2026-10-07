@@ -239,16 +239,60 @@ def ensure_infection() -> str:
     return container_path(str(phar))
 
 
+def prepare_parallel_databases(out: Path, threads: int) -> str | None:
+    """Use TestCase setup so the repo's migrations and seeders stay authoritative."""
+    scripts = Path(__file__).resolve().parent
+    probe = out / "ParallelDatabaseProbeTest.php"
+    probe.write_text((scripts / "ParallelDatabaseProbeTest.php").read_text())
+    tree = ET.parse(out / "phpunit.xml")
+    root = tree.getroot()
+    root.remove(root.find("testsuites"))
+    suite = ET.SubElement(ET.SubElement(root, "testsuites"), "testsuite", name="parallel-database")
+    ET.SubElement(suite, "file").text = container_path(str(probe))
+    php = root.find("php")
+    if php is None:
+        php = ET.SubElement(root, "php")
+    for entry in list(php):
+        if entry.get("name") in ("LARAVEL_PARALLEL_TESTING", "TEST_TOKEN"):
+            php.remove(entry)
+    ET.SubElement(php, "server", name="LARAVEL_PARALLEL_TESTING", value="1", force="true")
+    token = ET.SubElement(php, "server", name="TEST_TOKEN", value="1", force="true")
+    config = out / "parallel-phpunit.xml"
+    for n in range(1, threads + 1):
+        token.set("value", str(n))
+        tree.write(config)
+        print(f"Preparing Infection database {n}/{threads}", file=sys.stderr, flush=True)
+        prepared = run(["php", "vendor/bin/phpunit", "-c", container_path(str(config)), "--do-not-cache-result"])
+        if prepared.returncode:
+            return f"parallel database {n} preparation failed: {(prepared.stdout + prepared.stderr)[-3000:]}"
+
+    tree = ET.parse(out / "phpunit.xml")
+    root = tree.getroot()
+    bootstrap = out / "parallel-bootstrap.php"
+    autoload = root.get("bootstrap").replace("\\", "\\\\").replace("'", "\\'")
+    bootstrap.write_text(f"<?php\nrequire '{autoload}';\n"
+                         "// Each worker database was migrated and seeded before Infection started.\n"
+                         "Illuminate\\Foundation\\Testing\\RefreshDatabaseState::$migrated = true;\n")
+    root.set("bootstrap", container_path(str(bootstrap)))
+    php = root.find("php")
+    if php is None:
+        php = ET.SubElement(root, "php")
+    for entry in list(php):
+        if entry.get("name") in ("LARAVEL_PARALLEL_TESTING", "TEST_TOKEN"):
+            php.remove(entry)
+    ET.SubElement(php, "server", name="LARAVEL_PARALLEL_TESTING", value="1", force="true")
+    tree.write(out / "phpunit.xml")
+    return None
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("source", help="one path, or a comma list passed as is to Infection's --filter")
     ap.add_argument("tests", nargs="+")
     ap.add_argument("--baseline", help="a previous check.py result for the same source")
     ap.add_argument("--out", help="run directory under storage/coverage/px-cover/")
-    # Tests\TestCase migrates and seeds px_tests outside a transaction in every new process, so two
-    # Infection threads collide on unique keys and the collision reads as a killed mutant.
-    # ponytail: one thread; a database per thread (like ParaTest's TEST_TOKEN) would allow more.
-    ap.add_argument("--threads", type=int, default=1)
+    ap.add_argument("--threads", type=int, default=1,
+                    help="Infection workers; values above 1 prepare an isolated Laravel database per worker")
     ap.add_argument("--no-mutation", action="store_true")
     ap.add_argument("--only", nargs="+", default=[], metavar="CLASS::METHOD",
                     help="collect coverage only for these methods, including every data set")
@@ -260,6 +304,8 @@ def main() -> None:
     ap.add_argument("--without", nargs="*", default=[], metavar="CLASS::METHOD[#DATASET]",
                     help="keep these tests away from every mutant, to see which kills only they make")
     a = ap.parse_args()
+    if a.threads <= 0:
+        ap.error("--threads must be positive")
     if a.mutation_timeout is not None and a.mutation_timeout <= 0:
         ap.error("--mutation-timeout must be positive")
     allowed = json.loads(Path(a.mutation_lines).read_text()) if a.mutation_lines else None
@@ -321,8 +367,13 @@ def main() -> None:
             mut_cmd.append("--with-uncovered")
         if a.mutation_timeout is not None:
             mut_cmd = ["timeout", "--signal=TERM", "--kill-after=5s", f"{a.mutation_timeout}s", *mut_cmd]
-        mut = run(mut_cmd, progress=a.progress)
-        if a.mutation_timeout is not None and mut.returncode in (124, 137):
+        preparation_error = prepare_parallel_databases(out, a.threads) if a.threads > 1 else None
+        if a.threads > 1:
+            mut_cmd = ["env", "LARAVEL_PARALLEL_TESTING=1", *mut_cmd]
+        mut = run(mut_cmd, progress=a.progress) if preparation_error is None else None
+        if preparation_error:
+            infection = {"error": preparation_error}
+        elif a.mutation_timeout is not None and mut.returncode in (124, 137):
             infection = {"error": f"Infection exceeded {a.mutation_timeout}s wall-time limit",
                          "wall_time_limit_seconds": a.mutation_timeout}
         elif (out / "infection.json").exists():

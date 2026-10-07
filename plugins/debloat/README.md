@@ -9,6 +9,8 @@ The plugin has two skills, built and calibrated on the `px-torre-core` repo:
 - `php-test` audits a suite and reports. It changes no test.
 - `php-speed` changes the tests you point it at, on a local branch, and keeps a change only when the gate proves it. See [Squeeze tests](#squeeze-tests).
 
+`speed.py gate <slug> <id> --threads N` runs both Infection sides with N workers (default 1). px-cover prepares and verifies one migrated, seeded Laravel database per worker before mutation starts. Timed pairs stay serial. Laravel isolates the default connection; preserve the repo's test routing for other connections, and do not overlap runs using the same worker databases.
+
 ## Quick start
 
 You need these items:

@@ -41,6 +41,10 @@ px-cover gets Infection 0.35.6 the first time it runs. It keeps the file in `sto
 
 `--mutation-lines FILE` accepts a JSON map of host-relative source paths to line numbers, for example `{"app/Phone.php": [11, 14]}`. It prunes the XML coverage handed to Infection and implies covered-only mutation. Files omitted from the map have no retained coverage. `--mutation-timeout SECONDS` uses GNU `timeout` inside the app container to cap Infection's wall time, with at most five seconds for forced cleanup. A timeout returns mutation error evidence even if Infection wrote a partial log. Both options are opt-in; php-speed supplies them for each side of its gate.
 
+`--threads N` defaults to 1. With more workers, `check.py` prepares and verifies one Laravel database per Infection token (`px_tests_test_1` through `px_tests_test_N`) by running `Tests\TestCase` serially. The mutant bootstrap reuses the migrated, seeded databases, and `LARAVEL_PARALLEL_TESTING=1` lets Laravel switch each worker's default connection. Preparation failure leaves mutation scoring unscored. Coverage collection stays serial.
+
+The app database user needs permission to create test databases. Laravel isolates the default connection; separately configured replica connections still need the repo's test routing settings. The databases persist, as with ParaTest. Do not overlap this run with another Infection or ParaTest run using the same worker databases.
+
 ## Install px-cover
 
 1. Install the plugin with `hp`:

@@ -736,14 +736,15 @@ def px_cover() -> Path:
     return Path(os.environ["DEBLOAT_PX_COVER"]) if os.environ.get("DEBLOAT_PX_COVER") else redundancy.px_cover_scripts()
 
 
-def check_side(rec, sources: str, files: list[str], keep: set[str], fqcn: dict[str, str], label: str, lines: Path):
+def check_side(rec, sources: str, files: list[str], keep: set[str], fqcn: dict[str, str], label: str, lines: Path, threads=1):
     """One check.py run, keeping only the `keep` tests near the mutants. Returns (result, raw infection log)."""
     out = run_dir(rec["slug"]) / "mutation" / label
     shutil.rmtree(out, ignore_errors=True)
     without = sorted(fqcn[t] for t in fqcn if file_of(t) in files and t not in keep)
     cmd = [sys.executable, str(px_cover() / "check.py"), sources, *files, "--out", str(out),
            "--covered-only", "--progress", "--mutation-lines", str(lines),
-           "--mutation-timeout", str(MUTATION_SECONDS), "--only", *sorted(fqcn[t] for t in keep)]
+           "--mutation-timeout", str(MUTATION_SECONDS), "--threads", str(threads),
+           "--only", *sorted(fqcn[t] for t in keep)]
     if without:
         cmd += ["--without", *without]
     env = {**os.environ, "PX_COVER_EXEC": os.environ.get("PX_COVER_EXEC", shlex.join(EXEC)), "PX_COVER_ROOT": ROOT}
@@ -753,7 +754,7 @@ def check_side(rec, sources: str, files: list[str], keep: set[str], fqcn: dict[s
     return result, log, without
 
 
-def mutation_gate(rec: dict, c: dict, old_rows, new_rows, old_copy: dict[str, str], dests: list[str]) -> dict:
+def mutation_gate(rec: dict, c: dict, old_rows, new_rows, old_copy: dict[str, str], dests: list[str], threads=1) -> dict:
     """R: the removed or changed tests in their old form. N: their replacements plus named destinations."""
     r = set(c["tests"])
     n = set(c.get("replacements", [])) | set(dests)
@@ -776,14 +777,15 @@ def mutation_gate(rec: dict, c: dict, old_rows, new_rows, old_copy: dict[str, st
             boot.setdefault(f, set()).update(ls)
     lines = mutation_lines(r_lines, boot)
     sources = list(lines)
-    numbers = {"sources": sources, "lines": lines, "timeout_seconds": MUTATION_SECONDS, "r": len(r), "n": len(n)}
+    numbers = {"sources": sources, "lines": lines, "timeout_seconds": MUTATION_SECONDS,
+               "threads": threads, "r": len(r), "n": len(n)}
     if not sources:
         return {**numbers, "reason": "mutation_inconclusive", "why": "the removed or changed tests cover no app/ line"}
     line_file = run_dir(rec["slug"]) / "mutation-lines.json"
     line_file.write_text(json.dumps(lines))
     scope = f"{sum(map(len, lines.values()))} lines in {len(sources)} source files"
     print(f"mutating {len(sources)} source files: {', '.join(sources)} ({scope}; at most {MUTATION_SECONDS}s per side)", flush=True)
-    r_result, r_log, r_without = check_side(rec, ",".join(sources), r_files, r_keep, r_fqcn, "r", line_file)
+    r_result, r_log, r_without = check_side(rec, ",".join(sources), r_files, r_keep, r_fqcn, "r", line_file, threads)
     why = inconclusive(r_result, r_log, r_without)
     if why:
         detail = f" ({scope})" if ((r_result or {}).get("mutants") or {}).get("wall_time_limit_seconds") else ""
@@ -795,7 +797,7 @@ def mutation_gate(rec: dict, c: dict, old_rows, new_rows, old_copy: dict[str, st
         return {**numbers, "reason": "mutation_inconclusive",
                 "why": "removed side: the removed or changed tests kill no mutant outside boot lines"}
     print(f"mutating {len(sources)} source files for the replacements ({scope})", flush=True)
-    n_result, n_log, n_without = check_side(rec, ",".join(sources), n_files, n, n_fqcn, "n", line_file)
+    n_result, n_log, n_without = check_side(rec, ",".join(sources), n_files, n, n_fqcn, "n", line_file, threads)
     why = inconclusive(n_result, n_log, n_without)
     if why:
         detail = f" ({scope})" if ((n_result or {}).get("mutants") or {}).get("wall_time_limit_seconds") else ""
@@ -820,7 +822,7 @@ def cmd_gate(a) -> None:
         restore(paths)
         print(UNREACHABLE, file=sys.stderr)
         sys.exit(5)
-    outcome = gate(rec, c, paths)
+    outcome = gate(rec, c, paths, a.threads)
     if outcome is None:  # the container went away mid-gate
         restore(paths)
         print(UNREACHABLE, file=sys.stderr)
@@ -848,7 +850,7 @@ def cmd_gate(a) -> None:
     print(f"{c['id']} {c['lever']}: {c['status']}{' (' + c['reason'] + ')' if c.get('reason') else ''}{secs}")
 
 
-def gate(rec: dict, c: dict, paths: list[tuple[str, str]]) -> dict | None:
+def gate(rec: dict, c: dict, paths: list[tuple[str, str]], threads=1) -> dict | None:
     if not paths:
         return {"reason": "no_change", "why": "the candidate changed no file"}
     bad = outside(rec, paths)
@@ -925,7 +927,7 @@ def gate(rec: dict, c: dict, paths: list[tuple[str, str]]) -> dict | None:
 
     if not reachable():
         return None
-    mutation = mutation_gate(rec, c, old_rows, new_rows, old_copy, dest_tests(c, new))
+    mutation = mutation_gate(rec, c, old_rows, new_rows, old_copy, dest_tests(c, new), threads)
     reason = mutation.pop("reason", None)
     if "why" in mutation:
         numbers["why"] = mutation.pop("why")
@@ -1056,7 +1058,11 @@ def main() -> None:
         g.add_argument("slug")
         g.add_argument("id")
     sub.choices["withdraw"].add_argument("--reason", required=True)
+    sub.choices["gate"].add_argument("--threads", type=int, default=1,
+                                   help="Infection workers with one Laravel test database each (default: 1)")
     a = ap.parse_args()
+    if a.cmd == "gate" and a.threads <= 0:
+        ap.error("--threads must be positive")
     {"start": cmd_start, "propose": cmd_propose, "next": cmd_next, "gate": cmd_gate, "withdraw": cmd_withdraw,
      "record-verifier": cmd_record_verifier, "report": cmd_report}[a.cmd](a)
 
