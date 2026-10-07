@@ -25,6 +25,8 @@ The squeezer writes a candidate as JSON:
 
 The gate, in order: a changed tree (`no_change` otherwise), the paths (`outside_tests`), the testsuite (`suite_changed`), the lever's own rules below, 3 pairs of timed runs of the touched files at fresh HEAD and with the candidate (`red`, then `not_faster` or, for a merge, `no_line_saving` and `slower`), and the mutation gate (`lost_kill`, `mutation_inconclusive`). It alternates which side runs first in each pair, at the real file paths so relative includes work. A speed change stays when every one of the 3 candidate runs beats its paired HEAD run. When exactly one of the 3 loses, which may be load, the gate runs 2 more pairs and keeps the change when 4 of the 5 win. A merge keeps its 3 pairs. The run record holds `before_totals`, `after_totals` and `paired_savings`. Five pairs can still reject a small saving under noisy load; they do not guarantee detection of a 1–2% change. A change to `setUp`, the trait list or the base class puts every test of the class on both sides of the mutation gate.
 
+Both mutation sides use the old tests' covered lines minus boot lines. Lines the replacements also cover stay in scope: the same assertion text on different inputs can lose a kill. Each Infection process has a 300-second wall-time limit enforced inside the app container, followed by at most five seconds for forced cleanup. A timeout rejects as `mutation_inconclusive`, with the limit and scope size in the reason. Large candidates can remain unproven; the gate never samples shared lines or treats a partial run as passing.
+
 ## The levers
 
 | Lever | From | What the squeezer does | Extra gate |

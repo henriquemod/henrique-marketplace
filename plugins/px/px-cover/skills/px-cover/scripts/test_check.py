@@ -126,6 +126,49 @@ class ConventionsTest(unittest.TestCase):
         self.assertEqual(check.conventions("T.php", text), [])
 
 
+class MutationLinesTest(unittest.TestCase):
+    def test_nested_files_with_the_same_name_keep_only_their_own_selected_lines(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            (directory / "Sub").mkdir()
+            (directory / "index.xml").write_text('''<phpunit xmlns="https://schema.phpunit.de/coverage/1.0">
+                <project source="/var/www/html/app"><directory name="/">
+                <file href="Phone.php.xml"/><directory name="Sub"><file href="Sub/Phone.php.xml"/>
+                </directory></directory></project></phpunit>''')
+            (directory / "Phone.php.xml").write_text(COVERAGE_XML)
+            (directory / "Sub/Phone.php.xml").write_text(COVERAGE_XML)
+
+            check.restrict_coverage(directory, {"app/Phone.php": [11], "app/Sub/Phone.php": [14]})
+
+            self.assertEqual(check.parse_coverage_xml((directory / "Phone.php.xml").read_text()),
+                             {"Tests\\Unit\\PhoneTest::test_a": {11}, "Tests\\Unit\\PhoneTest::test_b": {11}})
+            self.assertEqual(check.parse_coverage_xml((directory / "Sub/Phone.php.xml").read_text()),
+                             {"Tests\\Unit\\PhoneTest::test_b": {14}})
+
+    def test_unselected_method_ranges_cannot_restore_pruned_coverage(self):
+        import tempfile
+        import xml.etree.ElementTree as ET
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            (directory / "index.xml").write_text('''<phpunit xmlns="https://schema.phpunit.de/coverage/1.0">
+                <project source="/var/www/html/app"><file href="Phone.php.xml"/></project></phpunit>''')
+            (directory / "Phone.php.xml").write_text('''<phpunit xmlns="https://schema.phpunit.de/coverage/1.0">
+                <file><class><method name="boot" start="1" end="5" coverage="100"/>
+                <method name="selected" start="10" end="20" coverage="100"/></class>
+                <coverage><line nr="3"><covered by="X::test_a"/></line>
+                <line nr="11"><covered by="X::test_a"/></line></coverage></file></phpunit>''')
+
+            check.restrict_coverage(directory, {"app/Phone.php": [11]})
+
+            self.assertEqual(check.parse_coverage_xml((directory / "Phone.php.xml").read_text()), {"X::test_a": {11}})
+            self.assertEqual({m.get("name"): m.get("coverage") for m in
+                              ET.parse(directory / "Phone.php.xml").iter(f"{check.COV_NS}method")},
+                             {"boot": "0", "selected": "100"})
+
+
 class SeveralSourcesTest(unittest.TestCase):
     """check.py's first argument may be a comma list; the container commands are faked, the files are real."""
 
@@ -158,6 +201,9 @@ class SeveralSourcesTest(unittest.TestCase):
                 (out / "coverage-xml" / "Sub").mkdir(exist_ok=True)
                 for name in ("A.php.xml", "Sub/B.php.xml"):
                     (out / "coverage-xml" / name).write_text(COVERAGE_XML)
+                (out / "coverage-xml" / "index.xml").write_text('''<phpunit xmlns="https://schema.phpunit.de/coverage/1.0">
+                    <project source="/var/www/html/app"><file href="A.php.xml"/>
+                    <file href="Sub/B.php.xml"/></project></phpunit>''')
                 (out / "clover.xml").write_text(CLOVER)
             if any(c.startswith("--configuration=") for c in cmd):
                 conf = next(c for c in cmd if c.startswith("--configuration=")).split("=", 1)[1].removeprefix("/var/www/html/")
@@ -278,6 +324,44 @@ class SeveralSourcesTest(unittest.TestCase):
         infection = next(cmd for cmd in calls if any(a.startswith("--configuration=") for a in cmd))
         self.assertIn("--force-progress", infection)
         self.assertNotIn("--no-progress", infection)
+
+    def test_line_filter_prunes_the_xml_infection_reads_and_disables_uncovered_mutants(self):
+        import json
+        from pathlib import Path
+        Path("lines.json").write_text(json.dumps({"app/A.php": [11]}))
+
+        calls = self.invoke(["--mutation-lines", "lines.json"])
+
+        self.assertEqual(check.parse_coverage_xml(Path("out/coverage-xml/A.php.xml").read_text()),
+                         {"Tests\\Unit\\PhoneTest::test_a": {11}, "Tests\\Unit\\PhoneTest::test_b": {11}})
+        self.assertEqual(check.parse_coverage_xml(Path("out/coverage-xml/Sub/B.php.xml").read_text()), {})
+        infection = next(cmd for cmd in calls if any(a.startswith("--configuration=") for a in cmd))
+        self.assertNotIn("--with-uncovered", infection)
+
+    def test_wall_timeout_marks_an_existing_partial_log_inconclusive(self):
+        import contextlib
+        import io
+        import json
+        import sys
+        from pathlib import Path
+        from unittest import mock
+        calls = []
+        delegate = self.fake_run(calls)
+        def run(cmd, progress=False):
+            result = delegate(cmd, progress)
+            if cmd[0] == "timeout":
+                result.returncode = 124
+            return result
+        argv = ["check.py", "app/A.php", "tests/XTest.php", "--out", "out", "--mutation-timeout", "300"]
+        with mock.patch.object(check, "run", run), mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(check, "ensure_infection", return_value="/var/www/html/infection.phar"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            check.main()
+
+        self.assertEqual(json.loads(Path("out/result.json").read_text())["mutants"],
+                         {"error": "Infection exceeded 300s wall-time limit", "wall_time_limit_seconds": 300})
+        infection = next(cmd for cmd in calls if any(a.startswith("--configuration=") for a in cmd))
+        self.assertEqual(infection[:5], ["timeout", "--signal=TERM", "--kill-after=5s", "300s", "php"])
 
 
 class ProgressTest(unittest.TestCase):

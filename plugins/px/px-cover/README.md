@@ -39,6 +39,8 @@ px-cover gets Infection 0.35.6 the first time it runs. It keeps the file in `sto
 
 `check.py` sets Infection's timeout to twice the fresh JUnit time plus five seconds, with a ten-second minimum. Infection uses class-level JUnit times even when running only covering methods. Callers can select methods before coverage with `--only CLASS::METHOD ...`, omit uncovered mutants with `--covered-only`, and stream progress plus a 15-second heartbeat to stderr with `--progress`. Stdout remains the JSON verdict. Covered-only runs stop on the first mutant timeout.
 
+`--mutation-lines FILE` accepts a JSON map of host-relative source paths to line numbers, for example `{"app/Phone.php": [11, 14]}`. It prunes the XML coverage handed to Infection and implies covered-only mutation. Files omitted from the map have no retained coverage. `--mutation-timeout SECONDS` uses GNU `timeout` inside the app container to cap Infection's wall time, with at most five seconds for forced cleanup. A timeout returns mutation error evidence even if Infection wrote a partial log. Both options are opt-in; php-speed supplies them for each side of its gate.
+
 ## Install px-cover
 
 1. Install the plugin with `hp`:
