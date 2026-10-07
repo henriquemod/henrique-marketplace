@@ -17,16 +17,20 @@ The squeezer writes a candidate as JSON:
 
 - `tests`: every method the change removes or changes, as `path::method`. The mutation gate runs these, in their form at the last accepted commit, against the mutants.
 - `replacements`: the methods that carry their obligations after the change. Leave it out for a scan candidate: the gate takes the methods kept in place plus the ones the edit added.
-- `destinations` (`delete` only): one `{"assertion", "destination"}` per deleted assertion, `destination` being `path:line` inside an existing test method.
+- `destinations` (`delete` only): one `{"assertion", "destination"}` per deleted assertion. `assertion` is the call's exact text, copied from `assert_calls[].text` in `scan.json`. `destination` is the `path::method` of the test that stays and makes it: a method name survives other edits, a line number does not.
 
-The gate, in order: a changed tree (`no_change` otherwise), the paths (`outside_tests`), the testsuite (`suite_changed`), the lever's own rules below, 3 pairs of timed runs of the touched files at fresh HEAD and with the candidate (`red`, then `not_faster` or, for a merge, `no_line_saving` and `slower`), and the mutation gate (`lost_kill`, `mutation_inconclusive`). It alternates which side runs first in each pair, at the real file paths so relative includes work. A speed change stays only when every candidate run beats its paired HEAD run. The run record holds `before_totals`, `after_totals` and `paired_savings`. Three pairs can still reject a small saving under noisy load; they do not guarantee detection of a 1–2% change. A change to `setUp`, the trait list or the base class puts every test of the class on both sides of the mutation gate.
+`propose` scans the named files again before it adds a delete or a fold, because `scan.json` is the tree at `start` and each accepted change moves methods. It refuses a delete whose test is gone, whose `assertion` is not the text of a call the deleted tests make, whose `destination` is not a test that stays, or that leaves an assertion without a destination. It refuses a fold that `fold_unlabelled` would reject whatever the edit, below. A refused file adds nothing.
+
+`next` scans again before it hands out a scan candidate once a change has been accepted. When the scan no longer finds it, for example `observers` on a class an earlier `move` took off `Tests\TestCase`, the candidate is closed as `superseded`. `speed.py withdraw <slug> <id> --reason "..."` closes a candidate that has no outcome yet, for example one replaced by a corrected proposal, and restores the working tree. Both show under `Withdrawn` in the report with their reason.
+
+The gate, in order: a changed tree (`no_change` otherwise), the paths (`outside_tests`), the testsuite (`suite_changed`), the lever's own rules below, 3 pairs of timed runs of the touched files at fresh HEAD and with the candidate (`red`, then `not_faster` or, for a merge, `no_line_saving` and `slower`), and the mutation gate (`lost_kill`, `mutation_inconclusive`). It alternates which side runs first in each pair, at the real file paths so relative includes work. A speed change stays when every one of the 3 candidate runs beats its paired HEAD run. When exactly one of the 3 loses, which may be load, the gate runs 2 more pairs and keeps the change when 4 of the 5 win. A merge keeps its 3 pairs. The run record holds `before_totals`, `after_totals` and `paired_savings`. Five pairs can still reject a small saving under noisy load; they do not guarantee detection of a 1–2% change. A change to `setUp`, the trait list or the base class puts every test of the class on both sides of the mutation gate.
 
 ## The levers
 
 | Lever | From | What the squeezer does | Extra gate |
 |---|---|---|---|
-| `delete` | squeezer | Removes a test whose every assertion another test already makes. | `no_destination`: each deleted assertion names an existing `path:line` inside a test method. |
-| `fold` | squeezer | Turns several tests into one test with one setup and every assertion kept. | `fold_mixed_entry`, `fold_unlabelled`, `fold_lost_assertion`, below. |
+| `delete` | squeezer | Removes a test whose every assertion another test already makes. | `no_destination`: each deleted assertion, by its exact text, names a `path::method` that stays. `carrier_changed`: an assertion in a kept test changed beyond gaining a message. |
+| `fold` | squeezer | Turns several tests into one test with one setup and every assertion kept. | `fold_mixed_entry`, `fold_unlabelled`, `fold_lost_assertion`, below, and `carrier_changed`. |
 | `move` | scan, squeezer | Moves tests that touch no database and make no HTTP call to a new `*Test.php` on `PHPUnit\Framework\TestCase` (or `Tests\TestCaseWithoutDB` when they need the app), in the same testsuite directory. The scan follows the class's own helpers and proposes no move when `setup_db` is true. A provider the original file still uses stays there; point at it with `#[DataProviderExternal]`. | `suite_changed`. |
 | `push_down` | squeezer | Replaces a feature test with a direct call to the method it reaches, when the route adds nothing the test asserts. | none |
 | `observers` | scan | Adds `use DisableModelObserver;` to a class on `Tests\TestCase` that lacks it. When a test depends on an observer, keeps it with `registerModelObserver(Model::class)` in that test. | none |
@@ -40,9 +44,11 @@ Rule 5 of `engineer:test-principles` is "one behavior, one reason to fail". A fo
 
 A response assertion (`$response->assertOk()`) takes no message. It may stay without one only when every original test made the same assertion method with the same arguments, ignoring the receiver and its request chain. The assertion-count check still uses the full original calls, so distinct request assertions cannot be dropped. Interpolated and concatenated query strings share a route when its literal path is known. The scan passes literal arguments through the class's own helpers and resolves private literal endpoint properties that the class never writes. A dynamic path or reassigned helper argument remains unresolved and refuses a fold.
 
+The same holds for every other call with no message parameter, such as Laravel's `assertDatabaseHas`, `assertDatabaseMissing` and `assertDatabaseCount`, whose third argument is the connection. When only some originals make one, no edit can label it, so `propose` refuses that fold. Leave those tests unfolded.
+
 ## What the squeezer must not do
 
 - Edit any file other than the target's test files, or create anything but a new `*Test.php` under `tests/`.
-- Weaken, drop or reword an assertion beyond adding its message.
+- Weaken, drop or reword an assertion beyond adding its message. In a test that stays, that includes renaming a variable an assertion reads: the gate rejects it as `carrier_changed`.
 - Change `tests/TestCase.php`, a trait, a helper, `phpunit.xml`, `composer.json` or CI: those reach every test in the suite.
 - Commit. `speed.py gate` commits.
