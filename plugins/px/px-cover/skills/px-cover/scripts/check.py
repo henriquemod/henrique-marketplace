@@ -240,7 +240,7 @@ def ensure_infection() -> str:
 
 
 def prepare_parallel_databases(out: Path, threads: int) -> str | None:
-    """Use TestCase setup so the repo's migrations and seeders stay authoritative."""
+    """Keep migrations and seeds governed by the repo's TestCase."""
     scripts = Path(__file__).resolve().parent
     probe = out / "ParallelDatabaseProbeTest.php"
     probe.write_text((scripts / "ParallelDatabaseProbeTest.php").read_text())
