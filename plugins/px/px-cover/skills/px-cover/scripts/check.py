@@ -115,6 +115,30 @@ def drop_failing(xml: str, failing: set[str]) -> str:
     return ET.tostring(tree, encoding="unicode", xml_declaration=True)
 
 
+def restrict_coverage(directory: Path, allowed: dict[str, list[int]]) -> None:
+    ET.register_namespace("", COV_NS[1:-1])
+    project = ET.parse(directory / "index.xml").getroot().find(f"{COV_NS}project")
+    if project is None or not project.get("source"):
+        raise ValueError("coverage index has no project source")
+    for entry in project.iter(f"{COV_NS}file"):
+        href = entry.get("href")
+        if not href:
+            raise ValueError("coverage index file has no href")
+        source = host_path(str(Path(project.get("source")) / href.removesuffix(".xml")))
+        selected = set(allowed.get(source, []))
+        path = directory / href
+        tree = ET.parse(path)
+        for coverage in tree.iter(f"{COV_NS}coverage"):
+            for line in list(coverage):
+                if int(line.get("nr")) not in selected:
+                    coverage.remove(line)
+        # Infection's method ranges can mark pruned code as covered.
+        for method in tree.iter(f"{COV_NS}method"):
+            if not any(int(method.get("start")) <= n <= int(method.get("end")) for n in selected):
+                method.set("coverage", "0")
+        tree.write(path, xml_declaration=True)
+
+
 def conventions(test_file: str, text: str) -> list[str]:
     problems = []
     if not re.search(r"^\s+use\s+[\\\w]*DisableModelObserver\s*;", text, re.M):
@@ -230,9 +254,15 @@ def main() -> None:
                     help="collect coverage only for these methods, including every data set")
     ap.add_argument("--covered-only", action="store_true", help="do not generate uncovered mutants")
     ap.add_argument("--progress", action="store_true", help="stream Infection progress and a heartbeat to stderr")
+    ap.add_argument("--mutation-lines", metavar="JSON", help="mutate only covered lines in this source-to-lines map")
+    ap.add_argument("--mutation-timeout", type=int, metavar="SECONDS",
+                    help="cap Infection wall time with GNU timeout inside the app container")
     ap.add_argument("--without", nargs="*", default=[], metavar="CLASS::METHOD[#DATASET]",
                     help="keep these tests away from every mutant, to see which kills only they make")
     a = ap.parse_args()
+    if a.mutation_timeout is not None and a.mutation_timeout <= 0:
+        ap.error("--mutation-timeout must be positive")
+    allowed = json.loads(Path(a.mutation_lines).read_text()) if a.mutation_lines else None
 
     sources = a.source.split(",")
     if not Path("phpunit.xml").exists() or not all(Path(s).exists() for s in sources):
@@ -268,6 +298,8 @@ def main() -> None:
         failing = {m for m, r in junit.items() if not r["passed"]} | set(a.without)
         for f in cov_files if failing else []:
             f.write_text(drop_failing(f.read_text(), failing))
+        if allowed is not None:
+            restrict_coverage(out / "coverage-xml", allowed)
         (out / "infection.json5").write_text(json.dumps({
             "source": {"directories": sorted({container_path(str(Path(s).parent)) for s in sources})},
             # Infection checks class-level JUnit times against this limit,
@@ -283,12 +315,17 @@ def main() -> None:
         mut_cmd = ["php", ensure_infection(), f"--configuration={co}/infection.json5", f"--coverage={co}",
                    "--skip-initial-tests", f"--filter={a.source}", "--only-covering-test-cases",
                    f"--threads={a.threads}", "--force-progress" if a.progress else "--no-progress", "--no-interaction"]
-        if a.covered_only:
+        if a.covered_only or allowed is not None:
             mut_cmd.append("--max-timeouts=0")
         else:
             mut_cmd.append("--with-uncovered")
+        if a.mutation_timeout is not None:
+            mut_cmd = ["timeout", "--signal=TERM", "--kill-after=5s", f"{a.mutation_timeout}s", *mut_cmd]
         mut = run(mut_cmd, progress=a.progress)
-        if (out / "infection.json").exists():
+        if a.mutation_timeout is not None and mut.returncode in (124, 137):
+            infection = {"error": f"Infection exceeded {a.mutation_timeout}s wall-time limit",
+                         "wall_time_limit_seconds": a.mutation_timeout}
+        elif (out / "infection.json").exists():
             infection = summarize_infection(json.loads((out / "infection.json").read_text()))
         else:
             infection = {"error": (mut.stdout + mut.stderr)[-3000:]}

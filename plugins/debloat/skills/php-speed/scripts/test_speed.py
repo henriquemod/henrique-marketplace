@@ -83,6 +83,8 @@ files = args[1:args.index("--out")]
 side = "r" if any("/r-side/" in f for f in files) else "n"
 with Path(os.environ["STUB_LOG"]).open("a") as f:
     f.write(json.dumps({"kind": "check", "side": side, "sources": args[0], "files": files, "without": without,
+                        "lines": json.loads(Path(args[args.index("--mutation-lines") + 1]).read_text()) if "--mutation-lines" in args else None,
+                        "timeout": args[args.index("--mutation-timeout") + 1] if "--mutation-timeout" in args else None,
                         "contents": {p: Path(p).read_text() for p in files}}) + "\n")
 spec = json.loads(Path(os.environ["STUB_SCENARIO"]).read_text()).get("check", {}).get(side, {})
 out.mkdir(parents=True, exist_ok=True)
@@ -623,6 +625,37 @@ class GateTest(SpeedCase):
         self.apply()
         self.gate("c01")
         self.assertEqual({c["side"]: c["sources"] for c in self.calls("check")}, {"r": "app/A.php,app/B.php", "n": "app/A.php,app/B.php"})
+
+    def test_both_sides_mutate_the_same_non_boot_lines_even_when_a_file_has_boot_lines(self):
+        self.scenario["covered"] = {"app/A.php": [3, 9], "app/B.php": [3, 5]}
+        self.scenario["boot"] = {"app/A.php": [9], "app/B.php": [3]}
+        self.start()
+        self.propose(self.push_down())
+        self.apply()
+
+        c, _ = self.gate("c01")
+
+        self.assertEqual(c["status"], "accepted")
+        self.assertEqual(c["numbers"]["mutation"]["lines"], {"app/A.php": [3], "app/B.php": [5]})
+        self.assertEqual([(s["side"], s["lines"], s["timeout"]) for s in self.calls("check")],
+                         [("r", {"app/A.php": [3], "app/B.php": [5]}, "300"),
+                          ("n", {"app/A.php": [3], "app/B.php": [5]}, "300")])
+
+    def test_a_wall_time_limit_rejects_partial_kill_evidence_and_restores_the_candidate(self):
+        self.start()
+        head = self.git("rev-parse", "HEAD").strip()
+        self.propose(self.push_down())
+        self.apply()
+        self.scenario["check"] = {"r": {"result": {"mutants": {
+            "error": "Infection exceeded 300s wall-time limit", "wall_time_limit_seconds": 300}}}}
+
+        c, _ = self.gate("c01")
+
+        self.assertEqual((c["status"], c["reason"]), ("rejected", "mutation_inconclusive"))
+        self.assertEqual(c["numbers"]["why"], "removed side: Infection exceeded 300s wall-time limit (1 lines in 1 source files)")
+        self.assertEqual([x["side"] for x in self.calls("check")], ["r"])
+        self.assertEqual(self.git("rev-parse", "HEAD").strip(), head)
+        self.assertEqual(self.status(), "")
 
     def test_inconclusive_mutation_rejects_each_cause(self):
         causes = {
