@@ -132,7 +132,9 @@ For each candidate change, an agent edits the tests and `speed.py gate` decides:
 1. The change touches only allowed paths, and a moved test stays in its `phpunit.xml` testsuite.
 2. The lever's own rules hold. A fold, for example, keeps every assertion with a failure message.
 3. Three pairs of fresh HEAD and candidate runs pass, alternating which side runs first. A speed change must improve every pair. A merge must save lines and its median must not exceed the slowest fresh HEAD run.
-4. Infection runs on the old form of the removed or changed tests and on their replacements. Every mutant that the old tests kill, the new ones must kill too. Lines that an empty test on the same base class covers (the Laravel boot) do not count.
+4. Infection runs on the old form of the removed or changed tests, then on their replacements. The old tests must kill at least one mutant outside lines covered by an empty test on the same base class. Every kill outside those boot lines must survive the change. Errors, timeouts, skipped mutants or no useful old-side kills reject the candidate; the replacements run only after the old side passes.
+
+Each mutation side selects its methods before collecting coverage and mutates only covered code. Infection's timeout is twice the measured JUnit time plus five seconds, with a ten-second minimum. Progress and a 15-second elapsed-time heartbeat go to stderr. Run `gate` without output-filtering pipes.
 
 A change that passes becomes one local commit, such as `test(debloat): move test_canonicaliza_telefone 3.1s -> 2.0s`. A change that fails is restored, and the run goes on. `php-speed` never pushes.
 

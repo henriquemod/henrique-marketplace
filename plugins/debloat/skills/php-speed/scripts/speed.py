@@ -715,7 +715,11 @@ def inconclusive(result: dict | None, log: dict | None, without: list[str]) -> s
         return "Infection error"
     if log.get("timeouted"):
         return f"{len(log['timeouted'])} mutants timed out"
-    ran = [m for m in result.get("methods", {}) if m not in without]
+    skipped = log.get("stats", {}).get("skippedCount", 0)
+    if skipped:
+        return f"{skipped} mutants skipped for exceeding the configured time"
+    ran = [m for m, res in result.get("methods", {}).items()
+           if m not in without and res.get("passed", True) and not res.get("skipped", False)]
     if not ran:
         return "zero test cases ran"
     leaked = [k for k in redundancy.killers(log) if k.split("#")[0] in without]
@@ -733,11 +737,12 @@ def check_side(rec, sources: str, files: list[str], keep: set[str], fqcn: dict[s
     out = run_dir(rec["slug"]) / "mutation" / label
     shutil.rmtree(out, ignore_errors=True)
     without = sorted(fqcn[t] for t in fqcn if file_of(t) in files and t not in keep)
-    cmd = [sys.executable, str(px_cover() / "check.py"), sources, *files, "--out", str(out)]
+    cmd = [sys.executable, str(px_cover() / "check.py"), sources, *files, "--out", str(out),
+           "--covered-only", "--progress", "--only", *sorted(fqcn[t] for t in keep)]
     if without:
         cmd += ["--without", *without]
     env = {**os.environ, "PX_COVER_EXEC": os.environ.get("PX_COVER_EXEC", shlex.join(EXEC)), "PX_COVER_ROOT": ROOT}
-    subprocess.run(cmd, capture_output=True, text=True, env=env)
+    subprocess.run(cmd, stdout=subprocess.PIPE, text=True, env=env)
     result = json.loads((out / "result.json").read_text()) if (out / "result.json").exists() else None
     log = json.loads((out / "infection.json").read_text()) if (out / "infection.json").exists() else None
     return result, log, without
@@ -770,13 +775,21 @@ def mutation_gate(rec: dict, c: dict, old_rows, new_rows, old_copy: dict[str, st
         return {**numbers, "reason": "mutation_inconclusive", "why": "the removed or changed tests cover no app/ line"}
     print(f"mutating {len(sources)} source files: {', '.join(sources)}", flush=True)
     r_result, r_log, r_without = check_side(rec, ",".join(sources), r_files, r_keep, r_fqcn, "r")
+    why = inconclusive(r_result, r_log, r_without)
+    if why:
+        return {**numbers, "reason": "mutation_inconclusive", "why": f"removed side: {why}"}
+    r_kills = kill_set(r_log)
+    useful_kills = [k for k in kill_set({"killed": r_log.get("killed", [])}) if k[2] not in boot.get(k[0], set())]
+    numbers["killed_r"] = len(r_kills)
+    if not useful_kills:
+        return {**numbers, "reason": "mutation_inconclusive",
+                "why": "removed side: the removed or changed tests kill no mutant outside boot lines"}
     print(f"mutating {len(sources)} source files for the replacements", flush=True)
     n_result, n_log, n_without = check_side(rec, ",".join(sources), n_files, n, n_fqcn, "n")
-    for side, (res, log, wo) in {"removed": (r_result, r_log, r_without), "replacement": (n_result, n_log, n_without)}.items():
-        why = inconclusive(res, log, wo)
-        if why:
-            return {**numbers, "reason": "mutation_inconclusive", "why": f"{side} side: {why}"}
-    r_kills, n_kills = kill_set(r_log), kill_set(n_log)
+    why = inconclusive(n_result, n_log, n_without)
+    if why:
+        return {**numbers, "reason": "mutation_inconclusive", "why": f"replacement side: {why}"}
+    n_kills = kill_set(n_log)
     lost = [{"file": k[0], "mutator": k[1], "line": k[2]} for k in sorted(set(r_kills) - set(n_kills))
             if k[2] not in boot.get(k[0], set())]
     numbers.update(killed_r=len(r_kills), killed_n=len(n_kills), lost=lost)

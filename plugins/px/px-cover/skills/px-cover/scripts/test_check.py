@@ -144,17 +144,17 @@ class SeveralSourcesTest(unittest.TestCase):
             Path(f).write_text("<?php\nuse DisableModelObserver;\nclass X { public function test_a(): void {} }\n")
         Path("phpunit.xml").write_text("<phpunit><testsuites/><source/></phpunit>")
 
-    def fake_run(self, calls):
+    def fake_run(self, calls, junit_xml='<testsuites><testcase name="test_a" class="X"/></testsuites>'):
         import json as _json
         from pathlib import Path
         from types import SimpleNamespace
 
-        def run(cmd):
+        def run(cmd, progress=False):
             calls.append(cmd)
             if "vendor/bin/phpunit" in cmd:
                 out = Path(next(c for c in cmd if c.startswith("--log-junit=")).split("=", 1)[1].removeprefix("/var/www/html/")).parent
                 (out / "coverage-xml").mkdir(parents=True, exist_ok=True)
-                (out / "junit.xml").write_text('<testsuites><testcase name="test_a" class="X"/></testsuites>')
+                (out / "junit.xml").write_text(junit_xml)
                 (out / "coverage-xml" / "Sub").mkdir(exist_ok=True)
                 for name in ("A.php.xml", "Sub/B.php.xml"):
                     (out / "coverage-xml" / name).write_text(COVERAGE_XML)
@@ -226,6 +226,95 @@ class SeveralSourcesTest(unittest.TestCase):
         for name in ("A.php.xml", "Sub/B.php.xml"):
             with self.subTest(file=name):
                 self.assertNotIn("PhoneTest::test_b", Path("out/coverage-xml", name).read_text())
+
+    def invoke(self, options=(), junit_xml='<testsuites><testcase name="test_a" class="X" time="33.158556"/></testsuites>'):
+        import contextlib
+        import io
+        import sys
+        from unittest import mock
+        calls = []
+        argv = ["check.py", "app/A.php", "tests/XTest.php", "--out", "out", *options]
+        with mock.patch.object(check, "run", self.fake_run(calls, junit_xml)), mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(check, "ensure_infection", return_value="/var/www/html/infection.phar"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            check.main()
+        return calls
+
+    def test_mutation_timeout_exceeds_the_measured_class_time(self):
+        import json
+        from pathlib import Path
+        self.invoke()
+        self.assertEqual(json.loads(Path("out/infection.json5").read_text()).get("timeout"), 72)
+
+    def test_only_selects_exact_methods_and_all_their_data_sets_for_coverage(self):
+        import re
+        calls = self.invoke(["--only", "X::test_a", "Y::test_b"])
+        unit = next(cmd for cmd in calls if "vendor/bin/phpunit" in cmd)
+        pattern = next((arg.removeprefix("--filter=").strip("/") for arg in unit if arg.startswith("--filter=")), ".*")
+        self.assertIsNotNone(re.search(pattern, 'X::test_a with data set "first"'))
+        self.assertIsNotNone(re.search(pattern, "Y::test_b"))
+        self.assertIsNone(re.search(pattern, "X::test_a_extra"))
+        self.assertIsNone(re.search(pattern, "OtherX::test_a"))
+
+    def test_covered_only_keeps_uncovered_mutants_out_of_the_gate(self):
+        calls = self.invoke(["--covered-only"])
+        infection = next(cmd for cmd in calls if any(a.startswith("--configuration=") for a in cmd))
+        self.assertNotIn("--with-uncovered", infection)
+
+    def test_progress_enables_infection_output_while_stdout_stays_json(self):
+        import contextlib
+        import io
+        import sys
+        from unittest import mock
+        output = io.StringIO()
+        calls = []
+        argv = ["check.py", "app/A.php", "tests/XTest.php", "--out", "out", "--progress"]
+        with mock.patch.object(check, "run", self.fake_run(calls)), mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(check, "ensure_infection", return_value="/var/www/html/infection.phar"), \
+                contextlib.redirect_stdout(output):
+            check.main()
+        import json
+        self.assertEqual(json.loads(output.getvalue())["source"], "app/A.php")
+        infection = next(cmd for cmd in calls if any(a.startswith("--configuration=") for a in cmd))
+        self.assertIn("--force-progress", infection)
+        self.assertNotIn("--no-progress", infection)
+
+
+class ProgressTest(unittest.TestCase):
+    def test_progress_forwards_output_and_preserves_the_child_exit_code(self):
+        import contextlib
+        import io
+        import sys
+        from unittest import mock
+        stderr = io.StringIO()
+        with mock.patch.object(check, "EXEC", []), contextlib.redirect_stderr(stderr):
+            got = check.run([sys.executable, "-c", "import sys; print('mutants 2/3'); sys.exit(7)"], progress=True)
+        self.assertEqual(got.returncode, 7)
+        self.assertEqual(got.stdout, "mutants 2/3\n")
+        self.assertIn("mutants 2/3", stderr.getvalue())
+        self.assertIn("Infection running: 0s elapsed", stderr.getvalue())
+
+    def test_a_silent_child_gets_a_heartbeat_before_its_output(self):
+        import contextlib
+        import io
+        import itertools
+        import sys
+        from unittest import mock
+        stderr = io.StringIO()
+        real_select = check.select.select
+        pending = [True]
+        def readiness(*args):
+            if pending:
+                pending.pop()
+                return [], [], []
+            return real_select(*args)
+        with mock.patch.object(check, "EXEC", []), contextlib.redirect_stderr(stderr), \
+                mock.patch.object(check.select, "select", side_effect=readiness), \
+                mock.patch.object(check.time, "monotonic", side_effect=itertools.chain([0], itertools.repeat(15))):
+            got = check.run([sys.executable, "-c", "print('done')"], progress=True)
+        self.assertEqual(got.stdout, "done\n")
+        self.assertIn("Infection running: 15s elapsed", stderr.getvalue())
+        self.assertLess(stderr.getvalue().index("15s elapsed"), stderr.getvalue().index("done"))
 
 
 if __name__ == "__main__":

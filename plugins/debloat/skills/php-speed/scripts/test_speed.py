@@ -87,8 +87,11 @@ with Path(os.environ["STUB_LOG"]).open("a") as f:
 spec = json.loads(Path(os.environ["STUB_SCENARIO"]).read_text()).get("check", {}).get(side, {})
 out.mkdir(parents=True, exist_ok=True)
 (out / "result.json").write_text(json.dumps(spec.get("result", {"mutants": {"killed": {}}, "methods": {"Tests\\Kept::test_k": {}}})))
-log = json.dumps(spec.get("log", {"killed": [], "errored": [], "timeouted": []}))
+default_kill = {"mutator": {"mutatorName": "Plus", "originalFilePath": "ROOT/app/A.php", "originalStartLine": 3},
+                "diff": "-3\n+3", "processOutput": ""}
+log = json.dumps(spec.get("log", {"killed": [default_kill], "errored": [], "timeouted": []}))
 (out / "infection.json").write_text(log.replace("ROOT/", os.environ["DEBLOAT_ROOT"] + "/"))
+print(spec.get("progress", ""), file=sys.stderr, flush=True)
 '''
 
 X = "tests/Unit/XTest.php"
@@ -521,6 +524,60 @@ class GateTest(SpeedCase):
         self.assertEqual(c["status"], "accepted")
         self.assertEqual(c["numbers"]["mutation"]["lost"], [])
 
+    def rejected_mutation(self, check, boot=None):
+        self.scenario["check"] = check
+        self.scenario["boot"] = boot or {}
+        self.scenario["covered"] = {"app/A.php": [3, 9]}
+        self.start()
+        head = self.git("rev-parse", "HEAD").strip()
+        self.propose(self.push_down())
+        self.apply()
+        c, output = self.gate("c01")
+        self.assertEqual((c["status"], c.get("reason")), ("rejected", "mutation_inconclusive"))
+        self.assertEqual(self.git("rev-parse", "HEAD").strip(), head)
+        self.assertEqual(self.status(), "")
+        self.assertNotIn("lost kills: none", output)
+        return c
+
+    def test_zero_removed_kills_rejects_without_running_replacements(self):
+        c = self.rejected_mutation({"r": {"log": {"killed": []}}, "n": {"log": {"killed": []}}})
+        self.assertEqual(c["numbers"]["why"], "removed side: the removed or changed tests kill no mutant outside boot lines")
+        self.assertEqual([x["side"] for x in self.calls("check")], ["r"])
+
+    def test_boot_only_removed_kills_rejects_without_running_replacements(self):
+        self.rejected_mutation({"r": {"log": {"killed": [mutant(9)]}}}, {"app/A.php": [9]})
+        self.assertEqual([x["side"] for x in self.calls("check")], ["r"])
+
+    def test_an_execution_error_alone_is_not_removed_kill_evidence(self):
+        self.rejected_mutation({"r": {"log": {"killed": [], "errored": [mutant(3)]}}})
+        self.assertEqual([x["side"] for x in self.calls("check")], ["r"])
+
+    def test_failed_removed_side_stops_before_replacements(self):
+        c = self.rejected_mutation({"r": {"result": {"mutants": {"error": "Infection failed"}}}})
+        self.assertEqual(c["numbers"]["why"], "removed side: Infection error")
+        self.assertEqual([x["side"] for x in self.calls("check")], ["r"])
+
+    def test_partial_skipped_mutations_reject_even_when_some_were_killed(self):
+        c = self.rejected_mutation({"r": {"log": {"killed": [mutant(3)], "stats": {"skippedCount": 2}}}})
+        self.assertEqual(c["numbers"]["why"], "removed side: 2 mutants skipped for exceeding the configured time")
+
+    def test_zero_replacement_kills_loses_real_removed_kills(self):
+        self.scenario["check"] = {"r": {"log": {"killed": [mutant(3)]}}, "n": {"log": {"killed": []}}}
+        self.start()
+        self.propose(self.push_down())
+        self.apply()
+        c, _ = self.gate("c01")
+        self.assertEqual((c["status"], c.get("reason")), ("rejected", "lost_kill"))
+        self.assertEqual(c["numbers"]["mutation"]["lost"], [{"file": "app/A.php", "mutator": "Plus", "line": 3}])
+
+    def test_runner_progress_reaches_the_gate_stderr(self):
+        self.scenario["check"] = {"r": {"progress": "Infection running: 15s elapsed"}}
+        self.start()
+        self.propose(self.push_down())
+        self.apply()
+        got = self.ok("gate", "x-test", "c01")
+        self.assertIn("Infection running: 15s elapsed", got.stderr)
+
     def test_a_mutant_in_another_file_does_not_stand_in_for_a_lost_one(self):
         c = self.lost_case([mutant(3), mutant(4, file="app/B.php")])
         self.assertEqual(c["numbers"]["mutation"]["lost"], [{"file": "app/A.php", "mutator": "Plus", "line": 4}])
@@ -577,6 +634,7 @@ class GateTest(SpeedCase):
         named = {"Infection error": "removed side: Infection error", "timeout": "replacement side: 1 mutants timed out",
                  "zero test cases": "removed side: zero test cases ran",
                  "left-out credited": "replacement side: left-out tests credited with a kill"}
+        self.scenario["scan"][X].append(row("test_d", 20))
         self.start()
         for i, (cause, check) in enumerate(causes.items()):
             with self.subTest(cause=cause):
