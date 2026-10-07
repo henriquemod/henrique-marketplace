@@ -8,6 +8,7 @@ repo's root (host side); PHPUnit, the scan and Infection run in the app containe
     speed.py propose <slug> <file.json>   adds the squeezer's candidates; any invalid one refuses the whole file
     speed.py next <slug>                  prints the next candidate with no outcome, as JSON, or `none`
     speed.py gate <slug> <id>             gates the working tree's change for that candidate: commit or restore
+    speed.py withdraw <slug> <id> --reason "..."   closes a candidate with no outcome, restoring the working tree
     speed.py record-verifier <slug> <file.json>   takes the verifier's agree/disagree per accepted change
     speed.py report <slug>                writes report.md
 
@@ -15,8 +16,8 @@ Exit codes: 0 done, 1 refused input, 2 unknown scope, 3 dirty tree, 4 red baseli
 6 another speed.py command holds the lock.
 
 Squeezer file: {"candidates": [{"lever", "tests": ["path::method"], "replacements": [...], "destinations":
-[{"assertion", "destination": "path:line"}], "why"}]}. Verifier file: {"results": [{"candidate", "outcome":
-"agree"|"disagree", "reason", "quote"}]}.
+[{"assertion": "<assert_calls[].text>", "destination": "path::method"}], "why"}]}. Verifier file: {"results":
+[{"candidate", "outcome": "agree"|"disagree", "reason", "quote"}]}.
 """
 
 import argparse
@@ -181,7 +182,8 @@ def timed_runs(rec: dict, files: list[str], label: str, count: int = 3) -> list[
     return runs
 
 
-def paired_runs(rec: dict, paths: list[tuple[str, str]], old_copy: dict[str, str], touched: list[str], label: str):
+def paired_runs(rec: dict, paths: list[tuple[str, str]], old_copy: dict[str, str], touched: list[str], label: str,
+                pairs=range(3)):
     """Use real paths so __DIR__ and sibling includes match HEAD."""
     candidate = {p: Path(p).read_bytes() if Path(p).exists() else None for _, p in paths}
     head = {p: Path(old_copy[p]).read_bytes() if p in old_copy else None for p in candidate}
@@ -195,7 +197,7 @@ def paired_runs(rec: dict, paths: list[tuple[str, str]], old_copy: dict[str, str
                 Path(p).write_bytes(content)
 
     try:
-        for i in range(3):
+        for i in pairs:
             for side in (("before", "after") if i % 2 == 0 else ("after", "before")):
                 write(head if side == "before" else candidate)
                 files = sorted(old_copy) if side == "before" else touched
@@ -230,7 +232,8 @@ def red_cases(runs: list[list[dict]]) -> list[str]:
 
 
 def sum_totals(stats: dict, files) -> list[float]:
-    return [round(sum(stats[f]["totals"][i] for f in files if f in stats and stats[f]["totals"]), 4) for i in range(3)]
+    runs = min((len(stats[f]["totals"]) for f in files if f in stats), default=3)  # a 5-pair gate leaves one file with 5
+    return [round(sum(stats[f]["totals"][i] for f in files if f in stats and stats[f]["totals"]), 4) for i in range(runs)]
 
 
 # ---- scope and candidates ------------------------------------------------------------------------------------
@@ -449,6 +452,33 @@ def candidate_errors(c) -> list[str]:
     for field in ("replacements",):
         if field in c and not all(isinstance(t, str) and "::" in t for t in c[field] or []):
             errors.append(f"`{field}` lists path::method ids")
+    dests = c.get("destinations")
+    if c.get("lever") == "delete" and not (isinstance(dests, list) and dests and all(
+            isinstance(d, dict) and isinstance(d.get("assertion"), str) and "::" in str(d.get("destination")) for d in dests)):
+        errors.append('a delete lists `destinations`: {"assertion": <assert_calls[].text>, "destination": "path::method"} '
+                      "per deleted assertion")
+    return errors
+
+
+def live_errors(found: list[dict]) -> list[str]:
+    """Delete and fold checks against a fresh scan: scan.json is the start tree, and every accepted change since has
+    moved methods and lines."""
+    named = [c for c in found if c["lever"] in ("delete", "fold")]
+    if named and not reachable():
+        print(UNREACHABLE, file=sys.stderr)
+        sys.exit(5)
+    files = {file_of(x) for c in named for x in c["tests"] + [d["destination"] for d in c.get("destinations") or []]}
+    rows = by_tid(scan(sorted(f for f in files if Path(f).is_file())))
+    errors = []
+    for i, c in enumerate(found):
+        if c["lever"] not in ("delete", "fold"):
+            continue
+        missing = [x for x in c["tests"] if x not in rows]
+        found_errors = ([f"no test method {x} at HEAD" for x in missing] if missing
+                        else destination_errors(c, rows, rows) if c["lever"] == "delete" else
+                        [f"`{x}` takes no message and not every original makes it, so the fold cannot label it"
+                         for x in unlabellable(c, rows)])
+        errors += [f"candidate {i + 1}: {e}" for e in found_errors]
     return errors
 
 
@@ -462,6 +492,7 @@ def cmd_propose(a) -> None:
     if not isinstance(found, list):
         sys.exit("propose refused: `candidates` must be a list")
     errors = [f"candidate {i + 1}: {e}" for i, c in enumerate(found) for e in candidate_errors(c)]
+    errors = errors or live_errors(found)
     if errors:
         sys.exit("propose refused, nothing added:\n" + "\n".join(f"- {e}" for e in errors))
     keep = ("lever", "tests", "replacements", "destinations", "why", "props")
@@ -470,11 +501,49 @@ def cmd_propose(a) -> None:
     print(f"{added} candidates added, {len(found) - added} already listed or outside the scope")
 
 
+def moot(rec: dict, c: dict) -> bool:
+    """A scan candidate the scan no longer finds, because an accepted change since start removed its reason."""
+    if c["source"] != "scan" or rec["current"]["sha"] == rec["start_sha"]:
+        return False
+    if not reachable():
+        print(UNREACHABLE, file=sys.stderr)
+        sys.exit(5)
+    fresh = scan_candidates(scan(sorted({file_of(t) for t in c["tests"] if Path(file_of(t)).is_file()})))
+    return not any(f["lever"] == c["lever"] and set(f["tests"]) & set(c["tests"]) for f in fresh)
+
+
 @locked
 def cmd_next(a) -> None:
     rec = load(a.slug)
-    todo = next((c for c in order(rec) if c["status"] is None), None)
+    todo = None
+    for c in order(rec):
+        if c["status"] is not None:
+            continue
+        if not moot(rec, c):
+            todo = c
+            break
+        c.update(status="superseded", reason=f"the scan no longer finds it at {rec['current']['sha'][:10]}")
+        print(f"{c['id']} {c['lever']}: superseded", file=sys.stderr)
+    save(rec)
     print(json.dumps(todo, ensure_ascii=False) if todo else "none")
+
+
+@locked
+def cmd_withdraw(a) -> None:
+    rec = load(a.slug)
+    c = next((x for x in rec["candidates"] if x["id"] == a.id), None)
+    if c is None:
+        sys.exit(f"no candidate {a.id} in run {a.slug}")
+    if c["status"] is not None:
+        sys.exit(f"candidate {a.id} is already {c['status']}")
+    if not a.reason.strip():
+        sys.exit("withdraw needs a --reason the report can show")
+    paths = changes()
+    restore(paths)
+    c.update(status="withdrawn", reason=a.reason.strip())
+    save(rec)
+    restored = f"; restored {', '.join(p for _, p in paths)}" if paths else ""
+    print(f"{c['id']} {c['lever']}: withdrawn ({c['reason']}){restored}")
 
 
 # ---- gate ----------------------------------------------------------------------------------------------------
@@ -546,24 +615,38 @@ def fold_error(c: dict, old: dict[str, dict], new: dict[str, dict]) -> str | Non
     return None
 
 
-def destination_error(c: dict, old: dict[str, dict], scanned: list[dict]) -> str | None:
-    dests = c.get("destinations") or []
-    covered = {norm(d.get("assertion", "")) for d in dests if isinstance(d, dict) and inside_test(d.get("destination"), scanned)}
+def unlabellable(c: dict, rows: dict[str, dict]) -> list[str]:
+    """Calls with no message parameter that only some of the fold's originals make: fold_unlabelled, whatever the edit."""
+    originals = [rows[t] for t in c["tests"] if t in rows]
+    keys = [{assertion_key(x) for x in o.get("assert_calls", [])} for o in originals]
+    return sorted({x["text"] for o in originals for x in o.get("assert_calls", [])
+                   if x["message"] is None and not all(assertion_key(x) in k for k in keys)})
+
+
+def destination_errors(c: dict, old: dict[str, dict], new: dict[str, dict]) -> list[str]:
+    """Each assertion of the deleted tests, by its exact text, names a test method that stays."""
+    dests = [d for d in c.get("destinations") or [] if isinstance(d, dict)]
     deleted = {norm(x["text"]) for t in c["tests"] if t in old for x in old[t].get("assert_calls", [])}
-    return "no_destination" if not deleted <= covered or not dests else None
+    errors = [] if dests else ["no destinations"]
+    for d in dests:
+        if norm(d.get("assertion", "")) not in deleted:
+            errors.append(f"`{d.get('assertion')}` is not the text of an assertion the deleted tests make")
+        if d.get("destination") not in new or d.get("destination") in c["tests"]:
+            errors.append(f"{d.get('destination')} is not a test method that stays")
+    covered = {norm(d.get("assertion", "")) for d in dests}
+    return errors + [f"`{x}` has no destination" for x in sorted(deleted - covered)]
 
 
-def inside_test(dest, rows: list[dict]) -> bool:
-    m = re.fullmatch(r"(.+):(\d+)", dest or "")
-    return bool(m) and any(r["file"] == m[1] and r["line"] <= int(m[2]) <= r["end"] for r in rows)
+def dest_tests(c: dict, new: dict[str, dict]) -> list[str]:
+    return sorted({d["destination"] for d in c.get("destinations") or [] if isinstance(d, dict) and d.get("destination") in new})
 
 
-def dest_tests(c: dict, rows: list[dict]) -> list[str]:
-    out = []
-    for d in c.get("destinations") or []:
-        m = re.fullmatch(r"(.+):(\d+)", d.get("destination", "") if isinstance(d, dict) else "")
-        out += [tid(r) for r in rows if m and r["file"] == m[1] and r["line"] <= int(m[2]) <= r["end"]]
-    return sorted(set(out))
+def changed_carriers(c: dict, old: dict[str, dict], new: dict[str, dict]) -> list[str]:
+    """Tests a delete or fold keeps whose assertions changed beyond gaining a message."""
+    def bare(t, rows):
+        return [x.get("bare", norm(x["text"])) for x in rows[t].get("assert_calls", [])]
+    kept = (set(old) & set(new)) - set(c["tests"]) - set(c.get("replacements", []))
+    return sorted(t for t in kept if bare(t, old) != bare(t, new))
 
 
 def class_wide(old_rows: list[dict], new_rows: list[dict]) -> set[str]:
@@ -763,8 +846,8 @@ def gate(rec: dict, c: dict, paths: list[tuple[str, str]]) -> dict | None:
             old_copy[p] = str(copy)
     real = {cp: p for p, cp in old_copy.items()}
     old_rows = [{**x, "file": real[x["file"]]} for x in scan(list(old_copy.values()))]
-    dest_files = sorted({m[1] for d in c.get("destinations") or [] if isinstance(d, dict)
-                         for m in [re.fullmatch(r"(.+):(\d+)", d.get("destination", ""))] if m and Path(m[1]).is_file()})
+    dest_files = sorted({file_of(str(d.get("destination"))) for d in c.get("destinations") or [] if isinstance(d, dict)
+                         and Path(file_of(str(d.get("destination")))).is_file()})
     new_rows = scan(sorted(set(touched) | set(dest_files)))
     old, new = by_tid(old_rows), by_tid(new_rows)
     if "replacements" not in c:  # a scan candidate: what the squeezer kept in place, plus the methods it added
@@ -776,22 +859,33 @@ def gate(rec: dict, c: dict, paths: list[tuple[str, str]]) -> dict | None:
             return {"reason": why}
     if c["lever"] == "merge" and not all(new[t].get("provider_keys") is True for t in c.get("replacements", []) if t in new):
         return {"reason": "provider_unnamed"}
-    if c["lever"] == "delete" and destination_error(c, old, new_rows):
-        return {"reason": "no_destination"}
+    if c["lever"] == "delete":
+        errors = destination_errors(c, old, new)
+        if errors:
+            return {"reason": "no_destination", "why": "; ".join(errors)}
+    if c["lever"] in ("delete", "fold"):
+        changed = changed_carriers(c, old, new)
+        if changed:
+            return {"reason": "carrier_changed", "why": f"assertions changed beyond a message in {', '.join(changed)}"}
 
-    paired = paired_runs(rec, paths, old_copy, touched, c["id"])
-    if paired is None:
-        return None
-    before_runs, runs = paired
-    red = red_cases(before_runs + runs)
-    if red:
-        return {"reason": "red", "failing": red}
-    stats = file_stats(runs, touched)
     gone = sorted({p for _, p in paths} - set(touched))
-    stats.update({f: {"totals": [0.0, 0.0, 0.0], "cases": 0, "methods": 0, "lines": 0, "fastest": 0.0} for f in gone})
-    before_totals = sum_totals(file_stats(before_runs, sorted(old_copy)), sorted(old_copy))
-    after_totals = sum_totals(stats, [*touched, *gone])
-    savings = [round(before - after, 4) for before, after in zip(before_totals, after_totals)]
+    before_runs, runs = [], []
+    for pairs in (range(3), range(3, 5)):
+        paired = paired_runs(rec, paths, old_copy, touched, c["id"], pairs)
+        if paired is None:
+            return None
+        before_runs, runs = before_runs + paired[0], runs + paired[1]
+        red = red_cases(before_runs + runs)
+        if red:
+            return {"reason": "red", "failing": red}
+        stats = file_stats(runs, touched)
+        stats.update({f: {"totals": [0.0] * len(runs), "cases": 0, "methods": 0, "lines": 0, "fastest": 0.0} for f in gone})
+        before_totals = sum_totals(file_stats(before_runs, sorted(old_copy)), sorted(old_copy))
+        after_totals = sum_totals(stats, [*touched, *gone])
+        savings = [round(before - after, 4) for before, after in zip(before_totals, after_totals)]
+        # ponytail: one lost pair of three may be load, so two more pairs decide; a fixed count, not a sequential test
+        if c["lever"] == "merge" or sum(s > 0 for s in savings) != 2:
+            break
     numbers = {"before": statistics.median(before_totals), "after": statistics.median(after_totals),
                "before_totals": before_totals, "after_totals": after_totals, "paired_savings": savings}
     if c["lever"] == "merge":
@@ -802,12 +896,12 @@ def gate(rec: dict, c: dict, paths: list[tuple[str, str]]) -> dict | None:
             return {**numbers, "reason": "no_line_saving"}
         if numbers["after"] > max(before_totals):
             return {**numbers, "reason": "slower"}
-    elif not all(saving > 0 for saving in savings):
+    elif sum(saving <= 0 for saving in savings) > (len(savings) == 5):  # every pair of 3, or 4 of 5
         return {**numbers, "reason": "not_faster"}
 
     if not reachable():
         return None
-    mutation = mutation_gate(rec, c, old_rows, new_rows, old_copy, dest_tests(c, new_rows))
+    mutation = mutation_gate(rec, c, old_rows, new_rows, old_copy, dest_tests(c, new))
     reason = mutation.pop("reason", None)
     if "why" in mutation:
         numbers["why"] = mutation.pop("why")
@@ -900,6 +994,9 @@ def render(rec: dict) -> str:
         out.append(f"- {c['lever']} {tests(c)}: {c['reason']}" + (f" ({', '.join(bits)})" if bits else ""))
     if not rejected:
         out.append("None.")
+    out += ["", "## Withdrawn", ""]
+    out += [f"- {c['lever']} {tests(c)}: {c['status']}, {c['reason']}" for c in rec["candidates"]
+            if c["status"] in ("withdrawn", "superseded")] or ["None."]
     out += ["", "## Disputed", ""]
     disputed = [c for c in accepted if verifier.get(c["id"], {}).get("outcome") == "disagree"]
     out += [f"- {c['lever']} {tests(c)}, commit {c['commit'][:10]}: {verifier[c['id']]['reason']}"
@@ -930,11 +1027,13 @@ def main() -> None:
         p.add_argument("file")
     for name in ("next", "report"):
         sub.add_parser(name).add_argument("slug")
-    g = sub.add_parser("gate")
-    g.add_argument("slug")
-    g.add_argument("id")
+    for name in ("gate", "withdraw"):
+        g = sub.add_parser(name)
+        g.add_argument("slug")
+        g.add_argument("id")
+    sub.choices["withdraw"].add_argument("--reason", required=True)
     a = ap.parse_args()
-    {"start": cmd_start, "propose": cmd_propose, "next": cmd_next, "gate": cmd_gate,
+    {"start": cmd_start, "propose": cmd_propose, "next": cmd_next, "gate": cmd_gate, "withdraw": cmd_withdraw,
      "record-verifier": cmd_record_verifier, "report": cmd_report}[a.cmd](a)
 
 

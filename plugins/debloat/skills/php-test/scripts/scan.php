@@ -204,19 +204,23 @@ function assert_calls(string $code, array $stmts): array {
             ? in_array(strtolower(name_of($call->class) ?? ''), ['self', 'static', 'parent'], true)
             : $call->var instanceof Expr\Variable && $call->var->name === 'this';
         $message = null;
+        $bare = $call->args;
         if ($own && method_exists(PHPUnit\Framework\Assert::class, $name)) {
             $message = false;
             foreach ((new ReflectionMethod(PHPUnit\Framework\Assert::class, $name))->getParameters() as $i => $param) {
                 if ($param->getName() === 'message') {
-                    $message = count($call->args) > $i
-                        || (bool) array_filter($call->args, fn ($a) => $a instanceof Node\Arg && $a->name?->toString() === 'message');
+                    $named = fn ($a) => $a instanceof Node\Arg && $a->name?->toString() === 'message';
+                    $message = count($call->args) > $i || (bool) array_filter($call->args, $named);
+                    $bare = array_values(array_filter($call->args, fn ($a, $j) => $j !== $i && !$named($a), ARRAY_FILTER_USE_BOTH));
                 }
             }
         }
         $from = $call->getStartFilePos();
         $out[] = ['name' => $name, 'on' => $own ? 'this' : 'other', 'message' => $message,
                   'text' => substr($code, $from, $call->getEndFilePos() - $from + 1),
-                  'signature' => $printer->prettyPrintExpr(new Expr\FuncCall(new Node\Name($name), $call->args))];
+                  'signature' => $printer->prettyPrintExpr(new Expr\FuncCall(new Node\Name($name), $call->args)),
+                  // the call without its message argument: a carrier may gain a message and nothing else
+                  'bare' => $printer->prettyPrintExpr(new Expr\FuncCall(new Node\Name($name), $bare))];
     }
     return $out;
 }

@@ -76,6 +76,8 @@ class BrazilianPhoneHelperTest extends TestCase
         $this->assertSame(1, $n, 'one is one');
         $this->assertTrue(true);
         $response->assertOk();
+        $this->assertEquals(2, $n, message: 'named');
+        $this->assertDatabaseHas('freights', ['id' => 1]);
         $this->helper();
     }
 
@@ -238,9 +240,16 @@ class HelperTest extends \\Tests\\TestCase
 FACT_EXPECTED = {
     "test_labelled": {
         "assert_calls": [{"name": "assertSame", "on": "this", "message": True, "text": "$this->assertSame(1, $n, 'one is one')",
-                          "signature": "assertSame(1, $n, 'one is one')"},
-                         {"name": "assertTrue", "on": "this", "message": False, "text": "$this->assertTrue(true)", "signature": "assertTrue(true)"},
-                         {"name": "assertOk", "on": "other", "message": None, "text": "$response->assertOk()", "signature": "assertOk()"}],
+                          "signature": "assertSame(1, $n, 'one is one')", "bare": "assertSame(1, $n)"},
+                         {"name": "assertTrue", "on": "this", "message": False, "text": "$this->assertTrue(true)", "signature": "assertTrue(true)",
+                          "bare": "assertTrue(true)"},
+                         {"name": "assertOk", "on": "other", "message": None, "text": "$response->assertOk()", "signature": "assertOk()",
+                          "bare": "assertOk()"},
+                         {"name": "assertEquals", "on": "this", "message": True, "text": "$this->assertEquals(2, $n, message: 'named')",
+                          "signature": "assertEquals(2, $n, message: 'named')", "bare": "assertEquals(2, $n)"},
+                         {"name": "assertDatabaseHas", "on": "this", "message": None,
+                          "text": "$this->assertDatabaseHas('freights', ['id' => 1])",
+                          "signature": "assertDatabaseHas('freights', ['id' => 1])", "bare": "assertDatabaseHas('freights', ['id' => 1])"}],
         "entry_points": ["GET /api/freights"],
         "setup_props": ["company", "user"],
         "reads_props": ["user"],

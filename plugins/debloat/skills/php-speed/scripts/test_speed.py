@@ -57,7 +57,7 @@ if "vendor/bin/phpunit" in args:
     contents = {f: Path(f).read_text() for f in files}
     at_head = all(subprocess.run(["git", "show", f"HEAD:{f}"], capture_output=True, text=True).stdout == contents[f] for f in files)
     side = "before" if at_head else "after"
-    runs = scenario.get("before_junit", scenario["junit"][:3]) if at_head else scenario["junit"][-3:]
+    runs = scenario.get("before_junit", scenario["junit"][:3]) if at_head else scenario.get("after_junit", scenario["junit"][-3:])
     n = sum(c.get("side") == side for c in calls("junit"))
     record({"kind": "junit", "side": side, "files": files, "args": args, "contents": contents})
     if scenario.get("down_side") == side:
@@ -327,7 +327,9 @@ class OrderTest(SpeedCase):
     def test_candidates_are_tried_in_lever_order(self):
         self.start()
         shuffled = ["merge", "sleep", "fixture", "observers", "push_down", "move", "fold", "delete"]
-        self.assertEqual(self.propose(*({"lever": lv, "tests": [t(X, f"test_{lv}")]} for lv in shuffled)).returncode, 0)
+        self.edit_record(lambda rec: rec["candidates"].extend(
+            {"id": f"c{i + 1:02d}", "source": "squeezer", "status": None, "lever": lv, "tests": [t(X, f"test_{lv}")]}
+            for i, lv in enumerate(shuffled)))
 
         tried = []
         while (c := self.next_candidate()) is not None:
@@ -375,17 +377,23 @@ class ScanCandidatesTest(SpeedCase):
 
 class ProposeTest(SpeedCase):
     def test_candidate_file_schema_refuses_unknown_lever_and_missing_fields(self):
+        self.scenario["scan"][X][0]["assert_calls"] = [asserting("$this->assertTrue($ok)", message=False)]
         self.start()
         for bad, reason in (({"lever": "teleport", "tests": [t(X, "test_a")]}, "unknown lever"),
                             ({"lever": "fold"}, "no tests to remove or change"),
-                            ({"lever": "delete", "tests": []}, "no tests to remove or change")):
+                            ({"lever": "delete", "tests": []}, "no tests to remove or change"),
+                            ({"lever": "delete", "tests": [t(X, "test_a")], "destinations": []}, "a delete lists `destinations`"),
+                            ({"lever": "delete", "tests": [t(X, "test_a")],
+                              "destinations": [{"assertion": "$this->assertTrue($ok)", "destination": f"{X}:11"}]},
+                             "a delete lists `destinations`")):
             with self.subTest(reason=reason, candidate=bad):
                 got = self.propose(self.push_down("test_b"), bad)
                 self.assertNotEqual(got.returncode, 0)
                 self.assertIn(reason, got.stderr)
                 self.assertEqual(self.record()["candidates"], [])
 
-        got = self.propose({"lever": "delete", "tests": [t(X, "test_a")], "destinations": []},
+        got = self.propose({"lever": "delete", "tests": [t(X, "test_a")], "destinations": [
+                               {"assertion": "$this->assertTrue($ok)", "destination": t(X, "test_b")}]},
                            {"lever": "fold", "tests": [t(X, "test_a"), t(X, "test_b")], "replacements": [t(X, "test_ab")]},
                            self.push_down("test_c"))
         self.assertEqual(got.returncode, 0, got.stderr)
@@ -522,7 +530,7 @@ class GateTest(SpeedCase):
         self.start()
         head_text = (self.repo / X).read_text()
         self.propose({"lever": "delete", "tests": [t(X, "test_a")],
-                      "destinations": [{"assertion": "$this->assertSame(1, $a)", "destination": f"{X}:16"}]})
+                      "destinations": [{"assertion": "$this->assertSame(1, $a)", "destination": t(X, "test_c")}]})
         self.apply(rows=[row("test_b", 10), row("test_c", 15)])
         c, _ = self.gate("c01")
 
@@ -587,7 +595,35 @@ class GateTest(SpeedCase):
         c, _ = self.gate("c01")
 
         self.assertEqual((c["status"], c.get("reason")), ("rejected", "not_faster"))
-        self.assertEqual(c["numbers"]["paired_savings"], [0.2, -0.1, 0.2])
+        self.assertEqual(c["numbers"]["paired_savings"], [0.2, -0.1, 0.2, 0.2, -0.1])
+
+    def test_one_lost_pair_of_three_is_decided_by_two_more_pairs(self):
+        for name, after, savings, status in (
+                ("both extra pairs win", [9.8, 11.0, 10.0, 9.9, 10.1], [0.4, -0.8, 0.2, 0.3, 0.1], "accepted"),
+                ("one extra pair loses", [9.8, 11.0, 10.0, 9.9, 10.4], [0.4, -0.8, 0.2, 0.3, -0.2], "rejected")):
+            with self.subTest(name):
+                self.setUp()
+                self.start()
+                self.propose(self.push_down())
+                self.apply(before=[10.2, 10.2, 10.2], after=None)
+                self.scenario["after_junit"] = self.timing(*after)
+
+                c, _ = self.gate("c01")
+
+                self.assertEqual(c["numbers"]["paired_savings"], savings)
+                self.assertEqual(c["status"], status, c)
+                self.assertEqual(len(self.calls("junit")), 3 + 10)
+
+    def test_two_lost_pairs_of_three_reject_without_more_runs(self):
+        self.start()
+        self.propose(self.push_down())
+        self.apply(before=BASE, after=[9.8, 10.5, 10.3])
+
+        c, _ = self.gate("c01")
+
+        self.assertEqual((c["status"], c.get("reason")), ("rejected", "not_faster"))
+        self.assertEqual(c["numbers"]["paired_savings"], [0.2, -0.1, -0.1])
+        self.assertEqual(len(self.calls("junit")), 3 + 6)
 
     def test_accepted_candidate_commits_with_lever_tests_and_seconds(self):
         old = [row("test_a", 5, entry_points=["GET /a"], assert_calls=[asserting("$r->assertOk()", on="other", message=None)]),
@@ -751,20 +787,35 @@ class FoldTest(SpeedCase):
                  "text": "$this->getJson('/api/a')->assertStatus(422)"}
         second = {**first, "signature": "assertStatus(404)", "text": "$this->getJson('/api/a')->assertStatus(404)"}
 
-        c = self.fold([row("test_a", 5, assert_calls=[first]), row("test_b", 10, assert_calls=[second])],
-                      row("test_ab", 5, assert_calls=[first]))
+        got = self.propose_fold([row("test_a", 5, assert_calls=[first]), row("test_b", 10, assert_calls=[second])])
 
-        self.assertEqual((c["status"], c.get("reason")), ("rejected", "fold_unlabelled"))
+        self.assertIn("`$this->getJson('/api/a')->assertStatus(404)` takes no message", got.stderr)
 
     def test_fold_preserves_whitespace_inside_response_assertion_arguments(self):
         first = {"name": "assertSee", "on": "other", "message": None, "signature": "assertSee('a  b')",
                  "text": "$response->assertSee('a  b')"}
         second = {**first, "signature": "assertSee('a b')", "text": "$response->assertSee('a b')"}
 
-        c = self.fold([row("test_a", 5, assert_calls=[first]), row("test_b", 10, assert_calls=[second])],
-                      row("test_ab", 5, assert_calls=[first]))
+        got = self.propose_fold([row("test_a", 5, assert_calls=[first]), row("test_b", 10, assert_calls=[second])])
 
-        self.assertEqual((c["status"], c.get("reason")), ("rejected", "fold_unlabelled"))
+        self.assertIn("`$response->assertSee('a  b')` takes no message", got.stderr)
+
+    def test_propose_refuses_a_fold_with_a_database_assertion_only_one_original_makes(self):
+        has = {"name": "assertDatabaseHas", "on": "this", "message": None, "signature": "assertDatabaseHas('freights', $row)",
+               "text": "$this->assertDatabaseHas('freights', $row)"}
+        same = asserting("$this->assertSame(1, $x)", message=False)
+        for name, b_calls, refused in (("in one original", [same], True), ("in every original", [same, has], False)):
+            with self.subTest(name):
+                self.setUp()
+                got = self.propose_fold([row("test_a", 5, assert_calls=[same, has]), row("test_b", 10, assert_calls=b_calls)])
+                self.assertEqual(got.returncode != 0, refused, got.stderr)
+                self.assertEqual("assertDatabaseHas('freights', $row)` takes no message" in got.stderr, refused, got.stderr)
+                self.assertEqual(len(self.record()["candidates"]), 0 if refused else 1)
+
+    def propose_fold(self, originals):
+        self.scenario["scan"][X] = originals + [row("test_c", 15)]
+        self.start()
+        return self.propose({"lever": "fold", "tests": [t(X, "test_a"), t(X, "test_b")], "replacements": [t(X, "test_ab")]})
 
     def test_fold_still_rejects_an_unresolved_route(self):
         shared = [asserting("$r->assertOk()", on="other", message=None)]
@@ -794,14 +845,30 @@ class FoldTest(SpeedCase):
                 self.assertEqual(c.get("reason") == "fold_mixed_entry", rejected, c)
 
     def test_fold_assert_without_message_is_rejected(self):
-        json_one = asserting("$r->assertJsonCount(1)", on="other", message=None)
-        for name, folded_calls in (("assert without a message", [asserting("$this->assertSame(1, $x)", message=False)]),
-                                   ("response assertion from one original", [json_one])):
+        same = asserting("$this->assertSame(1, $x)", message=False)
+
+        c = self.fold([row("test_a", 5, assert_calls=[same]), row("test_b", 10, assert_calls=[])],
+                      row("test_ab", 5, assert_calls=[same]))
+
+        self.assertEqual((c["status"], c.get("reason")), ("rejected", "fold_unlabelled"))
+
+    def test_fold_rejects_a_kept_test_whose_assertion_changed_beyond_a_message(self):
+        kept = {**asserting("$this->assertSame(3, $taxAfterRefund)", message=False), "bare": "assertSame(3, $taxAfterRefund)"}
+        labelled = {**asserting("$this->assertSame(1, $x, 'a')"), "bare": "assertSame(1, $x)"}
+        for name, now, reason in (
+                ("a variable renamed", {**asserting("$this->assertSame(3, $taxPercent)", message=False),
+                                        "bare": "assertSame(3, $taxPercent)"}, "carrier_changed"),
+                ("a message added", {**asserting("$this->assertSame(3, $taxAfterRefund, 'tax')"),
+                                     "bare": "assertSame(3, $taxAfterRefund)"}, None)):
             with self.subTest(name):
                 self.setUp()
-                c = self.fold([row("test_a", 5, assert_calls=[json_one]), row("test_b", 10, assert_calls=[])],
-                              row("test_ab", 5, assert_calls=folded_calls))
-                self.assertEqual((c["status"], c.get("reason")), ("rejected", "fold_unlabelled"))
+                self.scenario["scan"][X] = [row("test_a", 5, assert_calls=[asserting("$this->assertSame(1, $x)", message=False)]),
+                                            row("test_b", 10), row("test_c", 15, assert_calls=[kept])]
+                self.start()
+                self.propose({"lever": "fold", "tests": [t(X, "test_a"), t(X, "test_b")], "replacements": [t(X, "test_ab")]})
+                self.apply(rows=[row("test_ab", 5, assert_calls=[labelled]), row("test_c", 15, assert_calls=[now])])
+                c, _ = self.gate("c01")
+                self.assertEqual(c.get("reason"), reason, c)
 
     def test_fold_with_fewer_assertions_is_rejected(self):
         same = asserting("$r->assertOk()", on="other", message=None)
@@ -930,24 +997,87 @@ class MergeTest(SpeedCase):
         c = self.merge(FASTER, keys=False)
         self.assertEqual((c["status"], c.get("reason")), ("rejected", "provider_unnamed"))
 
-    def test_delete_needs_an_existing_destination_per_assertion(self):
+    def deleting(self):
         self.scenario["scan"][X][0]["assert_calls"] = [asserting("$this->assertSame(1, $a)", message=False),
                                                        asserting("$r->assertOk()", on="other", message=None)]
         self.start()
-        head = self.scenario["scan"][X]
-        both = [{"assertion": "$this->assertSame(1, $a)", "destination": f"{X}:11"},
-                {"assertion": "$r->assertOk()", "destination": f"{X}:16"}]
-        cases = (("a line outside any test method", [both[0], {**both[1], "destination": f"{X}:19"}], "no_destination"),
-                 ("one assertion has no destination", both[:1], "no_destination"),
-                 ("every assertion lands in a test", both, None))
-        for i, (name, dests, reason) in enumerate(cases):
+        return [{"assertion": "$this->assertSame(1, $a)", "destination": t(X, "test_b")},
+                {"assertion": "$r->assertOk()", "destination": t(X, "test_c")}]
+
+    def test_propose_refuses_a_delete_whose_destinations_do_not_match_head(self):
+        both = self.deleting()
+        for name, dests, error in (
+                ("an assertion described, not copied", [{**both[0], "assertion": "assertSame(1, $a) after the refund"}, both[1]],
+                 "`assertSame(1, $a) after the refund` is not the text of an assertion the deleted tests make"),
+                ("a method that does not exist", [both[0], {**both[1], "destination": t(X, "test_gone")}],
+                 f"{X}::test_gone is not a test method that stays"),
+                ("the deleted test as its own carrier", [both[0], {**both[1], "destination": t(X, "test_a")}],
+                 f"{X}::test_a is not a test method that stays"),
+                ("one assertion has no destination", both[:1], "`$r->assertOk()` has no destination")):
             with self.subTest(name):
-                self.propose({"lever": "delete", "tests": [t(X, "test_a")], "destinations": dests, "why": name})
-                self.apply(rows=[row("test_b", 10), row("test_c", 15)])
-                self.scenario["old_scan"] = {X: head}  # a rejected delete leaves HEAD as it was
-                c, _ = self.gate(f"c{i + 1:02d}")
-                self.assertEqual(c.get("reason"), reason, c)
-        self.assertEqual(self.candidate("c03")["kept_destinations"], both)
+                got = self.propose({"lever": "delete", "tests": [t(X, "test_a")], "destinations": dests})
+                self.assertNotEqual(got.returncode, 0)
+                self.assertIn(error, got.stderr)
+                self.assertEqual(self.record()["candidates"], [])
+
+    def test_delete_destinations_survive_lines_moving_up(self):
+        both = self.deleting()
+        self.propose({"lever": "delete", "tests": [t(X, "test_a")], "destinations": both})
+        self.apply(rows=[row("test_b", 5), row("test_c", 10)])  # every method moved up by test_a's length
+
+        c, _ = self.gate("c01")
+
+        self.assertEqual(c["status"], "accepted", c)
+        self.assertEqual(c["kept_destinations"], both)
+        self.assertEqual(next(x for x in self.calls("check") if x["side"] == "n")["without"], [])
+
+    def test_delete_is_rejected_when_the_edit_removes_a_destination(self):
+        both = self.deleting()
+        self.propose({"lever": "delete", "tests": [t(X, "test_a")], "destinations": both})
+        self.apply(rows=[row("test_b", 5)])
+
+        c, _ = self.gate("c01")
+
+        self.assertEqual((c["status"], c.get("reason")), ("rejected", "no_destination"))
+        self.assertIn(f"{X}::test_c is not a test method that stays", c["numbers"]["why"])
+
+
+class CloseTest(SpeedCase):
+    def observers_run(self):
+        self.scenario["scan"][X] = [row(m, line, observer_trait=False) for m, line in (("test_a", 5), ("test_b", 10), ("test_c", 15))]
+        self.start()
+        self.assertEqual([c["lever"] for c in self.record()["candidates"]], ["observers"])
+
+    def test_next_supersedes_a_scan_candidate_an_accepted_change_made_moot(self):
+        for name, extends, status in (("class moved off the database base", "Tests\\TestCaseWithoutDB", "superseded"),
+                                      ("class still on it", "Tests\\TestCase", None)):
+            with self.subTest(name):
+                self.setUp()
+                self.observers_run()
+                self.edit_record(lambda rec: rec["current"].update(sha="0123456789abcdef"))
+                self.scenario["scan"][X] = [{**r, "extends": extends} for r in self.scenario["scan"][X]]
+
+                got = self.next_candidate()
+
+                self.assertEqual(got is None, status == "superseded", got)
+                self.assertEqual(self.candidate("c01")["status"], status)
+
+    def test_withdraw_closes_a_candidate_restores_the_tree_and_reports_the_reason(self):
+        self.start()
+        self.propose(self.push_down())
+        self.apply()
+
+        got = self.ok("withdraw", "x-test", "c01", "--reason", "replaced by c02, which names its carrier")
+
+        self.assertIn("c01 push_down: withdrawn", got.stdout)
+        self.assertEqual(self.status(), "")
+        self.assertEqual((self.candidate("c01")["status"], self.candidate("c01")["reason"]),
+                         ("withdrawn", "replaced by c02, which names its carrier"))
+        self.assertIsNone(self.next_candidate())
+        self.assertNotEqual(self.speed("withdraw", "x-test", "c01", "--reason", "again").returncode, 0)
+        self.ok("report", "x-test")
+        report = (self.repo / "storage/coverage/debloat/speed/x-test/report.md").read_text()
+        self.assertIn("## Withdrawn\n\n- push_down `test_a`: withdrawn, replaced by c02, which names its carrier", report)
 
 
 # ---- other scope forms -------------------------------------------------------------------------------------
@@ -1064,6 +1194,13 @@ class ReportTest(SpeedCase):
         self.assertNotEqual(got.returncode, 0)
         self.assertIn("c01", got.stderr)
         self.assertFalse((self.repo / "storage/coverage/debloat/speed/x-test/report.md").exists())
+
+    def test_report_sums_the_runs_every_file_has_after_a_five_pair_gate(self):
+        five = {**stats(10.0, 60, 60, 2000), "totals": [10.0, 10.2, 9.8, 10.1, 9.9]}
+        self.run_with([])
+        self.edit_record(lambda rec: rec["current"].update(files={X: five, "tests/Unit/YTest.php": stats(5.0, 30, 30, 1000)}))
+
+        self.assertIn("- Median seconds: 25.5 -> 15.0", self.report())
 
     def test_report_header_has_before_and_after_totals(self):
         self.run_with([])
