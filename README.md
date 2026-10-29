@@ -126,7 +126,7 @@ Claude Code and Codex cache a plugin by its `plugin.json` version. Content pushe
   - `oracle` routes a goal to the most relevant books and chapters.
   - Books are grouped under product design, software design, systems architecture, people and process, mental models, and technical writing.
   - See the [complete knowledgebase catalog](./plugins/knowledgebase/README.md).
-- **[utils](./plugins/utils)**: utility skills for day-to-day development.
+- **[utils](./plugins/utils)**: utility skills for day-to-day development and a [Jev commit attribution guard](./plugins/utils/hooks/README.md). Export `JEV_API` before starting your host.
   - `likec4-dsl`: exact LikeC4 DSL and CLI guidance for models, views, deployment topology, and exports.
   - `drawing-charts`: single-canvas Mermaid diagrams composed as editable Excalidraw scenes. Includes comparison, radial and annotated-flow examples, adaptable wireframes, and optional native image generation for hybrid or whole-image output. [Setup and rendering](./plugins/utils/skills/drawing-charts/references/rendering.md).
   - `visual-communication`: principles for a LikeC4 diagram a human reads at a glance, and the short flow to deliver one PNG on its own. Loaded by `visual-mental-map` and on its own whenever a picture would carry an explanation.

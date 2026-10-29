@@ -1,0 +1,18 @@
+{
+  "description": "Checks proposed commits for co-author credits and AI attribution using Jev.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|exec_command|shell_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/commit-attribution.sh\"",
+            "timeout": 15,
+            "statusMessage": "Checking commit attribution with Jev..."
+          }
+        ]
+      }
+    ]
+  }
+}

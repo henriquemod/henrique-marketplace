@@ -1,7 +1,7 @@
 {
   "name": "utils",
-  "version": "0.17.0",
-  "description": "Utility skills for day-to-day development workflows",
+  "version": "0.18.1",
+  "description": "Utility skills and a Jev-powered commit attribution guard",
   "skills": [
     "./skills"
   ],
