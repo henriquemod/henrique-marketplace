@@ -4,7 +4,7 @@ The utils plugin runs a `PreToolUse` hook on Claude Code, Codex and OpenCode she
 
 ## Setup
 
-Requires Python 3, curl and a TypeSafe API key. macOS uses `/usr/bin/curl` with native system certificate trust; other platforms use curl from `PATH`. No Python packages or certificate environment variables are required. Export `JEV_API` in the environment that **starts the host**, then install or sync utils and restart the host. `JEV_API_KEY` is accepted as a fallback. A `.env` file is not loaded automatically. A GUI launched from the Dock may not inherit your terminal environment.
+Requires Python 3, curl and a TypeSafe API key. macOS uses `/usr/bin/curl` with native system certificate trust; other platforms use curl from `PATH`. No Python packages or certificate environment variables are required. Export `JEV_API` in the environment that **starts the host**, then install or sync utils and restart the host. `JEV_API_KEY` is accepted as a fallback. If neither is in the host environment (common when a GUI app such as T3 Code or a Dock launcher starts the host without reading `~/.zshrc`), the hook asks `$SHELL -ic` for the exported value, with a three-second limit. A `.env` file is not loaded automatically.
 
 Set the key through your shell's secret manager or environment configuration. Do not put its literal value in a commit command, hook JSON, or this repository. This hook does not install or persist credentials.
 

@@ -87,6 +87,23 @@ class CommitAttributionTests(unittest.TestCase):
         self.assertIn("JEV_API", error)
         self.assertEqual(requests, [])
 
+    def test_key_missing_from_host_environment_is_read_from_the_user_shell(self):
+        with tempfile.TemporaryDirectory() as directory:
+            shell = Path(directory, "shell")
+            shell.write_text('#!/bin/sh\necho "noisy rc output"\nJEV_API=shell-key; export JEV_API\nexec /bin/sh -c "$2" "$3" "$4"\n')
+            shell.chmod(0o755)
+            run = subprocess.run
+            transport = JevTransport(0.1)
+            payload = {"tool_input": {"command": 'git commit -m "fix"'}, "cwd": directory}
+            with patch.dict(os.environ, {"SHELL": str(shell), "PATH": os.environ["PATH"]}, clear=True), \
+                    patch.object(sys, "argv", ["guard"]), \
+                    patch.object(sys, "stdin", io.StringIO(json.dumps(payload))), \
+                    patch.object(guard.subprocess, "run",
+                                 side_effect=lambda argv, **kw: run(argv, **kw) if argv[0] == str(shell) else transport.run(argv, **kw)):
+                status = guard.main()
+        self.assertEqual(status, 0)
+        self.assertEqual(transport.requests[0]["input"], "Authorization: Bearer shell-key\nContent-Type: application/json\n")
+
     def test_invalid_api_decision_blocks_instead_of_approving(self):
         status, error, _ = self.invoke('git commit -m "fix"', "false")
         self.assertEqual(status, 2)

@@ -98,8 +98,25 @@ def proposed_commit(payload):
     return state
 
 
+def shell_key():
+    # GUI-launched hosts (T3 Code, Dock, desktop launchers) skip ~/.zshrc,
+    # so ask the user's interactive shell for the key it would export.
+    shell = os.environ.get("SHELL")
+    if not shell:
+        return ""
+    marker = "\x1fJEV\x1f"
+    try:
+        result = subprocess.run(
+            [shell, "-ic", 'printf "%s%s" "$1" "${JEV_API:-$JEV_API_KEY}"', "sh", marker],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=3,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return result.stdout.rpartition(marker)[2].strip()
+
+
 def classify(state):
-    key = os.environ.get("JEV_API") or os.environ.get("JEV_API_KEY")
+    key = os.environ.get("JEV_API") or os.environ.get("JEV_API_KEY") or shell_key()
     if not key:
         raise CannotCheck("set JEV_API in the environment of the host running this hook")
     body = json.dumps({
