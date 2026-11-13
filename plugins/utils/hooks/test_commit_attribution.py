@@ -58,7 +58,7 @@ class CommitAttributionTests(unittest.TestCase):
         with patch.object(JevTransport, "run", return_value=response):
             status, error, _ = self.invoke('git commit -m "fix"')
         self.assertEqual(status, 2)
-        self.assertIn("validation unavailable", error)
+        self.assertIn("Jev request failed", error)
 
     def test_http_redirect_blocks_without_following_the_location(self):
         response = subprocess.CompletedProcess([], 0,
@@ -66,7 +66,7 @@ class CommitAttributionTests(unittest.TestCase):
         with patch.object(JevTransport, "run", return_value=response):
             status, error, _ = self.invoke('git commit -m "fix"')
         self.assertEqual(status, 2)
-        self.assertIn("validation unavailable", error)
+        self.assertIn("Jev returned an unsuccessful HTTP status", error)
 
     def test_blocks_when_jev_reports_attribution_at_the_threshold(self):
         status, error, _ = self.invoke('git commit -m "Co-Authored-By: Claude <noreply@anthropic.com>"', 0.5)
@@ -80,6 +80,92 @@ class CommitAttributionTests(unittest.TestCase):
     def test_non_commit_commands_need_no_key_or_network(self):
         status, error, requests = self.invoke("git status", key="")
         self.assertEqual((status, error, requests), (0, "", []))
+
+    def test_heredoc_commit_reaches_jev_with_the_complete_message(self):
+        command = "git commit -F - <<'EOF_MSG'\nfix: user's navigation\nEOF_MSG\n"
+        status, error, requests = self.invoke(command, 0.1)
+        self.assertEqual((status, error), (0, ""))
+        self.assertEqual(self.body(requests[0])["state"]["shell_command"], command)
+        self.assertEqual(self.body(requests[0])["state"]["message_sources"],
+                         ["fix: user's navigation\n"])
+
+    def test_attribution_in_a_tab_stripped_heredoc_is_blocked(self):
+        command = 'git commit --file=- <<-"MSG"\n\tCo-Authored-By: Someone\n\tMSG\n'
+        status, error, requests = self.invoke(command)
+        self.assertEqual(status, 2)
+        self.assertIn("remove co-author credits", error)
+        self.assertEqual(self.body(requests[0])["state"]["message_sources"],
+                         ["Co-Authored-By: Someone\n"])
+
+    def test_issue_body_quoting_a_commit_needs_no_key_or_network(self):
+        command = 'gh issue create --body "Example: git commit -F -"'
+        self.assertEqual(self.invoke(command, key=""), (0, "", []))
+
+    def test_file_writing_heredoc_with_a_commit_example_is_not_a_commit(self):
+        command = "cat > notes <<'DOC'\ngit commit -F - <<'MSG'\nuser's example\nMSG\nDOC\n"
+        self.assertEqual(self.invoke(command, key=""), (0, "", []))
+
+    def test_quoted_shell_operators_do_not_turn_arguments_into_commands(self):
+        self.assertEqual(self.invoke("echo ';' git commit -F -", key=""), (0, "", []))
+
+    def test_git_log_searching_for_commit_is_not_a_commit(self):
+        self.assertEqual(self.invoke("git log --grep commit", key=""), (0, "", []))
+
+    def test_git_help_for_commit_is_not_a_commit(self):
+        self.assertEqual(self.invoke("git --help commit", key=""), (0, "", []))
+
+    def test_a_commit_after_another_commands_heredoc_is_still_checked(self):
+        command = "cat <<'DOC'\ngit commit -F missing\nDOC\ngit commit -m fix"
+        status, error, requests = self.invoke(command)
+        self.assertEqual(status, 2)
+        self.assertIn("remove co-author credits", error)
+        self.assertEqual(len(requests), 1)
+
+    def test_message_arguments_are_not_reinterpreted_as_file_options(self):
+        status, error, requests = self.invoke("git commit -m '-F' -m 'fix'", 0.1)
+        self.assertEqual((status, error), (0, ""))
+        self.assertEqual(self.body(requests[0])["state"]["message_sources"], [])
+
+    def test_stdin_without_a_heredoc_reports_how_to_supply_the_message(self):
+        status, error, requests = self.invoke("git commit -F -")
+        self.assertEqual(status, 2)
+        self.assertIn("stdin message source (-F -) has no heredoc", error)
+        self.assertIn("pass the message with -m or a file", error)
+        self.assertEqual(requests, [])
+
+    def test_dynamic_sources_report_the_reason_without_echoing_the_value(self):
+        status, error, requests = self.invoke('git commit -F "$PRIVATE_MESSAGE_PATH"')
+        self.assertEqual(status, 2)
+        self.assertIn("dynamic message source", error)
+        self.assertNotIn("PRIVATE_MESSAGE_PATH", error)
+        self.assertEqual(requests, [])
+
+    def test_stderr_heredoc_does_not_supply_the_commit_message(self):
+        status, error, requests = self.invoke("git commit -F - 2<<MSG\nnot stdin\nMSG\n")
+        self.assertEqual(status, 2)
+        self.assertIn("stdin message source (-F -) has no heredoc", error)
+        self.assertEqual(requests, [])
+
+    def test_later_stdin_redirection_overrides_a_heredoc(self):
+        command = "git commit -F - <<MSG <other-input\nnot stdin\nMSG\n"
+        status, error, requests = self.invoke(command)
+        self.assertEqual(status, 2)
+        self.assertIn("stdin message source (-F -) has no heredoc", error)
+        self.assertEqual(requests, [])
+
+    def test_unterminated_commit_heredoc_reports_the_delimiter_problem(self):
+        status, error, requests = self.invoke("git commit -F - <<MSG\nfix\n")
+        self.assertEqual(status, 2)
+        self.assertIn("unterminated heredoc", error)
+        self.assertEqual(requests, [])
+
+    def test_git_directory_options_on_other_commands_do_not_change_message_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "message").write_text("fix")
+            status, error, requests = self.invoke(
+                "git -C elsewhere status && git commit -Fmessage", 0.1, cwd=directory)
+        self.assertEqual((status, error), (0, ""))
+        self.assertEqual(self.body(requests[0])["state"]["message_sources"], ["fix"])
 
     def test_missing_key_blocks_commits_without_sending_a_request(self):
         status, error, requests = self.invoke('git commit -m "fix"', key="")
@@ -107,7 +193,7 @@ class CommitAttributionTests(unittest.TestCase):
     def test_invalid_api_decision_blocks_instead_of_approving(self):
         status, error, _ = self.invoke('git commit -m "fix"', "false")
         self.assertEqual(status, 2)
-        self.assertIn("validation unavailable", error)
+        self.assertIn("Jev returned an invalid decision", error)
 
     def test_passes_the_key_as_a_bearer_header_and_command_as_state(self):
         command = 'git commit -m "Made-with: Cursor"'
@@ -137,14 +223,14 @@ class CommitAttributionTests(unittest.TestCase):
     def test_unreadable_message_file_blocks_before_network(self):
         status, error, requests = self.invoke("git commit -F /does-not-exist/commit-message")
         self.assertEqual(status, 2)
-        self.assertIn("validation unavailable", error)
+        self.assertIn("cannot read message file", error)
         self.assertEqual(requests, [])
 
     def test_network_failure_blocks_without_disclosing_the_key(self):
         with patch.object(JevTransport, "run", side_effect=OSError("test-key")):
             status, error, _ = self.invoke('git commit -m "fix"')
         self.assertEqual(status, 2)
-        self.assertIn("validation unavailable", error)
+        self.assertIn("Jev request could not run or timed out", error)
         self.assertNotIn("test-key", error)
 
 

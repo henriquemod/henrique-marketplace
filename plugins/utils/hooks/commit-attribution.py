@@ -31,19 +31,128 @@ class CannotCheck(Exception):
     pass
 
 
+SHELL_TOKEN = re.compile(
+    r"(?P<space>[ \t\r]+|\\\n)|(?P<comment>\#[^\n]*)|"
+    r"(?P<operator><<<|<<-|<<|>>|&&|\|\||[;&|()<>\n])|"
+    r'''(?P<word>(?:\\[\s\S]|"(?:\\[\s\S]|[^"\\])*"|'[^']*'|[^\s\\'";&|()<>])+)'''
+)
+
+
+def shell_commands(command):
+    commands = []
+    current = {"tokens": [], "stdin": None}
+    pending = []
+    redirect = None
+    descriptor = None
+    word_end = None
+    position = 0
+    while position < len(command):
+        match = SHELL_TOKEN.match(command, position)
+        if not match:
+            raise CannotCheck("cannot parse command quoting; use the Git commit-msg hook")
+        position = match.end()
+        if match.lastgroup in ("space", "comment"):
+            continue
+        raw = match.group()
+        if match.lastgroup == "word":
+            value = shlex.split(raw)[0]
+            if redirect in ("<<", "<<-"):
+                marker = object()
+                pending.append((current, value, redirect == "<<-", marker))
+                if descriptor == "0":
+                    current["stdin"] = marker
+            elif redirect is None:
+                current["tokens"].append(value)
+                word_end = position
+            redirect = None
+        elif raw in ("<", ">", ">>", "<<<", "<<", "<<-"):
+            descriptor = "0" if raw.startswith("<") else "1"
+            if word_end == match.start() and current["tokens"][-1].isdigit():
+                descriptor = current["tokens"].pop()
+            if descriptor == "0":
+                current["stdin"] = None
+            redirect = raw
+        else:
+            commands.append(current)
+            current = {"tokens": [], "stdin": None}
+            redirect = None
+            word_end = None
+            if raw == "\n":
+                for target, delimiter, strip_tabs, marker in pending:
+                    body = []
+                    while position < len(command):
+                        end = command.find("\n", position)
+                        end = len(command) if end < 0 else end + 1
+                        line = command[position:end]
+                        position = end
+                        if strip_tabs:
+                            line = line.lstrip("\t")
+                        if line.rstrip("\n") == delimiter:
+                            break
+                        body.append(line)
+                    else:
+                        raise CannotCheck("unterminated heredoc; close the message delimiter")
+                    if target["stdin"] is marker:
+                        target["stdin"] = "".join(body)
+                pending = []
+    if pending:
+        raise CannotCheck("heredoc has no body; pass the message with -m or a file")
+    commands.append(current)
+    return commands
+
+
+def git_commit_args(tokens, cwd):
+    index = 0
+    while index < len(tokens) and re.match(r"\w+=", tokens[index]):
+        index += 1
+    if index < len(tokens) and tokens[index] in ("env", "command", "exec"):
+        index += 1
+        while index < len(tokens) and (tokens[index] == "--" or re.match(r"\w+=", tokens[index])):
+            index += 1
+    if index >= len(tokens) or Path(tokens[index]).name != "git":
+        return None, cwd
+    index += 1
+    while index < len(tokens):
+        token = tokens[index]
+        if token in ("--help", "--version", "--html-path", "--man-path", "--info-path", "--exec-path"):
+            return None, cwd
+        if not token.startswith("-"):
+            return (tokens[index + 1:] if token == "commit" else None), cwd
+        if token in ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"):
+            if index + 1 >= len(tokens):
+                return None, cwd
+            if token == "-C":
+                cwd /= tokens[index + 1]
+            index += 2
+        else:
+            if token.startswith("-C"):
+                cwd /= token[2:]
+            index += 1
+    return None, cwd
+
+
 def read_message(path):
-    with open(path, "rb") as source:
-        data = source.read(MAX_BYTES + 1)
+    try:
+        with open(path, "rb") as source:
+            data = source.read(MAX_BYTES + 1)
+    except OSError:
+        raise CannotCheck("cannot read message file; pass a readable file") from None
     if len(data) > MAX_BYTES:
         raise CannotCheck("message exceeds 128 KiB")
-    return data.decode("utf-8")
+    try:
+        return data.decode("utf-8")
+    except UnicodeError:
+        raise CannotCheck("message file is not UTF-8") from None
 
 
 def git_message(cwd, revision):
-    result = subprocess.run(
-        ["git", "log", "-1", "--format=%B", revision, "--"], cwd=cwd,
-        capture_output=True, text=True, timeout=3,
-    )
+    try:
+        result = subprocess.run(
+            ["git", "log", "-1", "--format=%B", revision, "--"], cwd=cwd,
+            capture_output=True, text=True, timeout=3,
+        )
+    except (OSError, subprocess.SubprocessError):
+        raise CannotCheck("cannot read reused commit message; check Git and the revision") from None
     if result.returncode:
         raise CannotCheck("cannot read reused commit message")
     return result.stdout
@@ -58,44 +167,55 @@ def proposed_commit(payload):
         command = shlex.join(command)
     if not isinstance(command, str):
         return None
-    # This is an applicability filter, not a shell interpreter. Never execute input.
-    if not re.search(r"\bgit\b[^\n]*\bcommit\b", command):
-        return None
-    if len(command.encode()) > MAX_BYTES:
-        raise CannotCheck("command exceeds 128 KiB")
     cwd = Path(payload.get("cwd") or os.getcwd())
     state = {"shell_command": command, "message_sources": []}
-    try:
-        tokens = shlex.split(command)
-    except ValueError:
-        raise CannotCheck("cannot parse command quoting; use the Git commit-msg hook")
-    for index, token in enumerate(tokens):
-        if token == "-C" and index + 1 < len(tokens) and "commit" not in tokens[:index]:
-            cwd = cwd / tokens[index + 1]
-        if token == "cd" and index + 1 < len(tokens):
-            cwd = cwd / tokens[index + 1]
-        if "commit" not in tokens[:index]:
+    found = False
+    for shell_command in shell_commands(command):
+        words = shell_command["tokens"]
+        if len(words) == 2 and words[0] == "cd":
+            cwd /= words[1]
             continue
-        kind, value = None, None
-        for flag, source in (("--file", "file"), ("--reuse-message", "revision"),
-                             ("--reedit-message", "revision")):
-            if token.startswith(flag + "="):
-                kind, value = source, token[len(flag) + 1:]
-            elif token == flag and index + 1 < len(tokens):
-                kind, value = source, tokens[index + 1]
-        if token in ("-F", "-C", "-c") and index + 1 < len(tokens):
-            kind = "file" if token == "-F" else "revision"
-            value = tokens[index + 1]
-        elif token.startswith("-F") and len(token) > 2:
-            kind, value = "file", token[2:]
-        if kind:
-            if value == "-" or any(char in value for char in "$`~"):
-                raise CannotCheck("dynamic message source; use the Git commit-msg hook")
-            text = read_message(cwd / value) if kind == "file" else git_message(cwd, value)
-            state["message_sources"].append(text)
-    if "--amend" in tokens and "--no-edit" in tokens:
-        state["message_sources"].append(git_message(cwd, "HEAD"))
-    return state
+        tokens, git_cwd = git_commit_args(words, cwd)
+        if tokens is None:
+            continue
+        found = True
+        if len(command.encode()) > MAX_BYTES:
+            raise CannotCheck("command exceeds 128 KiB")
+        index = 0
+        flags = set()
+        sources = {"--file": "file", "-F": "file", "--reuse-message": "revision",
+                   "--reedit-message": "revision", "-C": "revision", "-c": "revision"}
+        values = {"-m", "--message", "--author", "--date", "--cleanup", "-t", "--template"}
+        while index < len(tokens):
+            token = tokens[index]
+            if token == "--":
+                break
+            flag, equals, value = token.partition("=")
+            if token[:2] in ("-F", "-C", "-c") and len(token) > 2:
+                flag, equals, value = token[:2], True, token[2:]
+            kind = sources.get(flag)
+            if kind or flag in values:
+                if not equals:
+                    index += 1
+                    if index >= len(tokens):
+                        raise CannotCheck("missing commit option value")
+                    value = tokens[index]
+                if kind:
+                    if kind == "file" and value == "-":
+                        if shell_command["stdin"] is None:
+                            raise CannotCheck("stdin message source (-F -) has no heredoc; pass the message with -m or a file")
+                        text = shell_command["stdin"]
+                    else:
+                        if any(char in value for char in "$`~"):
+                            raise CannotCheck("dynamic message source; pass the message with -m or a file, or use the Git commit-msg hook")
+                        text = read_message(git_cwd / value) if kind == "file" else git_message(git_cwd, value)
+                    state["message_sources"].append(text)
+            else:
+                flags.add(token)
+            index += 1
+        if "--amend" in flags and "--no-edit" in flags:
+            state["message_sources"].append(git_message(git_cwd, "HEAD"))
+    return state if found else None
 
 
 def shell_key():
@@ -132,20 +252,26 @@ def classify(state):
         raise CannotCheck("invalid API key")
     # Native macOS curl uses system trust. -q ignores user curlrc settings.
     # Send the credential on stdin so it never appears in process arguments.
-    result = subprocess.run(
-        [curl, "-q", "--silent", "--show-error", "--fail",
-         "--proto", "=https", "--connect-timeout", "5", "--max-time", "8",
-         "--request", "POST", "--header", "@-", "--data-binary", body.decode(),
-         "--write-out", "\n%{http_code}", ENDPOINT],
-        input="Authorization: Bearer " + key + "\nContent-Type: application/json\n",
-        capture_output=True, text=True, timeout=10,
-    )
+    try:
+        result = subprocess.run(
+            [curl, "-q", "--silent", "--show-error", "--fail",
+             "--proto", "=https", "--connect-timeout", "5", "--max-time", "8",
+             "--request", "POST", "--header", "@-", "--data-binary", body.decode(),
+             "--write-out", "\n%{http_code}", ENDPOINT],
+            input="Authorization: Bearer " + key + "\nContent-Type: application/json\n",
+            capture_output=True, text=True, timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        raise CannotCheck("Jev request could not run or timed out; check curl and network") from None
     if result.returncode:
         raise CannotCheck("Jev request failed")
     response, _, status = result.stdout.rpartition("\n")
     if status != "200":
         raise CannotCheck("Jev returned an unsuccessful HTTP status")
-    answer = json.loads(response)["answers"]["attribution"]["noul"]
+    try:
+        answer = json.loads(response)["answers"]["attribution"]["noul"]
+    except (ValueError, KeyError, TypeError):
+        raise CannotCheck("Jev returned a malformed decision response") from None
     if isinstance(answer, bool) or not isinstance(answer, (float, int)):
         raise CannotCheck("Jev returned an invalid decision")
     if not math.isfinite(answer) or not 0 <= answer <= 1:
@@ -167,9 +293,12 @@ def main():
             print("Commit blocked: remove co-author credits, AI attribution and session links, then retry.", file=sys.stderr)
             return 2
         return 0
-    except (CannotCheck, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+    except CannotCheck as error:
+        print(f"Commit blocked: attribution validation unavailable: {error}.", file=sys.stderr)
+        return 2
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
         # Never print the request, key, message, or remote response on failure.
-        print("Commit blocked: attribution validation unavailable. Check JEV_API, network and message sources; no commit was approved.", file=sys.stderr)
+        print("Commit blocked: attribution validation unavailable: invalid hook input or unreadable message source.", file=sys.stderr)
         return 2
 
 

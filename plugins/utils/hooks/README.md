@@ -27,7 +27,9 @@ Git hooks can be bypassed with `--no-verify`. Later hooks or provider-side chang
 
 ## Scope of the early check
 
-The applicability filter recognizes shell text containing `git` followed by `commit`. Jev judges the proposed attribution, rather than a fixed list of provider patterns. Static `-F` / `--file` sources, `-C` / `-c` / `--reuse-message` / `--reedit-message` sources, and `--amend --no-edit` messages are included. The checker respects the payload's working directory and simple `git -C` or `cd` paths. It never executes the submitted shell command.
+The applicability filter checks command words for the `git commit` subcommand, including simple command chains. Commit examples inside quoted arguments, comments, or another command's heredoc do not trigger it. Jev judges the proposed attribution, rather than a fixed list of provider patterns. Static `-F` / `--file` sources, `-C` / `-c` / `--reuse-message` / `--reedit-message` sources, and `--amend --no-edit` messages are included. The checker respects the payload's working directory and simple `git -C` or `cd` paths. It never executes the submitted shell command.
+
+`-F -` and `--file=-` are supported when a heredoc supplies the commit's standard input. Quoted delimiters and tab-stripping `<<-` work, and the complete command and message body reach Jev. Piped or otherwise unknown stdin is refused; pass the message with `-m` or a file instead. Refusals name the cause, such as a missing heredoc, dynamic source, missing key, unreadable file, or failed Jev request. Error output does not include keys, message contents, paths, or remote response bodies.
 
 This is not a shell interpreter. Aliases, wrapper scripts, dynamically generated messages, complex directory changes, interactive editors, and later provider injection are not fully inspectable before execution. Unreadable or dynamic file references block early; use the Git hook for final-message checks. Pi has no hook adapter in this repository. Cursor does not load this Claude-style hook manifest, so use the Git entry point there.
 
