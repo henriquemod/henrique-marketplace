@@ -2,14 +2,13 @@
 
 Keeps code comments earning their lines.
 
-An agent writing code writes comments at a rate no human would, and every one of them becomes context the next agent reads and imitates. The loop ends in a codebase that is more commentary than code. This plugin breaks the loop at three points: before a comment is written, immediately after, and long after it merged.
+An agent writing code writes comments at a rate no human would, and every one of them becomes context the next agent reads and imitates. The loop ends in a codebase that is more commentary than code. This plugin breaks the loop at two points: before a comment is written, and long after it merged.
 
 ## What it does
 
 | Piece | When | What |
 | --- | --- | --- |
 | `PreToolUse` hook | Once per session, just before the first `Write`/`Edit` | Injects a short rule plus a pointer to the full standard. A session that only reads, runs tests or answers questions never sees it |
-| `Stop` / `SubagentStop` hook | Only on turns whose own edits added comment lines | Blocks the turn, forces keep/rewrite/delete, then requires a proxy close: original outcome + comment lines + pending user actions. Silent otherwise |
 | `/comment-review` | On demand | Reviews the comments in a diff, branch, PR, or path. Findings only |
 | `/comment-audit` | On demand | Repo-wide sweep for comment debt, ranked by cost to a future reader |
 
@@ -37,27 +36,9 @@ Allowed: identifiers in the code · Jira ticket IDs · GitHub issue and PR links
 /plugin install comment-guardrails@henrique-plugins
 ```
 
-Requires `sh`, `git` and `grep`. The hooks no-op outside a git repository.
+Requires `sh`.
 
-## How the Stop gate decides
-
-The gate only ever looks at files Claude edited through `Write`/`Edit` this session. Each one is recorded *before* the edit lands, together with the comment count it already carried, so the gate compares a file against its own pre-edit state. Only a net increase across those files triggers a review.
-
-Everything else in the tree is invisible to it by construction: a dirty checkout, artifacts a test run left behind, a parallel session in the same repo, a branch switch. That is the fix for the old behaviour, where any of those could fire the gate in a session that changed nothing.
-
-Prose/config paths are excluded (`*.md`, `*.mdx`, `*.markdown`, `*.txt`, `*.yaml`, `*.yml`, `*.rst`, `*.adoc`, `*.json`, `*.env`, `*.env.*`, `*.lock`): their `#` / `*` / `<!--` markers match the same patterns as real comments and would otherwise fire on every spec or config edit.
-
-**Blind spot:** files written through `Bash` (heredocs, `sed -i`, generators) are never recorded, so they are never gated. Deliberate — that is the price of no false positives.
-
-Two independent loop guards, because a Stop hook that blocks forever burns a session: the `stop_hook_active` flag, and a marker that stores the count at block time so a continuation that adds still more comments cannot silently raise the baseline.
-
-When the gate fires, the forced continuation must end with a **proxy close** — a short outcome of the original task, the comment verdicts, and any pending user actions — so the user does not have to scroll up past the review.
-
-The count is a gate signal, not a linter. A false positive costs one extra review pass.
-
-Hooks target Claude Code events (`SessionStart`, `PreToolUse`, `Stop`, `SubagentStop`). `SessionStart` only fixes the base commit and clears state; it injects nothing. Skills still load wherever the host discovers them.
-
-`sh hooks/cg-count-check.sh` runs the gate's self-check against a throwaway repo.
+Hooks target Claude Code events (`SessionStart`, `PreToolUse`). `SessionStart` only clears the once-per-session marker; it injects nothing. Prose/config edits (`*.md`, `*.yaml`, `*.json`, `*.env` and similar) do not trigger the standard. Skills still load wherever the host discovers them.
 
 ## Interoperation
 

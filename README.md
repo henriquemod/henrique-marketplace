@@ -153,7 +153,7 @@ Claude Code and Codex cache a plugin by its `plugin.json` version. Content pushe
 - **[debloat](./plugins/debloat)**: finds tests that cost more than they protect, and backs every deletion with evidence. Depends on `engineer` and `px-cover`.
   - `php-test [branch|repo|path]`: audits a PHPUnit suite. `scripts/audit.py` scans every test method through `nikic/php-parser` for dead, skipped, assertion-free, mock-only, status-only, framework-structure and templated tests, and ranks them by the sampled low-value rate times JUnit seconds. `scripts/redundancy.py` lists coverage-subsumed cases and runs Infection with chosen tests left out, to show the mutants only they kill. Reports only; `branch` (the default) is the admission check for the tests a PR adds. Calibrated on `px-torre-core`.
 - **[comment-guardrails](./plugins/comment-guardrails)**: keeps code comments earning their lines.
-  - A session-start hook that resets state, a pre-edit hook that injects the comment standard before the first edit, and a stop hook that reviews every comment written.
+  - A session-start hook that resets state and a pre-edit hook that injects the comment standard before the first edit.
   - `comment-review`: judges the comments in a diff, branch or PR.
   - `comment-audit`: repo-wide sweep for comment debt, ranked by cost to a future reader.
 - **[spec-guard](./plugins/spec-guard)**: blocks a `git push` whose new commits carry spec-driven scratch files. Commit them freely; they never reach the PR.
@@ -232,7 +232,7 @@ plugins/
       php-test/                         # the audit; scripts/ hold the scan, the ranking and the leave-out runs
   comment-guardrails/
     .claude-plugin/plugin.json
-    hooks/                              # session-start + pre-edit + stop gate
+    hooks/                              # session-start + pre-edit
     standards/                          # the comment standard itself
     skills/
       comment-review/

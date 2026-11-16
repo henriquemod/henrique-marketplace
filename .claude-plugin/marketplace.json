@@ -18,7 +18,7 @@
     {
       "name": "comment-guardrails",
       "source": "./plugins/comment-guardrails",
-      "description": "Keeps code comments earning their lines — a standard at session start, a forced review of every comment written, and no references that dangle after merge"
+      "description": "Keeps code comments earning their lines — a standard before the first edit and no references that dangle after merge"
     },
     {
       "name": "engineer",

@@ -1,5 +1,5 @@
 {
-  "description": "Injects the comment standard before the first file edit, and forces a comment review on any turn whose own edits added comments.",
+  "description": "Injects the comment standard before the first file edit.",
   "hooks": {
     "SessionStart": [
       {
@@ -22,32 +22,6 @@
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/pre-edit.sh\"",
             "timeout": 10,
             "statusMessage": "Loading comment standard..."
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/comment-gate.sh\"",
-            "timeout": 10,
-            "statusMessage": "Checking comments..."
-          }
-        ]
-      }
-    ],
-    "SubagentStop": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/comment-gate.sh\"",
-            "timeout": 10,
-            "statusMessage": "Checking comments..."
           }
         ]
       }

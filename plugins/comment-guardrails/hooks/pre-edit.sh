@@ -1,8 +1,7 @@
 #!/bin/sh
-# comment-guardrails — PreToolUse(Write|Edit): record the file about to change
-# with its pre-edit comment count, and inject the standard once per session,
-# just before the first file is written. A session that never edits a file
-# never sees the rule and never meets the gate.
+# comment-guardrails — PreToolUse(Write|Edit): inject the standard once per
+# session, just before the first source file is written. A session that never
+# edits source never sees the rule.
 
 . "$(dirname "$0")/cg-lib.sh"
 
@@ -16,7 +15,7 @@ f=$(printf '%s' "$input" | sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\([^
 [ -n "$f" ] || f=$(printf '%s' "$input" | grep -oE '\*\*\* (Add|Update) File: [^"\\]+' | sed 's/^.*File: //')
 [ -n "$f" ] || exit 0
 
-touched=$(printf '%s\n' "$f" | while IFS= read -r path; do cg_is_prose "$path" || { cg_touch "$path"; echo x; }; done)
+touched=$(printf '%s\n' "$f" | while IFS= read -r path; do cg_is_prose "$path" || echo x; done)
 [ -n "$touched" ] || exit 0
 
 [ -f "$STATE.rule" ] && exit 0
