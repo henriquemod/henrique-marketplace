@@ -16,7 +16,7 @@ Upstream remains the source of truth. This plugin is the copy that ships with `h
 | `creation` | `skill-architect` | Structured conversation for designing a new skill from scratch. |
 | `creation` | `subagent-creator` | Agent-agnostic guide for writing specialized subagents (verifier, debugger, orchestrator). |
 | `development` | `tlc-spec-driven` | Specify → Design → Tasks → Execute, auto-sized by complexity. Ships Python gates for spec/tasks/commit/state validation. |
-| `development` | `tlc-spec-lean` | Plan → Checks → Build → Verify. One human-reviewed plan, proof-backed checks, no task list, independent Verifier. Leaner sibling of `tlc-spec-driven`. |
+| `development` | `tlc-spec-lean` | Plan → Build → Review. One human-reviewed plan, vertical slices committed one at a time, one review by a fresh sub-agent and one fix pass. Leaner sibling of `tlc-spec-driven`. |
 | `performance` | `perf-web-optimization` | Bundle size, images, caching, lazy loading, Time to Interactive. |
 | `quality` | `pr-review` | Reviews a GitHub PR with six parallel agents, posts inline comments plus one summary via `gh`. |
 | `quality` | `web-quality-audit` | Performance, accessibility, SEO, and best practices in one Lighthouse-shaped review. |
