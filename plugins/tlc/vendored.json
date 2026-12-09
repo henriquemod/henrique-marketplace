@@ -12,11 +12,11 @@
     },
     "domain-analysis": {
       "version": "unknown",
-      "contentHash": "5914beeaf1aa1fe57cd95cf0afb60ee1cccc58eedaddd123a43cad32d6a70077",
+      "contentHash": "3ff1ea3c0cfe2bfa722fff9da8efe6da9a06f95dfa7df493145ad7d9193b7209",
       "path": "(architecture)/domain-analysis",
       "author": "unknown",
       "license": null,
-      "vendoredAt": "2026-08-10"
+      "vendoredAt": "2026-12-09"
     },
     "legacy-migration-planner": {
       "version": "1.0.0",
@@ -107,12 +107,12 @@
       "vendoredAt": "2026-08-22"
     },
     "tlc-spec-lean": {
-      "version": "3.2.0",
-      "contentHash": "788382a643dcb946c6062764e7a5af73995aaf2724357b1c478fa494b1723262",
+      "version": "3.3.0",
+      "contentHash": "3184ffc056bd9788e8aaac7edd2495ab948ad7b21aa3d48487eb83dd1ed68f27",
       "path": "(development)/tlc-spec-lean",
       "author": "Tech Leads Club - github.com/tech-leads-club",
       "license": "CC-BY-4.0",
-      "vendoredAt": "2026-11-20"
+      "vendoredAt": "2026-12-09"
     }
   }
 }
