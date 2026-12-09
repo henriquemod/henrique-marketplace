@@ -8,6 +8,9 @@
 //   Stop / SubagentStop {"decision":"block"} → the reason goes back as the next prompt
 // The plugin roots are the symlinks `hp install` leaves in
 // <opencode config>/skills/henrique-plugins/, which OpenCode also scans for skills.
+//
+// OpenCode 2 loads plugins as { id, setup(ctx) }; OpenCode 1 calls the exported
+// function with { client, directory }. Both entries share the hook logic below.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
@@ -22,6 +25,7 @@ const ROOTS_DIR = path.join(CONFIG_DIR, "skills", "henrique-plugins");
 // Hook matchers are written against Claude Code tool names.
 const TOOL_NAMES = {
   bash: "Bash",
+  shell: "Bash",
   write: "Write",
   edit: "Edit",
   patch: "Edit",
@@ -92,18 +96,29 @@ function runHooks(plugins, event, value, payload, cwd) {
   return out;
 }
 
-export default async ({ client, directory }) => {
-  const plugins = loadPlugins();
+// Per-session state: the cwd and parent the session events report, and the
+// context each hook event added.
+function sessionStore(directory) {
   const sessions = new Map();
-  const state = (id) => {
+  return (id) => {
     if (!sessions.has(id)) {
       sessions.set(id, { cwd: directory, parent: null, start: null, prompt: [], tools: [], stopActive: false });
     }
     return sessions.get(id);
   };
-  const add = (list, texts) => {
-    for (const text of texts) if (!list.includes(text)) list.push(text);
-  };
+}
+
+const add = (list, texts) => {
+  for (const text of texts) if (!list.includes(text)) list.push(text);
+};
+
+const shortName = (tool) => TOOL_NAMES[tool] || tool.replace(/^\w/, (c) => c.toUpperCase());
+
+// The OpenCode 1 hook object. 2.x calls this too, through server(), when the
+// default export keeps the V1 function.
+async function v1Hooks({ client, directory }) {
+  const plugins = loadPlugins();
+  const state = sessionStore(directory);
 
   return {
     "experimental.chat.system.transform": async (input, output) => {
@@ -130,7 +145,7 @@ export default async ({ client, directory }) => {
     },
 
     "tool.execute.before": async (input, output) => {
-      const name = TOOL_NAMES[input.tool] || input.tool.replace(/^\w/, (c) => c.toUpperCase());
+      const name = shortName(input.tool);
       const args = output.args || {};
       const s = state(input.sessionID);
       const r = runHooks(
@@ -170,4 +185,96 @@ export default async ({ client, directory }) => {
       if (r.block) client.session.prompt({ path: { id }, body: { parts: [{ type: "text", text: r.block }] } }).catch(() => {});
     },
   };
-};
+}
+
+// The OpenCode 2 setup. The hook callbacks are the 1.x ones reshaped:
+//   context  = experimental.chat.system.transform (before every model request)
+//   prompt   = chat.message (once per turn, at admission)
+//   execute.before = tool.execute.before
+//   event.subscribe = event
+async function setup(ctx) {
+  const plugins = loadPlugins();
+  const directory = ctx.location?.directory;
+  const state = sessionStore(directory);
+  // ctx.location is the plugin's load directory, not each session's, so take
+  // the directory and parent from the session events when they arrive.
+  const track = (data) => {
+    const id = data?.sessionID || data?.info?.id;
+    if (!id) return null;
+    const s = state(id);
+    s.cwd = data.info?.directory || data.location?.directory || s.cwd;
+    // An event without info says nothing about the parent; keep what we know.
+    if (data.info) s.parent = data.info.parentID || null;
+    return s;
+  };
+
+  await ctx.session.hook("context", (event) => {
+    const s = state(event.sessionID);
+    if (!s.start) {
+      s.start = [];
+      if (!s.parent) add(s.start, runHooks(plugins, "SessionStart", "startup", { session_id: event.sessionID, source: "startup" }, s.cwd).context);
+    }
+    event.system.push(...[...s.start, ...s.tools, ...s.prompt].map((text) => ({ type: "text", text })));
+  });
+
+  await ctx.session.hook("prompt", (event) => {
+    const text = [event.prompt?.text, ...(event.prompt?.files || []).map((file) => file.uri)].filter(Boolean).join("\n");
+    if (!text) return;
+    const s = state(event.sessionID);
+    const r = runHooks(plugins, "UserPromptSubmit", "*", { session_id: event.sessionID, user_prompt: text, prompt: text }, s.cwd);
+    // This turn's routing replaces the last turn's; SessionStart and tool context stay.
+    s.prompt = r.context;
+  });
+
+  await ctx.tool.hook("execute.before", (event) => {
+    const name = shortName(event.tool);
+    const args = event.input || {};
+    const s = state(event.sessionID);
+    const r = runHooks(
+      plugins,
+      "PreToolUse",
+      name,
+      {
+        session_id: event.sessionID,
+        tool_name: name,
+        tool_use_id: event.id,
+        tool_input: args.path ? { ...args, file_path: args.path } : args,
+      },
+      s.cwd,
+    );
+    add(s.tools, r.context);
+    if (r.block) throw new Error(r.block);
+  });
+
+  const controller = new AbortController();
+  const consume = async () => {
+    for await (const event of ctx.event.subscribe({ signal: controller.signal })) {
+      if (controller.signal.aborted) return;
+      if (event.type === "session.created" || event.type === "session.updated") {
+        track(event.data);
+        continue;
+      }
+      if (event.type !== "session.idle") continue;
+      onIdle(event.data?.sessionID);
+    }
+  };
+  const onIdle = (id) => {
+    if (!id) return;
+    const s = state(id);
+    // ponytail: session.idle also follows an abort or an error, so a blocking
+    // Stop hook resumes those too; filter on session status if that ever bites.
+    const r = runHooks(plugins, s.parent ? "SubagentStop" : "Stop", "*", { session_id: id, stop_hook_active: s.stopActive }, s.cwd);
+    s.stopActive = Boolean(r.block);
+    // Not awaited: the follow-up turn must not stall every other session's events.
+    if (r.block) ctx.session.prompt({ sessionID: id, prompt: { text: r.block } }).catch(() => {});
+  };
+  // The subscription lives until OpenCode disposes the plugin.
+  consume().catch((error) => {
+    if (!controller.signal.aborted) console.warn("[henrique-plugins] event subscription failed:", error.message);
+  });
+
+  return () => controller.abort();
+}
+
+// OpenCode 1.18.29 reads server(); 2 reads id + setup and ignores server().
+export default { id: "henrique-plugins", setup, server: v1Hooks };
