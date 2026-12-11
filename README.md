@@ -157,13 +157,13 @@ Claude Code and Codex cache a plugin by its `plugin.json` version. Content pushe
   - `comment-review`: judges the comments in a diff, branch or PR.
   - `comment-audit`: repo-wide sweep for comment debt, ranked by cost to a future reader.
 - **[spec-guard](./plugins/spec-guard)**: blocks a `git push` whose new commits carry spec-driven scratch files. Commit them freely; they never reach the PR.
-- **[tlc](./plugins/tlc)**: 13 skills vendored from [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills), grouped by upstream category. Third-party, mixed licenses, not MIT. See [LICENSE](./LICENSE).
+- **[tlc](./plugins/tlc)**: 14 skills vendored from [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills), grouped by upstream category. Third-party, mixed licenses, not MIT. See [LICENSE](./LICENSE).
   - `architecture`: `domain-analysis`, `modular-decomposition`, `modular-design-principles`, `legacy-migration-planner`, `react-composition-patterns`.
-  - `development`: `tlc-spec-driven`, Spec, Design, Tasks, Execute with Python validation gates.
-  - `quality`, `performance`: `pr-review`, `web-quality-audit`, `perf-web-optimization`.
+  - `development`: `tlc-spec-driven` (Specify, Design, Tasks, Execute with Python validation gates) and `tlc-spec-lean` (Plan, Build, Review).
+  - `quality`, `performance`: `the-judge`, `web-quality-audit`, `perf-web-optimization`.
   - `creation`, `tooling`, `web-automation`: `skill-architect`, `subagent-creator`, `mermaid-studio`, `playwright-skill`.
   - The category is a folder, not a namespace. Skills are still invoked as `/tlc:<skill>`.
-  - TLC's `pr-review` posts inline comments via `gh`. `engineer`'s `pr-review-principles` triages the review on your own PR. Different jobs, similar trigger.
+  - TLC's `the-judge` reviews a PR and posts one consolidated GitHub review with inline comments via `gh`. `engineer`'s `pr-review-principles` triages the review on your own PR. Different jobs, similar trigger.
   - See the [plugin README](./plugins/tlc/README.md) for per-skill notes.
   - Add or update with `python3 scripts/vendor-tlc.py`. It bumps the plugin's patch version so `hp sync` reaches other machines.
 
@@ -243,7 +243,7 @@ plugins/
   tlc/
     .claude-plugin/plugin.json          # names each category; a path is scanned one level deep
     vendored.json                       # pins (version + contentHash + license)
-    skills/                             # 13 skills, grouped by upstream category
+    skills/                             # 14 skills, grouped by upstream category
 scripts/
   vendor-tlc.py                         # add / update / status vs TLC registry
 ```

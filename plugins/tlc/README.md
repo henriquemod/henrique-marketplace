@@ -15,10 +15,10 @@ Upstream remains the source of truth. This plugin is the copy that ships with `h
 | `architecture` | `react-composition-patterns` | Compound components, render props, and context APIs for component libraries that scale. React 19. |
 | `creation` | `skill-architect` | Structured conversation for designing a new skill from scratch. |
 | `creation` | `subagent-creator` | Agent-agnostic guide for writing specialized subagents (verifier, debugger, orchestrator). |
-| `development` | `tlc-spec-driven` | Specify → Design → Tasks → Execute, auto-sized by complexity. Ships Python gates for spec/tasks/commit/state validation. |
+| `development` | `tlc-spec-driven` | Specify → Design → Tasks → Execute, auto-sized by complexity. Vertical slices with Python gates for spec, tasks, commit, proofs, and verification. |
 | `development` | `tlc-spec-lean` | Plan → Build → Review. One human-reviewed plan, vertical slices committed one at a time, one review by a fresh sub-agent and one fix pass. Leaner sibling of `tlc-spec-driven`. |
 | `performance` | `perf-web-optimization` | Bundle size, images, caching, lazy loading, Time to Interactive. |
-| `quality` | `pr-review` | Reviews a GitHub PR with six parallel agents, posts inline comments plus one summary via `gh`. |
+| `quality` | `the-judge` | Evidence-first PR review: runs repo checks and bypass scan, verifies external claims against official docs, gates every comment, and posts one consolidated review via `gh`. |
 | `quality` | `web-quality-audit` | Performance, accessibility, SEO, and best practices in one Lighthouse-shaped review. |
 | `tooling` | `mermaid-studio` | Mermaid authoring, validation, and SVG/PNG/ASCII rendering across 20+ diagram types. |
 | `web-automation` | `playwright-skill` | Browser automation — dev-server detection, forms, screenshots, responsive and login flows. |
@@ -88,7 +88,7 @@ export MERMAID_STUDIO_DIR="$HOME/.local/share/mermaid-studio"
 
 Ten of these fourteen skills carry "do NOT use for X — use `<other-skill>`"
 hints naming siblings in the TLC catalog that are not vendored here
-(`gh-fix-ci`, `core-web-vitals`, `cursor-subagent-creator`, and others). They are
+(`gh-address-comments`, `core-web-vitals`, `cursor-subagent-creator`, and others). They are
 routing suggestions in the descriptions, not dependencies — every skill's own
 body is self-contained and works alone. The pointers just lead nowhere. Vendor
 the named skill if you want one to resolve.
@@ -100,9 +100,8 @@ licenses — not one shared license. `vendored.json` records each skill's
 license and author individually:
 
 - **CC-BY-4.0** — `tlc-spec-driven`, `legacy-migration-planner`,
-  `mermaid-studio`, `skill-architect` (Felipe Rodrigues,
-  [github.com/felipfr](https://github.com/felipfr)); `pr-review`
-  ([github.com/augusto-dmh](https://github.com/augusto-dmh)); `tlc-spec-lean`
+  `mermaid-studio`, `skill-architect`, `the-judge` (Felipe Rodrigues,
+  [github.com/felipfr](https://github.com/felipfr)); `tlc-spec-lean`
   (Tech Leads Club, [github.com/tech-leads-club](https://github.com/tech-leads-club))
 - **MIT** — `react-composition-patterns` (vercel), `web-quality-audit`
   (web-quality-skills)

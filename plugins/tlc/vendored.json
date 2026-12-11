@@ -3,12 +3,12 @@
   "registryUrl": "https://raw.githubusercontent.com/tech-leads-club/agent-skills/main/packages/skills-catalog/skills-registry.json",
   "skills": {
     "tlc-spec-driven": {
-      "version": "4.1.0",
-      "contentHash": "e8c2380a57817ef2406da1977668a39ba7721bdcb5c430fb87f2f82d6b34ae18",
+      "version": "5.1.0",
+      "contentHash": "69bd7c97cb6d39b3f55cfb2e3a3ef92c3c3f4ab07dace11addbf81af0553d53c",
       "path": "(development)/tlc-spec-driven",
       "author": "Felipe Rodrigues - github.com/felipfr",
       "license": "CC-BY-4.0",
-      "vendoredAt": "2026-11-14"
+      "vendoredAt": "2026-12-11"
     },
     "domain-analysis": {
       "version": "unknown",
@@ -66,14 +66,6 @@
       "license": null,
       "vendoredAt": "2026-08-10"
     },
-    "pr-review": {
-      "version": "1.0.0",
-      "contentHash": "c816839b2d787a3edfe6e7efe5604978218add52e570476b6df8d4242d8c127c",
-      "path": "(quality)/pr-review",
-      "author": "github.com/augusto-dmh",
-      "license": "CC-BY-4.0",
-      "vendoredAt": "2026-08-10"
-    },
     "react-composition-patterns": {
       "version": "1.0.0",
       "contentHash": "171c6a35a0a74a6b37facf2a6e3883a02f53e3f2d429e6aa5834412c65d38dc7",
@@ -107,12 +99,20 @@
       "vendoredAt": "2026-08-22"
     },
     "tlc-spec-lean": {
-      "version": "3.3.0",
-      "contentHash": "3184ffc056bd9788e8aaac7edd2495ab948ad7b21aa3d48487eb83dd1ed68f27",
+      "version": "3.4.0",
+      "contentHash": "af3fac3f1741d891dcd0f68f490d9610ff683024ce879a49598c983ba0b17b07",
       "path": "(development)/tlc-spec-lean",
       "author": "Tech Leads Club - github.com/tech-leads-club",
       "license": "CC-BY-4.0",
-      "vendoredAt": "2026-12-09"
+      "vendoredAt": "2026-12-11"
+    },
+    "the-judge": {
+      "version": "1.4.0",
+      "contentHash": "05526209052f6592ad98476e8f59e9ffa2a24e803e10a90ceac659476b509403",
+      "path": "(quality)/the-judge",
+      "author": "Felipe Rodrigues - github.com/felipfr",
+      "license": "CC-BY-4.0",
+      "vendoredAt": "2026-12-11"
     }
   }
 }
