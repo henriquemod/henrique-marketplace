@@ -1,8 +1,8 @@
 # henrique-plugins
 
-Skills for Claude Code, Codex, OpenCode and Pi; hooks and an output style for Claude Code, Codex and OpenCode, installed from one repo with one command.
+Skills for Claude Code, Codex, OpenCode, Pi and Antigravity; hooks and an output style for Claude Code, Codex and OpenCode, installed from one repo with one command.
 
-The repo is a Claude Code plugin marketplace. Codex reads the same manifests, so it gets a marketplace too. OpenCode has no marketplace, so it gets symlinks and a small adapter that runs the same hooks. Pi reads skill paths from `~/.pi/agent/settings.json`, so `hp` adds one stable managed-clone directory per plugin. `bin/hp.js` handles all four.
+The repo is a Claude Code plugin marketplace. Codex reads the same manifests, so it gets a marketplace too. Antigravity (`agy`) imports each `.claude-plugin/` directory natively through `agy plugin install`. OpenCode has no marketplace, so it gets symlinks and a small adapter that runs the same hooks. Pi reads skill paths from `~/.pi/agent/settings.json`, so `hp` adds one stable managed-clone directory per plugin. `bin/hp.js` handles all five.
 
 ## Install
 
@@ -66,7 +66,7 @@ Remove a plugin from one host:
 hp remove tlc --host codex
 ```
 
-Host names are `claude`, `codex`, `opencode` and `pi`. Plugin names are the ones in the list below. Without `--host`, `hp` targets every host whose CLI answers `--version`. Without plugin names, it targets every plugin. `hp` installs declared plugin dependencies first.
+Host names are `claude`, `codex`, `opencode`, `pi` and `agy`. Plugin names are the ones in the list below. Without `--host`, `hp` targets every host whose CLI answers `--version`. Without plugin names, it targets every plugin. `hp` installs declared plugin dependencies first.
 
 Rerunning `hp install` is safe. It skips what is already at the repo's version.
 
@@ -107,18 +107,21 @@ ln -s ~/.local/share/henrique-plugins/opencode/henrique-plugins.js ~/.config/ope
 # {
 #   "skills": ["~/.local/share/henrique-plugins/plugins/engineer"]
 # }
+
+# Antigravity (agy)
+agy plugin install ~/.local/share/henrique-plugins/plugins/engineer
 ```
 
 ## How each host loads it
 
-| | Claude Code | Codex | OpenCode | Pi |
-| --- | --- | --- | --- | --- |
-| Mechanism | marketplace, native | same `.claude-plugin/` manifests, native | symlinks in `~/.config/opencode/skills/henrique-plugins/` | `skills` entries in `~/.pi/agent/settings.json` |
-| Hooks | `hooks/hooks.json`, native | same file, native, trusted once via `/hooks` | same file, run by `opencode/henrique-plugins.js` | not yet supported |
-| Plain output style | `output-styles/`, native | injected by the `engineer` session-start hook | same hook, through the adapter | not yet supported |
-| Sees a change | after a `plugin.json` version bump and `hp sync` | same | on the next restart; the links point at the checkout | on the next restart; entries point at the managed clone |
+| | Claude Code | Codex | OpenCode | Pi | Antigravity (`agy`) |
+| --- | --- | --- | --- | --- | --- |
+| Mechanism | marketplace, native | same `.claude-plugin/` manifests, native | symlinks in `~/.config/opencode/skills/henrique-plugins/` | `skills` entries in `~/.pi/agent/settings.json` | `agy plugin install` converts each plugin into `~/.gemini/config/plugins/` |
+| Hooks | `hooks/hooks.json`, native | same file, native, trusted once via `/hooks` | same file, run by `opencode/henrique-plugins.js` | not yet supported | staged by `agy plugin install`, but hook scripts speak Claude/Codex JSON (not Antigravity protojson yet) |
+| Plain output style | `output-styles/`, native | injected by the `engineer` session-start hook | same hook, through the adapter | not yet supported | not yet supported |
+| Sees a change | after a `plugin.json` version bump and `hp sync` | same | on the next restart; the links point at the checkout | on the next restart; entries point at the managed clone | after a `plugin.json` version bump and `hp sync` |
 
-Claude Code and Codex cache a plugin by its `plugin.json` version. Content pushed without a bump never reaches another machine. `hp status` shows which installed versions are behind the repo. `vendor-tlc.py` bumps `tlc` on its own; bump the other plugins by hand.
+Claude Code, Codex and Antigravity track plugins by their `plugin.json` version. Content pushed without a bump never reaches another machine. `hp status` shows which installed versions are behind the repo. `vendor-tlc.py` bumps `tlc` on its own; bump the other plugins by hand.
 
 ## Plugins
 
@@ -183,7 +186,7 @@ Where the hosts agree and where they differ. Every plugin here already follows t
 
 ```
 .claude-plugin/marketplace.json         # marketplace manifest, read by Claude Code and Codex
-bin/hp.js                               # install / sync / remove / status across the four hosts
+bin/hp.js                               # install / sync / remove / status across the five hosts
 opencode/henrique-plugins.js            # OpenCode adapter: runs each plugin's hooks.json
 plugins/
   knowledgebase/

@@ -27,6 +27,7 @@ const makeFixture = () => {
   stub("codex", `*"plugin list --json"*) echo '{"installed":[]}' ;; *"marketplace list --json"*) echo '{"marketplaces":[]}' ;;`);
   stub("opencode", "*) ;;");
   stub("pi", "*) ;;");
+  stub("agy", `*"plugin list --json"*) echo '[]' ;;`);
 
   const env = {
     ...process.env,
@@ -46,7 +47,7 @@ const makeFixture = () => {
   };
 };
 
-test("install links opencode, configures Pi, and drives the Claude and Codex CLIs", () => {
+test("install links opencode, configures Pi, and drives the Claude, Codex and Agy CLIs", () => {
   const { hp, tmp, calls, skills, piSettings } = makeFixture();
   const r = hp("install", "engineer", "utils");
   assert.equal(r.status, 0, r.stderr);
@@ -66,8 +67,11 @@ test("install links opencode, configures Pi, and drives the Claude and Codex CLI
   assert.match(made, /^claude plugin install utils@henrique-plugins$/m);
   assert.match(made, /^codex plugin marketplace add git@github.com:henriquemod\/henrique-marketplace.git$/m);
   assert.match(made, /^codex plugin add engineer@henrique-plugins$/m);
+  assert.match(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "utils")}$`, "m"));
+  assert.match(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "engineer")}$`, "m"));
   assert.match(r.stdout, /trust the henrique-plugins entries/);
   assert.ok(r.stdout.split("\n").includes(`pi: engineer ${ENGINEER}`), r.stdout);
+  assert.ok(r.stdout.split("\n").includes(`agy: engineer ${ENGINEER}`), r.stdout);
 });
 
 test("install includes transitive plugin dependencies", () => {
@@ -213,6 +217,36 @@ test("status reports when Pi has no marketplace plugins", () => {
   const r = hp("status", "--host", "pi");
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, "pi: nothing installed\n");
+});
+
+test("agy sync upgrades outdated plugins, installs missing dependencies, and ignores non-marketplace plugins", () => {
+  const { hp, tmp, calls } = makeFixture();
+  writeFileSync(
+    path.join(tmp, "bin", "agy"),
+    `#!/bin/sh\necho "agy $*" >> "${calls}"\ncase "$*" in\n*"plugin list --json"*) echo '[{"name":"openviking-memory","version":"1.0.0"},{"name":"engineer","version":"0.1.0"},{"name":"tlc","version":"${JSON.parse(readFileSync(path.join(ROOT, "plugins", "tlc", ".claude-plugin", "plugin.json"), "utf8")).version}"}]' ;;\nesac\nexit 0\n`,
+    { mode: 0o755 },
+  );
+
+  const status = hp("status", "--host", "agy");
+  assert.equal(status.status, 0, status.stderr);
+  assert.doesNotMatch(status.stdout, /openviking-memory/);
+  assert.match(status.stdout, new RegExp(`^agy: engineer 0\\.1\\.0 \\(repo has ${ENGINEER} — hp sync\\)$`, "m"));
+
+  const sync = hp("sync", "--host", "agy");
+  assert.equal(sync.status, 0, sync.stderr);
+  const made = readFileSync(calls, "utf8");
+  assert.match(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "utils")}$`, "m"));
+  assert.match(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "engineer")}$`, "m"));
+  assert.doesNotMatch(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "tlc")}$`, "m"));
+  assert.doesNotMatch(made, /openviking-memory/);
+});
+
+test("agy remove uninstalls only the requested plugins", () => {
+  const { hp, calls } = makeFixture();
+  const r = hp("remove", "engineer", "--host", "agy");
+  assert.equal(r.status, 0, r.stderr);
+  const made = readFileSync(calls, "utf8");
+  assert.match(made, /^agy plugin uninstall engineer$/m);
 });
 
 test("unknown plugin or host fails before touching anything", () => {

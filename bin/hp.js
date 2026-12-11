@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// hp — install and sync henrique-plugins into Claude Code, Codex, OpenCode and Pi.
+// hp — install and sync henrique-plugins into Claude Code, Codex, OpenCode, Pi and Antigravity.
 //
 // Claude Code and Codex both read this repo as a plugin marketplace, so for
-// them hp only drives their own CLIs. OpenCode has no marketplace: hp symlinks
-// the plugin directories into its skills dir, which it scans recursively, and
-// links the adapter that runs the plugins' hooks. Pi reads skill paths from its
-// settings file, so hp adds one managed-clone directory per plugin.
+// them hp only drives their own CLIs. Antigravity (agy) imports each plugin
+// directory directly through `agy plugin install`. OpenCode has no marketplace:
+// hp symlinks the plugin directories into its skills dir, which it scans
+// recursively, and links the adapter that runs the plugins' hooks. Pi reads
+// skill paths from its settings file, so hp adds one managed-clone directory
+// per plugin.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -14,8 +16,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const USAGE = `usage:
-  hp install [plugin...] [--host claude,codex,opencode,pi]   every plugin and every host found, unless narrowed
-  hp sync                                                 pull the managed clone, then update what each host has
+  hp install [plugin...] [--host claude,codex,opencode,pi,agy]   every plugin and every host found, unless narrowed
+  hp sync                                                        pull the managed clone, then update what each host has
   hp remove [plugin...] [--host ...]
   hp status`;
 
@@ -254,6 +256,21 @@ const hosts = {
       });
     },
   },
+
+  agy: {
+    installed: () =>
+      (json("agy", ["plugin", "list", "--json"]) || [])
+        .filter((p) => PLUGINS[p.name])
+        .map((p) => ({ name: p.name, version: p.version })),
+    install(names) {
+      const current = new Map(this.installed().map((p) => [p.name, p.version]));
+      for (const name of names) {
+        if (current.get(name) !== version(name)) run("agy", ["plugin", "install", PLUGINS[name]]);
+        log(`agy: ${name} ${version(name)}`);
+      }
+    },
+    remove: (names) => names.forEach((name) => run("agy", ["plugin", "uninstall", name], { ok: true })),
+  },
 };
 
 function skillDirs(root, depth = 6) {
@@ -287,6 +304,7 @@ function duplicates() {
     path.join(home, ".opencode", "skills"),
     path.join(OPENCODE_DIR, "skills"),
     path.join(PI_AGENT_DIR, "skills"),
+    path.join(home, ".gemini", "config", "skills"),
   ];
   return roots
     .flatMap((r) => skillDirs(r))
