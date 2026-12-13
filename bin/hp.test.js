@@ -1,22 +1,36 @@
-// Run: node --test bin/
+// Run: npm run test:cli
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const ENGINEER = JSON.parse(readFileSync(path.join(ROOT, "plugins", "engineer", ".claude-plugin", "plugin.json"), "utf8")).version;
+
 const makeFixture = () => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), "hp-"));
   const bin = path.join(tmp, "bin");
+  const project = path.join(tmp, "project");
   const calls = path.join(tmp, "calls.log");
   const managedClone = path.join(tmp, "home", ".local", "share", "henrique-plugins");
   mkdirSync(bin);
+  mkdirSync(project);
+  mkdirSync(path.join(project, ".git"));
   mkdirSync(path.join(tmp, "home"));
   mkdirSync(path.dirname(managedClone), { recursive: true });
   symlinkSync(ROOT, managedClone);
+
   const stub = (name, answers) =>
     writeFileSync(
       path.join(bin, name),
@@ -33,21 +47,32 @@ const makeFixture = () => {
     ...process.env,
     HOME: path.join(tmp, "home"),
     XDG_CONFIG_HOME: path.join(tmp, "config"),
+    XDG_STATE_HOME: path.join(tmp, "state"),
     PATH: `${bin}:${process.env.PATH}`,
   };
   delete env.OPENCODE_CONFIG_DIR;
   delete env.PI_CODING_AGENT_DIR;
-  const hp = (...args) => spawnSync(process.execPath, [path.join(ROOT, "bin", "hp.js"), ...args], { env, encoding: "utf8" });
+  delete env.CODEX_HOME;
+
+  const hp = (...args) =>
+    spawnSync(process.execPath, [path.join(ROOT, "bin", "hp.js"), ...args], {
+      cwd: project,
+      env,
+      encoding: "utf8",
+    });
+
   return {
     hp,
     tmp,
+    project,
+    home: path.join(tmp, "home"),
     calls,
     skills: path.join(tmp, "config", "opencode", "skills", "henrique-plugins"),
     piSettings: path.join(tmp, "home", ".pi", "agent", "settings.json"),
   };
 };
 
-test("install links opencode, configures Pi, and drives the Claude, Codex and Agy CLIs", () => {
+test("install links opencode, configures Pi, and drives the Claude, Codex and Agy CLIs over HTTPS", () => {
   const { hp, tmp, calls, skills, piSettings } = makeFixture();
   const r = hp("install", "engineer", "utils");
   assert.equal(r.status, 0, r.stderr);
@@ -62,10 +87,10 @@ test("install links opencode, configures Pi, and drives the Claude, Codex and Ag
   ]);
   assert.equal(existsSync(path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer")), true);
   const made = readFileSync(calls, "utf8");
-  assert.match(made, /^claude plugin marketplace add git@github.com:henriquemod\/henrique-marketplace.git$/m);
+  assert.match(made, /^claude plugin marketplace add https:\/\/github\.com\/henriquemod\/henrique-marketplace\.git$/m);
   assert.match(made, /^claude plugin install engineer@henrique-plugins$/m);
   assert.match(made, /^claude plugin install utils@henrique-plugins$/m);
-  assert.match(made, /^codex plugin marketplace add git@github.com:henriquemod\/henrique-marketplace.git$/m);
+  assert.match(made, /^codex plugin marketplace add https:\/\/github\.com\/henriquemod\/henrique-marketplace\.git$/m);
   assert.match(made, /^codex plugin add engineer@henrique-plugins$/m);
   assert.match(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "utils")}$`, "m"));
   assert.match(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "engineer")}$`, "m"));
@@ -93,9 +118,12 @@ test("install includes transitive plugin dependencies", () => {
 test("sync installs dependencies missing from a configured host", () => {
   const { hp, piSettings, tmp } = makeFixture();
   mkdirSync(path.dirname(piSettings), { recursive: true });
-  writeFileSync(piSettings, JSON.stringify({
-    skills: [path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer")],
-  }));
+  writeFileSync(
+    piSettings,
+    JSON.stringify({
+      skills: [path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer")],
+    }),
+  );
 
   const r = hp("sync", "--host", "pi");
 
@@ -249,8 +277,110 @@ test("agy remove uninstalls only the requested plugins", () => {
   assert.match(made, /^agy plugin uninstall engineer$/m);
 });
 
-test("unknown plugin or host fails before touching anything", () => {
+test("install --skill installs individual skills into multiple harnesses with lockfile and skips when unchanged", () => {
+  const { hp, project } = makeFixture();
+
+  const first = hp("install", "--skill", "tlc-spec-lean", "--agent", "cursor,claude-code");
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(existsSync(path.join(project, ".cursor", "skills", "tlc-spec-lean", "SKILL.md")), true);
+  assert.equal(existsSync(path.join(project, ".claude", "skills", "tlc-spec-lean", "SKILL.md")), true);
+
+  const lockPath = path.join(project, ".agents", ".hp-lock.json");
+  assert.equal(existsSync(lockPath), true);
+  const lock = JSON.parse(readFileSync(lockPath, "utf8"));
+  assert.deepEqual(lock.skills["tlc-spec-lean"].agents.sort(), ["claude", "cursor"]);
+  assert.equal(lock.skills["tlc-spec-lean"].method, "copy");
+  assert.equal(lock.skills["tlc-spec-lean"].global, false);
+  assert.equal(lock.skills["tlc-spec-lean"].plugin, "tlc");
+
+  // Re-running without --force skips because contentHash matches
+  const second = hp("install", "--skill", "tlc-spec-lean", "--agent", "cursor");
+  assert.equal(second.status, 0, second.stderr);
+  assert.match(second.stdout, /up to date/);
+});
+
+test("install --skill --symlink creates canonical .agents/skills copy and relative symlinks, and remove cleans up", () => {
+  const { hp, project } = makeFixture();
+
+  const inst = hp("install", "-s", "pr-principles", "-a", "cursor", "windsurf", "--symlink");
+  assert.equal(inst.status, 0, inst.stderr);
+
+  const canonical = path.join(project, ".agents", "skills", "pr-principles");
+  const cursorLink = path.join(project, ".cursor", "skills", "pr-principles");
+  const windsurfLink = path.join(project, ".windsurf", "skills", "pr-principles");
+
+  assert.equal(existsSync(path.join(canonical, "SKILL.md")), true);
+  assert.equal(lstatSync(cursorLink).isSymbolicLink(), true);
+  assert.equal(lstatSync(windsurfLink).isSymbolicLink(), true);
+  assert.equal(realpathSync(cursorLink), realpathSync(canonical));
+
+  // Remove only cursor -> canonical & windsurf stay intact
+  const rmCursor = hp("remove", "-s", "pr-principles", "-a", "cursor");
+  assert.equal(rmCursor.status, 0, rmCursor.stderr);
+  assert.equal(existsSync(cursorLink), false);
+  assert.equal(existsSync(windsurfLink), true);
+  assert.equal(existsSync(canonical), true);
+
+  // Remove remaining windsurf -> canonical cleaned up too
+  const rmWindsurf = hp("remove", "-s", "pr-principles", "-a", "windsurf");
+  assert.equal(rmWindsurf.status, 0, rmWindsurf.stderr);
+  assert.equal(existsSync(windsurfLink), false);
+  assert.equal(existsSync(canonical), false);
+});
+
+test("sync detects skill content-hash drift in lockfile and updates installed harnesses", () => {
+  const { hp, project } = makeFixture();
+
+  const inst = hp("install", "-s", "unslop", "-a", "cursor");
+  assert.equal(inst.status, 0, inst.stderr);
+
+  // Simulate older content hash in lockfile + modified installed file
+  const lockPath = path.join(project, ".agents", ".hp-lock.json");
+  const lock = JSON.parse(readFileSync(lockPath, "utf8"));
+  const realHash = lock.skills.unslop.contentHash;
+  lock.skills.unslop.contentHash = "0000000000000000";
+  writeFileSync(lockPath, JSON.stringify(lock, null, 2));
+  writeFileSync(path.join(project, ".cursor", "skills", "unslop", "SKILL.md"), "stale");
+
+  const statusJson = JSON.parse(hp("status", "--agent", "cursor", "--json").stdout);
+  assert.equal(statusJson.skills.local[0].name, "unslop");
+  assert.equal(statusJson.skills.local[0].outdated, true);
+
+  const synced = hp("sync", "-s", "unslop");
+  assert.equal(synced.status, 0, synced.stderr);
+  assert.match(synced.stdout, /cursor: updated unslop/);
+
+  const updatedLock = JSON.parse(readFileSync(lockPath, "utf8"));
+  assert.equal(updatedLock.skills.unslop.contentHash, realHash);
+  assert.notEqual(readFileSync(path.join(project, ".cursor", "skills", "unslop", "SKILL.md"), "utf8"), "stale");
+});
+
+test("install plugin targeting cursor installs plugin + dependency skills globally into ~/.cursor/skills", () => {
+  const { hp, home } = makeFixture();
+  const r = hp("install", "engineer", "--host", "cursor");
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(existsSync(path.join(home, ".cursor", "skills", "test-principles", "SKILL.md")), true);
+  assert.equal(existsSync(path.join(home, ".cursor", "skills", "unslop", "SKILL.md")), true);
+  assert.match(r.stdout, /\.cursor-plugin\//);
+});
+
+test("list --json and audit --json expose catalog metadata and recorded operations", () => {
+  const { hp } = makeFixture();
+  const listed = JSON.parse(hp("list", "--json").stdout);
+  assert.equal(listed.name, "henrique-plugins");
+  assert.ok(listed.plugins.length >= 9);
+  assert.ok(listed.skills.some((s) => s.name === "tlc-spec-lean"));
+
+  hp("install", "-s", "tlc-spec-lean", "-a", "cursor");
+  const audit = JSON.parse(hp("audit", "--json").stdout);
+  assert.equal(audit[0].action, "install");
+  assert.equal(audit[0].target, "tlc-spec-lean");
+  assert.deepEqual(audit[0].agents, ["cursor"]);
+});
+
+test("unknown plugin, skill, or host fails before touching anything", () => {
   const { hp } = makeFixture();
   assert.equal(hp("install", "nope").status, 1);
-  assert.equal(hp("install", "--host", "cursor").status, 1);
+  assert.equal(hp("install", "--skill", "does-not-exist", "--agent", "cursor").status, 1);
+  assert.equal(hp("install", "--host", "nonexistent-host").status, 1);
 });

@@ -19,6 +19,7 @@ PLUGIN_DIR = ROOT / "plugins" / "tlc"
 SKILLS_DIR = PLUGIN_DIR / "skills"
 MANIFEST_PATH = PLUGIN_DIR / "vendored.json"
 PLUGIN_MANIFEST = PLUGIN_DIR / ".claude-plugin" / "plugin.json"
+CURSOR_PLUGIN_MANIFEST = PLUGIN_DIR / ".cursor-plugin" / "plugin.json"
 MARKETPLACE_MANIFEST = ROOT / ".claude-plugin" / "marketplace.json"
 DEFAULT_REGISTRY = (
     "https://raw.githubusercontent.com/tech-leads-club/agent-skills/main/"
@@ -140,6 +141,12 @@ def bump_plugin_patch() -> str:
     PLUGIN_MANIFEST.write_text(
         json.dumps(plugin, indent=2, ensure_ascii=False) + "\n"
     )
+    if CURSOR_PLUGIN_MANIFEST.exists():
+        cursor_plugin = json.loads(CURSOR_PLUGIN_MANIFEST.read_text())
+        cursor_plugin["version"] = plugin["version"]
+        CURSOR_PLUGIN_MANIFEST.write_text(
+            json.dumps(cursor_plugin, indent=2, ensure_ascii=False) + "\n"
+        )
     return plugin["version"]
 
 
@@ -192,6 +199,12 @@ def sync_skill_paths(manifest: dict) -> bool:
         return False
     plugin["skills"] = wanted
     PLUGIN_MANIFEST.write_text(json.dumps(plugin, indent=2, ensure_ascii=False) + "\n")
+    if CURSOR_PLUGIN_MANIFEST.exists():
+        cursor_plugin = json.loads(CURSOR_PLUGIN_MANIFEST.read_text())
+        cursor_plugin["skills"] = wanted
+        CURSOR_PLUGIN_MANIFEST.write_text(
+            json.dumps(cursor_plugin, indent=2, ensure_ascii=False) + "\n"
+        )
     return True
 
 

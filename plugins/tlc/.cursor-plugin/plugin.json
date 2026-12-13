@@ -1,0 +1,19 @@
+{
+  "name": "tlc",
+  "description": "Skills vendored from tech-leads-club/agent-skills. Upstream versions and checksums are pinned in vendored.json.",
+  "version": "1.4.0",
+  "author": {
+    "name": "Henrique Souza"
+  },
+  "repository": "https://github.com/henriquemod/henrique-marketplace",
+  "license": "SEE LICENSE IN vendored.json",
+  "skills": [
+    "./skills/architecture",
+    "./skills/creation",
+    "./skills/development",
+    "./skills/performance",
+    "./skills/quality",
+    "./skills/tooling",
+    "./skills/web-automation"
+  ]
+}

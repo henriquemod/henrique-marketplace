@@ -1,0 +1,12 @@
+{
+  "name": "utils",
+  "description": "Utility skills and a Jev-powered commit attribution guard",
+  "version": "0.18.3",
+  "author": {
+    "name": "Henrique Souza"
+  },
+  "repository": "https://github.com/henriquemod/henrique-marketplace",
+  "skills": [
+    "./skills"
+  ]
+}

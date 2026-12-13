@@ -1,0 +1,18 @@
+{
+  "name": "knowledgebase",
+  "description": "Book-derived knowledge skills for design and software craft",
+  "version": "0.6.0",
+  "author": {
+    "name": "Henrique Souza"
+  },
+  "repository": "https://github.com/henriquemod/henrique-marketplace",
+  "skills": [
+    "./skills/oracle",
+    "./skills/product-design",
+    "./skills/software-design",
+    "./skills/systems-architecture",
+    "./skills/people-process",
+    "./skills/mental-models",
+    "./skills/technical-writing"
+  ]
+}

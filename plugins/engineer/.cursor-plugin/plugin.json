@@ -1,0 +1,12 @@
+{
+  "name": "engineer",
+  "description": "Engineering standards that hold regardless of stack. The test standard — a test that cannot fail is worthless, and every new test must prove it fails against broken code; the pull request standard — ticket-key-first titles, the repo's own template as law, and a description a reviewer can act on; the review-triage standard — judge every finding on the code, ignore the automation noise, answer before you push; and the Plain output style, applied automatically, which keeps the reply short, in plain language, and free of invented task IDs.",
+  "version": "0.8.0",
+  "author": {
+    "name": "Henrique Souza"
+  },
+  "repository": "https://github.com/henriquemod/henrique-marketplace",
+  "skills": [
+    "./skills"
+  ]
+}

@@ -1,15 +1,43 @@
 {
   "name": "henrique-plugins",
-  "private": true,
+  "version": "1.0.0",
+  "description": "Engineering standards, craft knowledge, and interactive multi-harness CLI for AI coding agents",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/henriquemod/henrique-marketplace.git"
+  },
+  "homepage": "https://github.com/henriquemod/henrique-marketplace",
   "type": "module",
   "bin": {
     "hp": "bin/hp.js"
   },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
-    "test": "node --test 'bin/**/*.test.js' 'opencode/**/*.test.js' && sh plugins/engineer/hooks/test-prompt-router.sh && python3 -m unittest discover -s plugins/utils/hooks -p 'test_*.py' && sh plugins/spec-guard/hooks/test-push-gate.sh && npm run test:visual-mental-map && npm run test:drawing-charts && npm run test:px-cover && npm run test:debloat",
+    "build": "node scripts/build-cli.mjs",
+    "typecheck": "tsc -p cli/tsconfig.json --noEmit",
+    "validate": "node scripts/validate-plugins.mjs",
+    "test": "npm run typecheck && npm run build && npm run validate && node --test 'bin/**/*.test.js' 'opencode/**/*.test.js' && sh plugins/engineer/hooks/test-prompt-router.sh && python3 -m unittest discover -s plugins/utils/hooks -p 'test_*.py' && sh plugins/spec-guard/hooks/test-push-gate.sh && npm run test:visual-mental-map && npm run test:drawing-charts && npm run test:px-cover && npm run test:debloat",
+    "test:cli": "npm run typecheck && npm run build && node --test 'bin/**/*.test.js'",
     "test:visual-mental-map": "uv run --with 'typst>=0.15,<0.16' --with 'Pillow>=11,<13' --with pymupdf python -m unittest discover -s plugins/utils/skills/visual-mental-map/scripts/tests",
     "test:drawing-charts": "npm test --prefix plugins/utils/skills/drawing-charts/scripts",
     "test:px-cover": "python3 -m unittest discover -s plugins/px/px-cover/skills/px-cover/scripts",
     "test:debloat": "python3 -m unittest discover -s plugins/debloat/skills/php-test/scripts && python3 -m unittest discover -s plugins/debloat/skills/php-speed/scripts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "chalk": "^5.4.1",
+    "commander": "^14.0.0",
+    "esbuild": "^0.25.0",
+    "ink": "^6.0.0",
+    "ink-spinner": "^5.0.0",
+    "ink-text-input": "^6.0.0",
+    "react": "^19.0.0",
+    "typescript": "^5.8.0"
   }
 }

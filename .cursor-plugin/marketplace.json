@@ -1,0 +1,56 @@
+{
+  "name": "henrique-plugins",
+  "owner": {
+    "name": "Henrique Souza"
+  },
+  "metadata": {
+    "description": "Engineering standards and craft knowledge for day-to-day development — tests that can fail, comments that earn their lines, PRs a reviewer can act on, and book-derived design knowledge on call."
+  },
+  "plugins": [
+    {
+      "name": "knowledgebase",
+      "source": "plugins/knowledgebase",
+      "description": "Book-derived knowledge skills for design and software craft"
+    },
+    {
+      "name": "utils",
+      "source": "plugins/utils",
+      "description": "Utility skills for day-to-day development workflows"
+    },
+    {
+      "name": "comment-guardrails",
+      "source": "plugins/comment-guardrails",
+      "description": "Keeps code comments earning their lines — a standard before the first edit and no references that dangle after merge"
+    },
+    {
+      "name": "engineer",
+      "source": "plugins/engineer",
+      "description": "Engineering standards that hold regardless of stack — the test standard, where a test that cannot fail is worthless, the pull request standard, where the title stands alone and the description is one a reviewer can act on, the review-triage standard, where automation noise is discarded and every thread is answered before the push, and the Plain output style, which keeps every reply short and free of invented task IDs"
+    },
+    {
+      "name": "px-torre-core",
+      "source": "plugins/px/px-torre-core",
+      "description": "Skills específicas do px-torre-core — resolver um ticket Jira numa tela já migrada para Inertia (V2), da decodificação do pedido de produto até o PR e a triagem do ticket"
+    },
+    {
+      "name": "px-cover",
+      "source": "plugins/px/px-cover",
+      "description": "Gera testes PHPUnit para uma classe do px-torre-core com cinco agentes no modelo do AutoCover (Uber); um teste só fica se passar e matar um mutante do Infection que a suíte atual deixa escapar"
+    },
+    {
+      "name": "debloat",
+      "source": "plugins/debloat",
+      "description": "Find tests that cost more than they protect — dead, assertion-free, mock-only, status-only and templated tests ranked by JUnit cost, with Infection leave-out runs before anything is deleted; php-test audits PHPUnit, php-speed squeezes a file, test, folder or branch for time and lines on a local branch, keeping only changes that lose no mutant kill"
+    },
+    {
+      "name": "spec-guard",
+      "source": "plugins/spec-guard",
+      "description": "Keeps spec-driven scratch files out of the PR — commit them freely so a bad turn cannot lose the work, then have the agent's push blocked until they are untracked"
+    },
+    {
+      "name": "tlc",
+      "source": "plugins/tlc",
+      "description": "Skills vendored from Tech Leads Club agent-skills — sync once here, every machine with this marketplace gets the same set"
+    }
+  ]
+}

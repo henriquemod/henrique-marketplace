@@ -1,74 +1,107 @@
 # henrique-plugins
 
-Skills for Claude Code, Codex, OpenCode, Pi and Antigravity; hooks and an output style for Claude Code, Codex and OpenCode, installed from one repo with one command.
+Skills, plugins, hooks, and engineering standards for Claude Code, Codex, Cursor, OpenCode, Pi, Antigravity, and 13+ other AI coding harnesses — installed and synced from one repo through an interactive TUI or scriptable CLI.
 
-The repo is a Claude Code plugin marketplace. Codex reads the same manifests, so it gets a marketplace too. Antigravity (`agy`) imports each `.claude-plugin/` directory natively through `agy plugin install`. OpenCode has no marketplace, so it gets symlinks and a small adapter that runs the same hooks. Pi reads skill paths from `~/.pi/agent/settings.json`, so `hp` adds one stable managed-clone directory per plugin. `bin/hp.js` handles all five.
+The repo is a dual native plugin marketplace (`.claude-plugin/marketplace.json` for Claude Code & Codex, `.cursor-plugin/marketplace.json` for Cursor). Antigravity (`agy`) imports each `.claude-plugin/` directory natively through `agy plugin install`. OpenCode gets symlinks plus a hook adapter. Pi gets managed-clone entries in `~/.pi/agent/settings.json`. Every other harness (Cursor `.cursor/skills`, GitHub Copilot, Gemini CLI, Windsurf, Cline, Roo Code, Hermes, Aider, Kiro, Kilo Code, TRAE, Amazon Q, Augment, and shared `.agents/skills`) gets lockfile-tracked skill installs (copy or symlink, local project or global user scope). `hp` handles all of them.
 
 ## Install
 
-You need Node and SSH access to GitHub. The repo is private.
+You need Node 20+. The repository is public — no SSH keys required.
+
+### Interactive TUI (recommended)
 
 ```bash
-npx github:henriquemod/henrique-marketplace install
+npx github:henriquemod/henrique-marketplace
 ```
 
-That clones the repo to `~/.local/share/henrique-plugins`, installs every plugin into every host it finds on `PATH`, and links `~/.local/bin/hp` if that directory exists. From then on, use `hp`. If `~/.local/bin` is not on your `PATH`, call `~/.local/share/henrique-plugins/bin/hp.js` instead.
-
-npm 12 refuses git specs by default and fails with `EALLOWGIT`. Allow it for this one command:
+Or install a single skill directly:
 
 ```bash
-npx --allow-git=all github:henriquemod/henrique-marketplace install
+npx github:henriquemod/henrique-marketplace install --skill tlc-spec-lean
+```
+
+Or install every plugin into every detected native host non-interactively:
+
+```bash
+npx github:henriquemod/henrique-marketplace install --all
+```
+
+Running via `npx` clones the repo to `~/.local/share/henrique-plugins`, links `~/.local/bin/hp` if that directory exists, and runs the bundled self-contained CLI (zero runtime `npm install` needed inside the managed clone). From then on, run `hp` directly.
+
+npm 12 refuses git specs by default and fails with `EALLOWGIT`. Allow it for one command:
+
+```bash
+npx --allow-git=all github:henriquemod/henrique-marketplace
 ```
 
 Or once, for good: `npm config set allow-git all`.
 
-Two steps `hp` cannot do for you:
+Host-specific notes:
 
-- Codex runs plugin hooks only after you trust them. Open `codex`, run `/hooks`, and trust the `henrique-plugins` entries. Codex trusts a hook by its hash, so repeat this after any hook changes.
+- Codex runs plugin hooks only after you trust them. Open `codex`, run `/hooks`, and trust the `henrique-plugins` entries (repeat after hook changes).
 - OpenCode reads its config at startup. Restart it after `hp install` or `hp sync`.
 - Pi reads its settings at startup. Restart it after `hp install` or `hp sync`.
 
-## Common cases
+## Interactive wizard & CLI commands
 
-Install one plugin into every host on the machine:
+Running `hp` (or `hp install`) in a terminal opens an interactive Ink TUI where you can:
+
+1. **Install individual skills** — browse 58 skills grouped by plugin, live `/` search, inspect `SKILL.md` metadata in the side panel, pick target harnesses, choose Global vs Local scope, and choose Copy vs Symlink.
+2. **Install full plugins** — install plugin bundles (skills + hooks + agents + output styles) with automatic dependency resolution.
+3. **Sync & update** — pull the managed clone and update outdated plugins (by `plugin.json` version) and outdated skills (by SHA-256 content hash in `.agents/.hp-lock.json`).
+4. **Remove** — uninstall plugins or individual skills cleanly from chosen harnesses.
+5. **Status & browse** — inspect installed versions, hash drift, duplicate skills, and browse the catalog.
+
+### Common CLI usage
+
+Install individual skills into specific harnesses (local project by default, or `-g` for global):
+
+```bash
+hp install --skill tlc-spec-lean
+hp install -s tlc-spec-lean pr-principles -a cursor claude-code
+hp install -s test-principles -a cursor,windsurf,gemini --global --symlink
+```
+
+Install full plugins (with transitive dependencies):
 
 ```bash
 hp install engineer
-```
-
-Install everything into one host only:
-
-```bash
 hp install --host codex
-```
-
-Install two plugins into two hosts:
-
-```bash
 hp install engineer utils --host claude,opencode
+hp install engineer --host cursor
 ```
 
-Pull the latest repo and update whatever each host already has:
+Pull latest and sync both installed plugins and hash-tracked skills:
 
 ```bash
 hp sync
+hp update -s tlc-spec-lean
 ```
 
-See what each host has, which versions are behind the repo, and which skills are installed twice:
+Browse catalog, inspect harnesses, check status, or view the audit log:
 
 ```bash
-hp status
+hp list                   # interactive browser in TTY, table in pipes
+hp list --agents          # show all 19 supported harnesses + detected status
+hp list --json            # machine-readable catalog
+hp status                 # versions, skill hash drift, and duplicate warnings
+hp status --json
+hp audit -n 20            # recent install / update / remove audit log
 ```
 
-Remove a plugin from one host:
+Remove a plugin or skill:
 
 ```bash
 hp remove tlc --host codex
+hp remove -s tlc-spec-lean -a cursor
+hp remove -s tlc-spec-lean -g
 ```
 
-Host names are `claude`, `codex`, `opencode`, `pi` and `agy`. Plugin names are the ones in the list below. Without `--host`, `hp` targets every host whose CLI answers `--version`. Without plugin names, it targets every plugin. `hp` installs declared plugin dependencies first.
+Supported harness IDs (aliases like `claude-code`, `antigravity`, `copilot` also work):
+- **Native plugin hosts**: `claude`, `codex`, `opencode`, `pi`, `agy`
+- **Multi-harness skill targets**: `cursor` (also ships native `.cursor-plugin/` manifests), `github-copilot`, `gemini`, `windsurf`, `cline`, `roo`, `hermes`, `agents`, `aider`, `kiro`, `kilocode`, `trae`, `amazon-q`, `augment`
 
-Rerunning `hp install` is safe. It skips what is already at the repo's version.
+Rerunning `hp install` is safe and idempotent — it skips plugins at the current version and skills whose lockfile content hash already matches.
 
 ## Using the skills
 
@@ -78,10 +111,11 @@ The same skill has a different name on each host.
 | --- | --- | --- |
 | Claude Code | `/engineer:test-principles` | `/utils:to-prd` |
 | Codex | `$engineer:test-principles` | `$utils:to-prd` |
+| Cursor | `/test-principles` | `/to-prd` |
 | OpenCode | `/test-principles` | `/to-prd` |
 | Pi | `/skill:test-principles` | `/skill:to-prd` |
 
-OpenCode and Pi drop the plugin prefix. Skills that mention another skill by its prefixed name (`engineer:pr-principles`) still work there; the model drops the prefix.
+OpenCode, Cursor, and Pi drop the plugin prefix. Skills that mention another skill by its prefixed name (`engineer:pr-principles`) still work there; the model drops the prefix.
 
 Hooks run on their own. On Claude Code and Codex the hosts run `hooks/hooks.json` natively. On OpenCode, `opencode/henrique-plugins.js` runs the same scripts. Pi support currently covers skills; its hook adapter is a separate follow-up.
 
@@ -95,11 +129,14 @@ claude plugin marketplace add henriquemod/henrique-marketplace
 claude plugin install engineer@henrique-plugins
 
 # Codex
-codex plugin marketplace add git@github.com:henriquemod/henrique-marketplace.git
+codex plugin marketplace add https://github.com/henriquemod/henrique-marketplace.git
 codex plugin add engineer@henrique-plugins
 
+# Cursor (native marketplace via .cursor-plugin/marketplace.json)
+# Add https://github.com/henriquemod/henrique-marketplace in Cursor, then /add-plugin engineer
+
 # OpenCode
-git clone git@github.com:henriquemod/henrique-marketplace.git ~/.local/share/henrique-plugins
+git clone https://github.com/henriquemod/henrique-marketplace.git ~/.local/share/henrique-plugins
 ln -s ~/.local/share/henrique-plugins/plugins/engineer ~/.config/opencode/skills/henrique-plugins/engineer
 ln -s ~/.local/share/henrique-plugins/opencode/henrique-plugins.js ~/.config/opencode/plugins/henrique-plugins.js
 
@@ -114,14 +151,14 @@ agy plugin install ~/.local/share/henrique-plugins/plugins/engineer
 
 ## How each host loads it
 
-| | Claude Code | Codex | OpenCode | Pi | Antigravity (`agy`) |
-| --- | --- | --- | --- | --- | --- |
-| Mechanism | marketplace, native | same `.claude-plugin/` manifests, native | symlinks in `~/.config/opencode/skills/henrique-plugins/` | `skills` entries in `~/.pi/agent/settings.json` | `agy plugin install` converts each plugin into `~/.gemini/config/plugins/` |
-| Hooks | `hooks/hooks.json`, native | same file, native, trusted once via `/hooks` | same file, run by `opencode/henrique-plugins.js` | not yet supported | staged by `agy plugin install`, but hook scripts speak Claude/Codex JSON (not Antigravity protojson yet) |
-| Plain output style | `output-styles/`, native | injected by the `engineer` session-start hook | same hook, through the adapter | not yet supported | not yet supported |
-| Sees a change | after a `plugin.json` version bump and `hp sync` | same | on the next restart; the links point at the checkout | on the next restart; entries point at the managed clone | after a `plugin.json` version bump and `hp sync` |
+| | Claude Code | Codex | Cursor | OpenCode | Pi | Antigravity (`agy`) | Other harnesses |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Mechanism | `.claude-plugin/` marketplace | `.claude-plugin/` marketplace | `.cursor-plugin/` marketplace or `.cursor/skills` | symlinks in `~/.config/opencode/skills/henrique-plugins/` | `skills` entries in `~/.pi/agent/settings.json` | `agy plugin install` into `~/.gemini/config/plugins/` | lockfile-tracked copy or symlink into harness skills dir |
+| Hooks | `hooks/hooks.json`, native | same file, native, trusted once via `/hooks` | not yet mapped | same file, run by `opencode/henrique-plugins.js` | not yet supported | staged by `agy plugin install` | skills only |
+| Plain output style | `output-styles/`, native | injected by `engineer` session-start hook | not yet mapped | same hook, through adapter | not yet supported | not yet supported | skills only |
+| Sees a change | `plugin.json` bump + `hp sync` | same | `hp sync` (version or skill contentHash) | next restart | next restart | `plugin.json` bump + `hp sync` | `hp sync` (contentHash diff) |
 
-Claude Code, Codex and Antigravity track plugins by their `plugin.json` version. Content pushed without a bump never reaches another machine. `hp status` shows which installed versions are behind the repo. `vendor-tlc.py` bumps `tlc` on its own; bump the other plugins by hand.
+Claude Code, Codex, Cursor marketplace, and Antigravity track plugins by their `plugin.json` version. Standalone skill installs track content by SHA-256 hash in `.agents/.hp-lock.json` (project) or `~/.agents/.hp-lock.json` (global). After editing a `.claude-plugin/plugin.json`, run `node scripts/sync-cursor-manifests.mjs` and `npm run validate` to keep `.cursor-plugin/` in sync. `vendor-tlc.py` keeps both manifests in sync automatically.
 
 ## Plugins
 
@@ -186,7 +223,10 @@ Where the hosts agree and where they differ. Every plugin here already follows t
 
 ```
 .claude-plugin/marketplace.json         # marketplace manifest, read by Claude Code and Codex
-bin/hp.js                               # install / sync / remove / status across the five hosts
+.cursor-plugin/marketplace.json         # marketplace manifest, read by Cursor
+bin/hp.js                               # bundled self-contained CLI + Ink TUI (built from cli/)
+cli/                                    # TypeScript + React/Ink source for hp (core + TUI + commands)
+schemas/                                # JSON Schemas for .cursor-plugin/ validation
 opencode/henrique-plugins.js            # OpenCode adapter: runs each plugin's hooks.json
 plugins/
   knowledgebase/
@@ -248,6 +288,9 @@ plugins/
     vendored.json                       # pins (version + contentHash + license)
     skills/                             # 14 skills, grouped by upstream category
 scripts/
+  build-cli.mjs                         # bundles cli/src/index.tsx into bin/hp.js via esbuild
+  sync-cursor-manifests.mjs             # mirrors .claude-plugin/ manifests into .cursor-plugin/
+  validate-plugins.mjs                  # validates both marketplaces, plugin schemas, and SKILL.md frontmatter
   vendor-tlc.py                         # add / update / status vs TLC registry
 ```
 
