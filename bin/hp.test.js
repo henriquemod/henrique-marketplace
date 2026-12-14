@@ -2,12 +2,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  copyFileSync,
   existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -63,6 +65,7 @@ const makeFixture = () => {
 
   return {
     hp,
+    env,
     tmp,
     project,
     home: path.join(tmp, "home"),
@@ -194,19 +197,41 @@ test("install replaces legacy Pi globs with each real plugin directory once", ()
 });
 
 test("install maps nested marketplace plugins to their managed Pi directories", () => {
-  const { hp, piSettings, tmp } = makeFixture();
-  const legacy = path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "px-torre-core");
-  const current = path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "px", "px-torre-core");
+  const { env, tmp, project, piSettings } = makeFixture();
+  const fakeRepo = path.join(tmp, "nested-repo");
+  const nestedPlugin = path.join(fakeRepo, "plugins", "group", "nested-plug");
+  mkdirSync(path.join(fakeRepo, ".claude-plugin"), { recursive: true });
+  mkdirSync(path.join(fakeRepo, "bin"), { recursive: true });
+  mkdirSync(path.join(nestedPlugin, ".claude-plugin"), { recursive: true });
+  copyFileSync(path.join(ROOT, "bin", "hp.js"), path.join(fakeRepo, "bin", "hp.js"));
+  writeFileSync(
+    path.join(fakeRepo, ".claude-plugin", "marketplace.json"),
+    JSON.stringify({
+      name: "henrique-plugins",
+      plugins: [{ name: "nested-plug", source: "./plugins/group/nested-plug" }],
+    }),
+  );
+  writeFileSync(
+    path.join(nestedPlugin, ".claude-plugin", "plugin.json"),
+    JSON.stringify({ name: "nested-plug", version: "1.0.0" }),
+  );
+
+  const managedClone = path.join(tmp, "home", ".local", "share", "henrique-plugins");
+  rmSync(managedClone, { force: true });
+  symlinkSync(fakeRepo, managedClone);
+
+  const legacy = path.join(managedClone, "plugins", "nested-plug");
+  const current = path.join(managedClone, "plugins", "group", "nested-plug");
   mkdirSync(path.dirname(piSettings), { recursive: true });
   writeFileSync(piSettings, JSON.stringify({ skills: [legacy] }));
 
-  const r = hp("install", "px-torre-core", "--host", "pi");
+  const r = spawnSync(process.execPath, [path.join(fakeRepo, "bin", "hp.js"), "install", "nested-plug", "--host", "pi"], {
+    cwd: project,
+    env,
+    encoding: "utf8",
+  });
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(JSON.parse(readFileSync(piSettings, "utf8")).skills, [
-    path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "utils"),
-    path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer"),
-    current,
-  ]);
+  assert.deepEqual(JSON.parse(readFileSync(piSettings, "utf8")).skills, [current]);
   assert.equal(existsSync(current), true);
 });
 
@@ -368,7 +393,7 @@ test("list --json and audit --json expose catalog metadata and recorded operatio
   const { hp } = makeFixture();
   const listed = JSON.parse(hp("list", "--json").stdout);
   assert.equal(listed.name, "henrique-plugins");
-  assert.ok(listed.plugins.length >= 9);
+  assert.ok(listed.plugins.length >= 4);
   assert.ok(listed.skills.some((s) => s.name === "tlc-spec-lean"));
 
   hp("install", "-s", "tlc-spec-lean", "-a", "cursor");

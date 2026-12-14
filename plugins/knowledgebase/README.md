@@ -30,7 +30,7 @@ Don't know which book applies? Ask for `/oracle <what you're trying to do>` (sla
 | people-process | [shape-up](#shape-up) | Shaping work, appetites, pitches, betting tables, six-week cycles, scopes, hill charts, and scope hammering | Delivery-performance measurement (use Accelerate), conventional backlog planning, or code-level design |
 | people-process | [software-engineering-at-google](#software-engineering-at-google) | Long-lived software practices at scale: culture, leadership, code review, testing, deprecation, monorepos, CI/CD, and large changes | Small-project tactics with no scaling pressure, product discovery, or implementation-specific API guidance |
 | mental-models | [thinking-in-systems](#thinking-in-systems) | Feedback loops, incentives, system archetypes/traps, leverage points, org and policy dynamics | Code-level design (use Ousterhout/Fowler), data infrastructure (use Kleppmann), UX (use Norman) |
-| technical-writing | [simplified-technical-english](#simplified-technical-english) | Writing or reviewing procedures, manuals, runbooks, UI text, or safety instructions in controlled English: approved words, technical nouns/verbs, 20/25-word limits, imperative steps, warnings vs cautions, word count | Prose style or AI-tell cleanup (use writing-clearly-and-concisely / unslop), code comments (use comment-guardrails), PR or issue text (use gh-communication) |
+| technical-writing | [simplified-technical-english](#simplified-technical-english) | Writing or reviewing procedures, manuals, runbooks, UI text, or safety instructions in controlled English: approved words, technical nouns/verbs, 20/25-word limits, imperative steps, warnings vs cautions, word count | Prose style or AI-tell cleanup (use writing-clearly-and-concisely / unslop), PR or issue text (use gh-communication) |
 
 ---
 
@@ -475,7 +475,7 @@ Don't know which book applies? Ask for `/oracle <what you're trying to do>` (sla
 
 **Skip when**
 - The text is marketing, narrative, or conversational prose (use writing-clearly-and-concisely or unslop)
-- You need code-comment or pull-request conventions (use comment-guardrails or gh-communication)
+- You need pull-request conventions (use gh-communication)
 - You need the full dictionary entry for a specific word; the skill explains how to read it but does not reproduce the 2,149 entries
 
 ---

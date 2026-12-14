@@ -46,7 +46,7 @@ Host-specific notes:
 
 Running `hp` (or `hp install`) in a terminal opens an interactive Ink TUI where you can:
 
-1. **Install individual skills** — browse 59 skills grouped by plugin, live `/` search, inspect `SKILL.md` metadata in the side panel, pick target harnesses, choose Global vs Local scope, and choose Copy vs Symlink.
+1. **Install individual skills** — browse 50 skills grouped by plugin, live `/` search, inspect `SKILL.md` metadata in the side panel, pick target harnesses, choose Global vs Local scope, and choose Copy vs Symlink.
 2. **Install full plugins** — install plugin bundles (skills + hooks + agents + output styles) with automatic dependency resolution.
 3. **Sync & update** — pull the managed clone and update outdated plugins (by `plugin.json` version) and outdated skills (by SHA-256 content hash in `.agents/.hp-lock.json`).
 4. **Remove** — uninstall plugins or individual skills cleanly from chosen harnesses.
@@ -181,23 +181,9 @@ Claude Code, Codex, Cursor marketplace, and Antigravity track plugins by their `
   - `test-principles`: the standard for writing and judging tests. A test that cannot fail is worthless.
   - `pr-principles`: the standard for opening a PR. Title convention, branch name, and a description a reviewer can act on.
   - `pr-review-principles`: the standard for triaging the review on your own PR. Discard the automation noise, judge every finding on the code, answer before the push.
-  - `design-taste-frontend`: frontend standard for landing pages, portfolios and redesigns. Read the brief first, pick a real design system when one fits, audit before a redesign, run the pre-flight check before shipping. Not for dashboards or multi-step product UI.
   - `thermo-nuclear-code-quality-review`: extremely strict maintainability review for abstraction quality, giant files (>1k lines), and spaghetti-condition growth; pushes for ambitious structural simplification ("code judo"). Manual only (`/thermo-nuclear-code-quality-review`). Adapted from Cursor's `cursor-team-kit` (MIT).
   - `Plain` output style: short answers in plain language, depth only when asked, no invented task IDs (`M1`, `T2`, `Phase 3`) in prose or code. Native on Claude Code; on Codex and OpenCode the session-start hook injects it.
   - A session-start hook that points at the test standard, and a prompt hook that names the PR, review-triage or Jira standard when a prompt calls for one.
-- **[px-torre-core](./plugins/px/px-torre-core)**: skills for the `px-torre-core` repo. Depends on `engineer`.
-  - `inertia-parity-fix`: end-to-end flow for a Jira ticket on a screen already migrated to Inertia (V2), from decoding the product request to the PR and ticket triage.
-  - `flaky-test`: what makes a test flaky in this repo. 16 classes, each with its log signature, its code signature and its fix, plus the flaky-versus-real-failure verdict rule.
-  - `flaky-test-analysis [repo|branch|path]`: user-invoked audit of a scope for latent flakes, using the catalogue's code signatures. Defaults to `branch`. Never runs the full suite, only the ranked offenders.
-- **[px-cover](./plugins/px/px-cover)**: generates PHPUnit tests for one `px-torre-core` class with five agents modeled on Uber's AutoCover: preparer, generator, executor, validator and fixer. A test stays only if it passes and kills an Infection mutant that the existing suite misses. Depends on `engineer`.
-  - `px-cover <app/Path/Class.php>`: runs the loop. The decisions are made by scripts, not prompts. `scripts/check.py` runs PHPUnit with pcov, Infection and Pint inside the app container and returns one verdict per test method. `scripts/loop.py` owns the ledger, drops duplicate candidates, rolls back a fix that broke a passing test, maps the class's dependencies, and moves accepted tests into the real file through `nikic/php-parser` (`scripts/tests.php`).
-- **[debloat](./plugins/debloat)**: finds tests that cost more than they protect, and backs every deletion with evidence. Depends on `engineer` and `px-cover`.
-  - `php-test [branch|repo|path]`: audits a PHPUnit suite. `scripts/audit.py` scans every test method through `nikic/php-parser` for dead, skipped, assertion-free, mock-only, status-only, framework-structure and templated tests, and ranks them by the sampled low-value rate times JUnit seconds. `scripts/redundancy.py` lists coverage-subsumed cases and runs Infection with chosen tests left out, to show the mutants only they kill. Reports only; `branch` (the default) is the admission check for the tests a PR adds. Calibrated on `px-torre-core`.
-- **[comment-guardrails](./plugins/comment-guardrails)**: keeps code comments earning their lines.
-  - A session-start hook that resets state and a pre-edit hook that injects the comment standard before the first edit.
-  - `comment-review`: judges the comments in a diff, branch or PR.
-  - `comment-audit`: repo-wide sweep for comment debt, ranked by cost to a future reader.
-- **[spec-guard](./plugins/spec-guard)**: blocks a `git push` whose new commits carry spec-driven scratch files. Commit them freely; they never reach the PR.
 - **[tlc](./plugins/tlc)**: 14 skills vendored from [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills), grouped by upstream category. Third-party, mixed licenses, not MIT. See [LICENSE](./LICENSE).
   - `architecture`: `domain-analysis`, `modular-decomposition`, `modular-design-principles`, `legacy-migration-planner`, `react-composition-patterns`.
   - `development`: `tlc-spec-driven` (Specify, Design, Tasks, Execute with Python validation gates) and `tlc-spec-lean` (Plan, Build, Review).
@@ -214,7 +200,7 @@ Where the hosts agree and where they differ. Every plugin here already follows t
 
 - Hook commands are one string: `"command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/x.sh\""`. Codex ignores the `args` form.
 - The prompt text arrives as `user_prompt` on Claude Code and `prompt` on Codex. `prompt-router.sh` reads both.
-- Edits arrive as `Write` or `Edit` with `file_path` on Claude Code and OpenCode, and as `apply_patch` on Codex with the patch text under `tool_input.command`. `pre-edit.sh` reads both.
+- Edits arrive as `Write` or `Edit` with `file_path` on Claude Code and OpenCode, and as `apply_patch` on Codex with the patch text under `tool_input.command`.
 - Only Claude Code sets `CLAUDE_PROJECT_DIR` for hooks. A hook that needs to behave differently elsewhere keys off that.
 - Commands are skills with `disable-model-invocation: true`. Codex dropped custom prompts, and OpenCode turns every skill into a slash command anyway.
 - Cross-plugin references such as `engineer:pr-principles` resolve on Claude Code and Codex. On OpenCode and Pi the model has to drop the prefix.
@@ -257,34 +243,7 @@ plugins/
       test-principles/
       pr-principles/
       pr-review-principles/
-      design-taste-frontend/
       thermo-nuclear-code-quality-review/
-  px/                                   # company-specific plugins
-    px-torre-core/
-      .claude-plugin/plugin.json        # depends on engineer
-      skills/
-        inertia-parity-fix/
-        flaky-test/                    # the flake catalogue the audit reads
-        flaky-test-analysis/           # user-invoked: audit a scope for latent flakes
-    px-cover/
-      .claude-plugin/plugin.json        # depends on engineer
-      agents/                           # preparer, generator, executor, validator, fixer
-      skills/
-        px-cover/                      # the loop; scripts/ hold the verdict, ledger and AST splicing
-  debloat/
-    .claude-plugin/plugin.json          # depends on engineer, px-cover (its check.py runs Infection)
-    skills/
-      php-test/                         # the audit; scripts/ hold the scan, the ranking and the leave-out runs
-  comment-guardrails/
-    .claude-plugin/plugin.json
-    hooks/                              # session-start + pre-edit
-    standards/                          # the comment standard itself
-    skills/
-      comment-review/
-      comment-audit/
-  spec-guard/
-    .claude-plugin/plugin.json
-    hooks/                              # push gate
   tlc/
     .claude-plugin/plugin.json          # names each category; a path is scanned one level deep
     vendored.json                       # pins (version + contentHash + license)

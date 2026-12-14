@@ -1,9 +1,0 @@
-{
-  "name": "spec-guard",
-  "description": "Keeps spec-driven scratch files out of the PR. Commit them freely so a bad turn cannot lose the work, then have the push blocked until they are untracked.",
-  "version": "0.2.0",
-  "author": {
-    "name": "Henrique Souza"
-  },
-  "repository": "https://github.com/henriquemod/henrique-marketplace"
-}
