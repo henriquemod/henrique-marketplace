@@ -1,7 +1,7 @@
 {
   "name": "henrique-plugins",
   "version": "1.0.0",
-  "description": "Engineering standards, craft knowledge, hooks, and skills marketplace for AI coding agents",
+  "description": "Engineering standards, craft knowledge, hooks, and interactive multi-harness CLI for AI coding agents",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -9,18 +9,34 @@
   },
   "homepage": "https://github.com/henriquemod/henrique-marketplace",
   "type": "module",
+  "bin": {
+    "hp": "bin/hp.js"
+  },
   "engines": {
     "node": ">=20"
   },
   "scripts": {
+    "build": "node scripts/build-cli.mjs",
+    "typecheck": "tsc -p cli/tsconfig.json --noEmit",
     "sync-cursor": "node scripts/sync-cursor-manifests.mjs",
     "validate": "node scripts/validate-plugins.mjs",
-    "test": "npm run validate && node --test 'opencode/**/*.test.js' 'scripts/**/*.test.mjs' && sh plugins/engineer/hooks/test-prompt-router.sh && python3 -m unittest discover -s plugins/utils/hooks -p 'test_*.py' && npm run test:visual-mental-map && npm run test:drawing-charts",
+    "test": "npm run typecheck && npm run build && npm run validate && node --test 'bin/**/*.test.js' 'opencode/**/*.test.js' && sh plugins/engineer/hooks/test-prompt-router.sh && python3 -m unittest discover -s plugins/utils/hooks -p 'test_*.py' && npm run test:visual-mental-map && npm run test:drawing-charts",
+    "test:cli": "npm run typecheck && npm run build && node --test 'bin/**/*.test.js'",
     "test:visual-mental-map": "uv run --with 'typst>=0.15,<0.16' --with 'Pillow>=11,<13' --with pymupdf python -m unittest discover -s plugins/utils/skills/visual-mental-map/scripts/tests",
     "test:drawing-charts": "npm test --prefix plugins/utils/skills/drawing-charts/scripts"
   },
   "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
     "ajv": "^8.17.1",
-    "ajv-formats": "^3.0.1"
+    "ajv-formats": "^3.0.1",
+    "chalk": "^5.4.1",
+    "commander": "^14.0.0",
+    "esbuild": "^0.25.0",
+    "ink": "^6.0.0",
+    "ink-spinner": "^5.0.0",
+    "ink-text-input": "^6.0.0",
+    "react": "^19.0.0",
+    "typescript": "^5.8.0"
   }
 }

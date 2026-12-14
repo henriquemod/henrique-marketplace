@@ -1,0 +1,438 @@
+// Run: npm run test:cli
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const ENGINEER = JSON.parse(readFileSync(path.join(ROOT, "plugins", "engineer", ".claude-plugin", "plugin.json"), "utf8")).version;
+
+const makeFixture = () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "hp-"));
+  const bin = path.join(tmp, "bin");
+  const project = path.join(tmp, "project");
+  const calls = path.join(tmp, "calls.log");
+  const managedClone = path.join(tmp, "home", ".local", "share", "henrique-plugins");
+  mkdirSync(bin);
+  mkdirSync(project);
+  mkdirSync(path.join(project, ".git"));
+  mkdirSync(path.join(tmp, "home"));
+  mkdirSync(path.dirname(managedClone), { recursive: true });
+  symlinkSync(ROOT, managedClone);
+
+  const stub = (name, answers) =>
+    writeFileSync(
+      path.join(bin, name),
+      `#!/bin/sh\necho "${name} $*" >> "${calls}"\ncase "$*" in\n${answers}\nesac\nexit 0\n`,
+      { mode: 0o755 },
+    );
+  stub("claude", `*"list --json"*) echo '[]' ;;`);
+  stub("codex", `*"plugin list --json"*) echo '{"installed":[]}' ;; *"marketplace list --json"*) echo '{"marketplaces":[]}' ;;`);
+  stub("opencode", "*) ;;");
+  stub("pi", "*) ;;");
+  stub("agy", `*"plugin list --json"*) echo '[]' ;;`);
+
+  const env = {
+    ...process.env,
+    HOME: path.join(tmp, "home"),
+    XDG_CONFIG_HOME: path.join(tmp, "config"),
+    XDG_STATE_HOME: path.join(tmp, "state"),
+    PATH: `${bin}:${process.env.PATH}`,
+  };
+  delete env.OPENCODE_CONFIG_DIR;
+  delete env.PI_CODING_AGENT_DIR;
+  delete env.CODEX_HOME;
+
+  const hp = (...args) =>
+    spawnSync(process.execPath, [path.join(ROOT, "bin", "hp.js"), ...args], {
+      cwd: project,
+      env,
+      encoding: "utf8",
+    });
+
+  return {
+    hp,
+    env,
+    tmp,
+    project,
+    home: path.join(tmp, "home"),
+    calls,
+    skills: path.join(tmp, "config", "opencode", "skills", "henrique-plugins"),
+    piSettings: path.join(tmp, "home", ".pi", "agent", "settings.json"),
+  };
+};
+
+test("install links opencode, configures Pi, and drives the Claude, Codex and Agy CLIs over HTTPS", () => {
+  const { hp, tmp, calls, skills, piSettings } = makeFixture();
+  const r = hp("install", "engineer", "utils");
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(realpathSync(path.join(skills, "engineer")), path.join(ROOT, "plugins", "engineer"));
+  assert.equal(
+    realpathSync(path.join(tmp, "config", "opencode", "plugins", "henrique-plugins.js")),
+    path.join(ROOT, "opencode", "henrique-plugins.js"),
+  );
+  assert.deepEqual(JSON.parse(readFileSync(piSettings, "utf8")).skills, [
+    path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "utils"),
+    path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer"),
+  ]);
+  assert.equal(existsSync(path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer")), true);
+  const made = readFileSync(calls, "utf8");
+  assert.match(made, /^claude plugin marketplace add https:\/\/github\.com\/henriquemod\/henrique-marketplace\.git$/m);
+  assert.match(made, /^claude plugin install engineer@henrique-plugins$/m);
+  assert.match(made, /^claude plugin install utils@henrique-plugins$/m);
+  assert.match(made, /^codex plugin marketplace add https:\/\/github\.com\/henriquemod\/henrique-marketplace\.git$/m);
+  assert.match(made, /^codex plugin add engineer@henrique-plugins$/m);
+  assert.match(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "utils")}$`, "m"));
+  assert.match(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "engineer")}$`, "m"));
+  assert.match(r.stdout, /trust the henrique-plugins entries/);
+  assert.ok(r.stdout.split("\n").includes(`pi: engineer ${ENGINEER}`), r.stdout);
+  assert.ok(r.stdout.split("\n").includes(`agy: engineer ${ENGINEER}`), r.stdout);
+});
+
+test("install includes transitive plugin dependencies", () => {
+  const { hp, skills, piSettings } = makeFixture();
+
+  const r = hp("install", "engineer", "--host", "opencode,pi");
+
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(
+    ["utils", "engineer"].map((name) => realpathSync(path.join(skills, name))),
+    ["utils", "engineer"].map((name) => path.join(ROOT, "plugins", name)),
+  );
+  assert.deepEqual(
+    JSON.parse(readFileSync(piSettings, "utf8")).skills.map((skill) => path.basename(skill)),
+    ["utils", "engineer"],
+  );
+});
+
+test("sync installs dependencies missing from a configured host", () => {
+  const { hp, piSettings, tmp } = makeFixture();
+  mkdirSync(path.dirname(piSettings), { recursive: true });
+  writeFileSync(
+    piSettings,
+    JSON.stringify({
+      skills: [path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer")],
+    }),
+  );
+
+  const r = hp("sync", "--host", "pi");
+
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(
+    JSON.parse(readFileSync(piSettings, "utf8")).skills.map((skill) => path.basename(skill)).sort(),
+    ["engineer", "utils"],
+  );
+});
+
+test("sync and status skip a plugin the marketplace has dropped instead of crashing", () => {
+  const { hp, tmp } = makeFixture();
+  writeFileSync(
+    path.join(tmp, "bin", "claude"),
+    `#!/bin/sh\ncase "$*" in\n*"plugin list --json"*) echo '[{"id":"productivity@henrique-plugins","version":"0.2.0"},{"id":"utils@henrique-plugins","version":"0.8.1"}]' ;;\n*"marketplace list --json"*) echo '[{"name":"henrique-plugins"}]' ;;\nesac\nexit 0\n`,
+    { mode: 0o755 },
+  );
+
+  const sync = hp("sync", "--host", "claude");
+  const status = hp("status", "--host", "claude");
+
+  assert.equal(sync.status, 0, sync.stderr);
+  assert.match(sync.stdout, /claude: productivity is no longer in the marketplace/);
+  assert.match(sync.stdout, /claude: utils /);
+  assert.equal(status.status, 0, status.stderr);
+  assert.match(status.stdout, /claude: productivity is no longer in the marketplace/);
+  assert.doesNotMatch(status.stdout, /productivity 0\.2\.0/);
+});
+
+test("remove drops one opencode link and keeps the rest", () => {
+  const { hp, skills } = makeFixture();
+  mkdirSync(skills, { recursive: true });
+  symlinkSync(path.join(ROOT, "plugins", "engineer"), path.join(skills, "engineer"));
+  symlinkSync(path.join(ROOT, "plugins", "utils"), path.join(skills, "utils"));
+  const r = hp("remove", "engineer", "--host", "opencode");
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(existsSync(path.join(skills, "engineer")), false);
+  assert.equal(lstatSync(path.join(skills, "utils")).isSymbolicLink(), true);
+  assert.match(hp("status", "--host", "opencode").stdout, /^opencode: utils \d+\.\d+\.\d+ → /m);
+});
+
+test("install replaces legacy Pi globs with each real plugin directory once", () => {
+  const { hp, piSettings, tmp } = makeFixture();
+  mkdirSync(path.dirname(piSettings), { recursive: true });
+  writeFileSync(
+    piSettings,
+    JSON.stringify({
+      theme: "dark",
+      skills: [
+        path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer", "**", "skills"),
+        "/some/other/skills",
+      ],
+    }),
+  );
+
+  const r = hp("install", "engineer", "--host", "pi");
+  assert.equal(r.status, 0, r.stderr);
+  const again = hp("install", "engineer", "--host", "pi");
+  assert.equal(again.status, 0, again.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(piSettings, "utf8")), {
+    theme: "dark",
+    skills: [
+      "/some/other/skills",
+      path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "utils"),
+      path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer"),
+    ],
+  });
+});
+
+test("install maps nested marketplace plugins to their managed Pi directories", () => {
+  const { env, tmp, project, piSettings } = makeFixture();
+  const fakeRepo = path.join(tmp, "nested-repo");
+  const nestedPlugin = path.join(fakeRepo, "plugins", "group", "nested-plug");
+  mkdirSync(path.join(fakeRepo, ".claude-plugin"), { recursive: true });
+  mkdirSync(path.join(fakeRepo, "bin"), { recursive: true });
+  mkdirSync(path.join(nestedPlugin, ".claude-plugin"), { recursive: true });
+  copyFileSync(path.join(ROOT, "bin", "hp.js"), path.join(fakeRepo, "bin", "hp.js"));
+  writeFileSync(
+    path.join(fakeRepo, ".claude-plugin", "marketplace.json"),
+    JSON.stringify({
+      name: "henrique-plugins",
+      plugins: [{ name: "nested-plug", source: "./plugins/group/nested-plug" }],
+    }),
+  );
+  writeFileSync(
+    path.join(nestedPlugin, ".claude-plugin", "plugin.json"),
+    JSON.stringify({ name: "nested-plug", version: "1.0.0" }),
+  );
+
+  const managedClone = path.join(tmp, "home", ".local", "share", "henrique-plugins");
+  rmSync(managedClone, { force: true });
+  symlinkSync(fakeRepo, managedClone);
+
+  const legacy = path.join(managedClone, "plugins", "nested-plug");
+  const current = path.join(managedClone, "plugins", "group", "nested-plug");
+  mkdirSync(path.dirname(piSettings), { recursive: true });
+  writeFileSync(piSettings, JSON.stringify({ skills: [legacy] }));
+
+  const r = spawnSync(process.execPath, [path.join(fakeRepo, "bin", "hp.js"), "install", "nested-plug", "--host", "pi"], {
+    cwd: project,
+    env,
+    encoding: "utf8",
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(piSettings, "utf8")).skills, [current]);
+  assert.equal(existsSync(current), true);
+});
+
+test("remove deletes only the selected Pi skill entry", () => {
+  const { hp, piSettings, tmp } = makeFixture();
+  const engineer = path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer");
+  const utils = path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "utils");
+  mkdirSync(path.dirname(piSettings), { recursive: true });
+  writeFileSync(piSettings, JSON.stringify({ theme: "dark", skills: [engineer, utils, "/some/other/skills"] }));
+
+  const r = hp("remove", "engineer", "--host", "pi");
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(piSettings, "utf8")), {
+    theme: "dark",
+    skills: [utils, "/some/other/skills"],
+  });
+});
+
+test("status reports Pi plugins from its settings", () => {
+  const { hp, piSettings, tmp } = makeFixture();
+  mkdirSync(path.dirname(piSettings), { recursive: true });
+  writeFileSync(
+    piSettings,
+    JSON.stringify({
+      skills: [path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer")],
+    }),
+  );
+
+  const r = hp("status", "--host", "pi");
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.split("\n").includes(`pi: engineer ${ENGINEER}`), r.stdout);
+});
+
+test("status reports when Pi has no marketplace plugins", () => {
+  const { hp } = makeFixture();
+  const r = hp("status", "--host", "pi");
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, "pi: nothing installed\n");
+});
+
+test("agy sync upgrades outdated plugins, installs missing dependencies, and ignores non-marketplace plugins", () => {
+  const { hp, tmp, calls } = makeFixture();
+  writeFileSync(
+    path.join(tmp, "bin", "agy"),
+    `#!/bin/sh\necho "agy $*" >> "${calls}"\ncase "$*" in\n*"plugin list --json"*) echo '[{"name":"openviking-memory","version":"1.0.0"},{"name":"engineer","version":"0.1.0"},{"name":"tlc","version":"${JSON.parse(readFileSync(path.join(ROOT, "plugins", "tlc", ".claude-plugin", "plugin.json"), "utf8")).version}"}]' ;;\nesac\nexit 0\n`,
+    { mode: 0o755 },
+  );
+
+  const status = hp("status", "--host", "agy");
+  assert.equal(status.status, 0, status.stderr);
+  assert.doesNotMatch(status.stdout, /openviking-memory/);
+  assert.match(status.stdout, new RegExp(`^agy: engineer 0\\.1\\.0 \\(repo has ${ENGINEER} — hp sync\\)$`, "m"));
+
+  const sync = hp("sync", "--host", "agy");
+  assert.equal(sync.status, 0, sync.stderr);
+  const made = readFileSync(calls, "utf8");
+  assert.match(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "utils")}$`, "m"));
+  assert.match(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "engineer")}$`, "m"));
+  assert.doesNotMatch(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "tlc")}$`, "m"));
+  assert.doesNotMatch(made, /openviking-memory/);
+});
+
+test("agy remove uninstalls only the requested plugins", () => {
+  const { hp, calls } = makeFixture();
+  const r = hp("remove", "engineer", "--host", "agy");
+  assert.equal(r.status, 0, r.stderr);
+  const made = readFileSync(calls, "utf8");
+  assert.match(made, /^agy plugin uninstall engineer$/m);
+});
+
+test("install --skill installs individual skills into multiple harnesses with lockfile and skips when unchanged", () => {
+  const { hp, project } = makeFixture();
+
+  const first = hp("install", "--skill", "tlc-spec-lean", "--agent", "cursor,claude-code");
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(existsSync(path.join(project, ".cursor", "skills", "tlc-spec-lean", "SKILL.md")), true);
+  assert.equal(existsSync(path.join(project, ".claude", "skills", "tlc-spec-lean", "SKILL.md")), true);
+
+  const lockPath = path.join(project, ".agents", ".hp-lock.json");
+  assert.equal(existsSync(lockPath), true);
+  const lock = JSON.parse(readFileSync(lockPath, "utf8"));
+  assert.deepEqual(lock.skills["tlc-spec-lean"].agents.sort(), ["claude", "cursor"]);
+  assert.equal(lock.skills["tlc-spec-lean"].method, "copy");
+  assert.equal(lock.skills["tlc-spec-lean"].global, false);
+  assert.equal(lock.skills["tlc-spec-lean"].plugin, "tlc");
+
+  // Re-running without --force skips because contentHash matches
+  const second = hp("install", "--skill", "tlc-spec-lean", "--agent", "cursor");
+  assert.equal(second.status, 0, second.stderr);
+  assert.match(second.stdout, /up to date/);
+});
+
+test("install --skill --symlink creates canonical .agents/skills copy and relative symlinks, and remove cleans up", () => {
+  const { hp, project } = makeFixture();
+
+  const inst = hp("install", "-s", "pr-principles", "-a", "cursor", "windsurf", "--symlink");
+  assert.equal(inst.status, 0, inst.stderr);
+
+  const canonical = path.join(project, ".agents", "skills", "pr-principles");
+  const cursorLink = path.join(project, ".cursor", "skills", "pr-principles");
+  const windsurfLink = path.join(project, ".windsurf", "skills", "pr-principles");
+
+  assert.equal(existsSync(path.join(canonical, "SKILL.md")), true);
+  assert.equal(lstatSync(cursorLink).isSymbolicLink(), true);
+  assert.equal(lstatSync(windsurfLink).isSymbolicLink(), true);
+  assert.equal(realpathSync(cursorLink), realpathSync(canonical));
+
+  // Remove only cursor -> canonical & windsurf stay intact
+  const rmCursor = hp("remove", "-s", "pr-principles", "-a", "cursor");
+  assert.equal(rmCursor.status, 0, rmCursor.stderr);
+  assert.equal(existsSync(cursorLink), false);
+  assert.equal(existsSync(windsurfLink), true);
+  assert.equal(existsSync(canonical), true);
+
+  // Remove remaining windsurf -> canonical cleaned up too
+  const rmWindsurf = hp("remove", "-s", "pr-principles", "-a", "windsurf");
+  assert.equal(rmWindsurf.status, 0, rmWindsurf.stderr);
+  assert.equal(existsSync(windsurfLink), false);
+  assert.equal(existsSync(canonical), false);
+});
+
+test("sync detects skill content-hash drift in lockfile and updates installed harnesses", () => {
+  const { hp, project } = makeFixture();
+
+  const inst = hp("install", "-s", "unslop", "-a", "cursor");
+  assert.equal(inst.status, 0, inst.stderr);
+
+  // Simulate older content hash in lockfile + modified installed file
+  const lockPath = path.join(project, ".agents", ".hp-lock.json");
+  const lock = JSON.parse(readFileSync(lockPath, "utf8"));
+  const realHash = lock.skills.unslop.contentHash;
+  lock.skills.unslop.contentHash = "0000000000000000";
+  writeFileSync(lockPath, JSON.stringify(lock, null, 2));
+  writeFileSync(path.join(project, ".cursor", "skills", "unslop", "SKILL.md"), "stale");
+
+  const statusJson = JSON.parse(hp("status", "--agent", "cursor", "--json").stdout);
+  assert.equal(statusJson.skills.local[0].name, "unslop");
+  assert.equal(statusJson.skills.local[0].outdated, true);
+
+  const synced = hp("sync", "-s", "unslop");
+  assert.equal(synced.status, 0, synced.stderr);
+  assert.match(synced.stdout, /cursor: updated unslop/);
+
+  const updatedLock = JSON.parse(readFileSync(lockPath, "utf8"));
+  assert.equal(updatedLock.skills.unslop.contentHash, realHash);
+  assert.notEqual(readFileSync(path.join(project, ".cursor", "skills", "unslop", "SKILL.md"), "utf8"), "stale");
+});
+
+test("install plugin targeting cursor installs plugin + dependency skills globally into ~/.cursor/skills", () => {
+  const { hp, home } = makeFixture();
+  const r = hp("install", "engineer", "--host", "cursor");
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(existsSync(path.join(home, ".cursor", "skills", "test-principles", "SKILL.md")), true);
+  assert.equal(existsSync(path.join(home, ".cursor", "skills", "unslop", "SKILL.md")), true);
+  assert.match(r.stdout, /\.cursor-plugin\//);
+});
+
+test("list --json and audit --json expose catalog metadata and recorded operations", () => {
+  const { hp } = makeFixture();
+  const listed = JSON.parse(hp("list", "--json").stdout);
+  assert.equal(listed.name, "henrique-plugins");
+  assert.ok(listed.plugins.length >= 4);
+  assert.ok(listed.skills.some((s) => s.name === "tlc-spec-lean"));
+
+  hp("install", "-s", "tlc-spec-lean", "-a", "cursor");
+  const audit = JSON.parse(hp("audit", "--json").stdout);
+  assert.equal(audit[0].action, "install");
+  assert.equal(audit[0].target, "tlc-spec-lean");
+  assert.deepEqual(audit[0].agents, ["cursor"]);
+});
+
+test("install --category installs every skill in a category or plugin, and --all-skills installs the entire catalog", () => {
+  const { hp, project } = makeFixture();
+
+  const catRun = hp("install", "--category", "tlc/development", "--agent", "cursor");
+  assert.equal(catRun.status, 0, catRun.stderr);
+  assert.equal(existsSync(path.join(project, ".cursor", "skills", "tlc-spec-driven", "SKILL.md")), true);
+  assert.equal(existsSync(path.join(project, ".cursor", "skills", "tlc-spec-lean", "SKILL.md")), true);
+  assert.equal(existsSync(path.join(project, ".cursor", "skills", "unslop", "SKILL.md")), false);
+
+  const kbCat = hp("install", "--category", "systems-architecture", "--agent", "cursor");
+  assert.equal(kbCat.status, 0, kbCat.stderr);
+  assert.equal(existsSync(path.join(project, ".cursor", "skills", "designing-data-intensive-applications", "SKILL.md")), true);
+  assert.equal(existsSync(path.join(project, ".cursor", "skills", "release-it", "SKILL.md")), true);
+
+  const allRun = hp("install", "--all-skills", "--agent", "windsurf");
+  assert.equal(allRun.status, 0, allRun.stderr);
+  const catalog = JSON.parse(hp("list", "--json").stdout);
+  for (const skill of catalog.skills) {
+    assert.equal(
+      existsSync(path.join(project, ".windsurf", "skills", skill.name, "SKILL.md")),
+      true,
+      `expected ${skill.name} (${skill.category}) to be installed`,
+    );
+  }
+});
+
+test("unknown plugin, skill, category, or host fails before touching anything", () => {
+  const { hp } = makeFixture();
+  assert.equal(hp("install", "nope").status, 1);
+  assert.equal(hp("install", "--skill", "does-not-exist", "--agent", "cursor").status, 1);
+  assert.equal(hp("install", "--category", "no-such-category", "--agent", "cursor").status, 1);
+  assert.equal(hp("install", "--host", "nonexistent-host").status, 1);
+});

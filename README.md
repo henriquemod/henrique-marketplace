@@ -1,89 +1,118 @@
 # henrique-plugins
 
-Skills, plugins, hooks, and engineering standards for Claude Code, Codex, Cursor, Antigravity (`agy`), OpenCode, Pi, and any agent supported by `npx skills`.
+Skills, plugins, hooks, and engineering standards for Claude Code, Codex, Cursor, OpenCode, Pi, Antigravity (`agy`), and 13+ other AI coding harnesses — installed and synced from one repo through an interactive TUI or scriptable CLI.
 
-This repository is a dual native plugin marketplace (`.claude-plugin/marketplace.json` for Claude Code & Codex, `.cursor-plugin/marketplace.json` for Cursor). Antigravity imports plugin directories natively via `agy plugin install`. OpenCode and Pi link directly from a local clone via a tiny zero-dependency helper. Individual skills across any other harness install through [`npx skills`](https://skills.sh).
+This repository is a dual native plugin marketplace (`.claude-plugin/marketplace.json` for Claude Code & Codex, `.cursor-plugin/marketplace.json` for Cursor). Antigravity (`agy`) imports plugin directories natively via `agy plugin install`. OpenCode gets symlinks plus a hook adapter. Pi gets managed-clone entries in `~/.pi/agent/settings.json`. Every other harness (Cursor `.cursor/skills`, GitHub Copilot, Gemini CLI, Windsurf, Cline, Roo Code, Hermes, Aider, Kiro, Kilo Code, TRAE, Amazon Q, Augment, and shared `.agents/skills`) gets lockfile-tracked skill installs (copy or symlink, local project or global user scope). `hp` handles all of them.
 
 ## Install
 
-### Individual skills (any harness)
+You need Node 20+. The repository is public — no SSH keys required.
 
-Install individual skills into Cursor, Claude Code, Codex, Windsurf, Copilot, Gemini CLI, Antigravity, OpenCode, or `.agents/skills` using `npx skills`:
-
-```bash
-# List all 50 skills (including nested knowledgebase and tlc categories)
-npx skills add henriquemod/henrique-marketplace --full-depth --list
-
-# Install specific skills interactively or non-interactively
-npx skills add henriquemod/henrique-marketplace --full-depth --skill tlc-spec-lean
-npx skills add henriquemod/henrique-marketplace --full-depth --skill pr-principles --skill test-principles -g
-```
-
-> `--full-depth` is required so `skills` also discovers the category-nested skills under `plugins/knowledgebase/skills/` and `plugins/tlc/skills/`.
-
-### Full plugins (skills + hooks + output styles)
-
-Install full plugins through each host's native marketplace or CLI:
+### Interactive TUI (recommended)
 
 ```bash
-# Claude Code
-claude plugin marketplace add henriquemod/henrique-marketplace
-claude plugin install utils@henrique-plugins
-claude plugin install engineer@henrique-plugins
-claude plugin install knowledgebase@henrique-plugins
-claude plugin install tlc@henrique-plugins
-
-# Codex
-codex plugin marketplace add https://github.com/henriquemod/henrique-marketplace.git
-codex plugin add utils@henrique-plugins
-codex plugin add engineer@henrique-plugins
-codex plugin add knowledgebase@henrique-plugins
-codex plugin add tlc@henrique-plugins
-
-# Cursor (native marketplace via .cursor-plugin/marketplace.json)
-# Add https://github.com/henriquemod/henrique-marketplace in Cursor, then /add-plugin <name>
-
-# Antigravity (agy) — from a local clone of this repo
-agy plugin install ./plugins/utils
-agy plugin install ./plugins/engineer
-agy plugin install ./plugins/knowledgebase
-agy plugin install ./plugins/tlc
+npx github:henriquemod/henrique-marketplace
 ```
 
-`engineer` depends on `utils` (its hooks and review standards reference `utils` skills).
-
-### OpenCode & Pi (local clone)
-
-OpenCode and Pi do not have a plugin marketplace CLI. Clone the repo and link it directly:
+Or run common commands directly without entering the wizard:
 
 ```bash
-git clone https://github.com/henriquemod/henrique-marketplace.git ~/repos/henrique-marketplace
-cd ~/repos/henrique-marketplace
+# Install all 4 plugins into every detected native host
+npx github:henriquemod/henrique-marketplace install --all
 
-# Link all plugins into OpenCode (~/.config/opencode/) and Pi (~/.pi/agent/settings.json)
-node scripts/setup-local-hosts.mjs
+# Install all 50 skills (including knowledgebase & tlc) into specific harnesses
+npx github:henriquemod/henrique-marketplace install --all-skills --agent cursor,claude-code --global
 
-# Or narrow to a single host / plugin (resolves dependencies automatically)
-node scripts/setup-local-hosts.mjs --host opencode engineer
-node scripts/setup-local-hosts.mjs --host pi engineer
+# Install every skill from a plugin or category
+npx github:henriquemod/henrique-marketplace install --category tlc/development
+npx github:henriquemod/henrique-marketplace install --category knowledgebase/software-design
 
-# Remove links
-node scripts/setup-local-hosts.mjs --remove --host opencode engineer
+# Install specific skills
+npx github:henriquemod/henrique-marketplace install --skill tlc-spec-lean pr-principles
 ```
+
+Running via `npx` clones the repo to `~/.local/share/henrique-plugins`, links `~/.local/bin/hp` if that directory exists, and runs the bundled zero-dependency CLI (`bin/hp.js`). From then on, run `hp` directly.
+
+> npm 12 refuses git specs by default (`EALLOWGIT`). Allow it for one run with `npx --allow-git=all github:henriquemod/henrique-marketplace`, or once globally with `npm config set allow-git all`.
 
 Host-specific notes:
 
 - **Codex** runs plugin hooks only after you trust them. Open `codex`, run `/hooks`, and trust the `henrique-plugins` entries (repeat after hook changes). To inspect installed plugins without stalling on other remote marketplaces, pass `-m henrique-plugins`: `codex plugin list -m henrique-plugins`.
-- **OpenCode** reads its config at startup. Restart it after linking or pulling hook changes.
-- **Pi** reads its settings at startup. Restart it after updating `~/.pi/agent/settings.json`.
+- **OpenCode** reads its config at startup. Restart it after `hp install` or `hp sync`.
+- **Pi** reads its settings at startup. Restart it after `hp install` or `hp sync`.
 
-### Updating
+## Interactive wizard & CLI commands
 
-- **Claude Code:** `claude plugin marketplace update henrique-plugins` then `claude plugin update <plugin>@henrique-plugins`
-- **Codex:** `codex plugin marketplace upgrade henrique-plugins` then `codex plugin add <plugin>@henrique-plugins`
-- **Antigravity:** `git pull` then `agy plugin install ./plugins/<plugin>`
-- **OpenCode / Pi:** `git pull` in your clone, then restart the host
-- **Standalone skills:** `npx skills update`
+Running `hp` (or `hp install`) in a terminal opens an interactive Ink TUI where you can:
+
+1. **Install individual skills** — browse all **50 skills** segregated by **plugin tabs** (`1-5` / `[` `]`: `All`, `knowledgebase`, `utils`, `engineer`, `tlc`) and **collapsible categories** (e.g. `knowledgebase / software-design`, `tlc / development`), live `/` search, `e` expand/collapse all, `space` to toggle a skill or an entire category, `ctrl+a` to select all skills in view, side detail panel with `SKILL.md` preview, harness picker, Global vs Local scope, and Copy vs Symlink.
+2. **Install full plugins** — install plugin bundles (`knowledgebase`, `utils`, `engineer`, `tlc` — skills + hooks + output styles) with automatic dependency resolution.
+3. **Sync & update** — pull the managed clone and update outdated plugins (by `plugin.json` version) and outdated skills (by SHA-256 content hash in `.agents/.hp-lock.json`).
+4. **Remove** — uninstall plugins or individual skills cleanly from chosen harnesses.
+5. **Status & catalog browser** — inspect installed versions, hash drift, duplicate skills, and browse the full catalog.
+
+### Common CLI usage
+
+Install individual skills, categories, or the entire skill catalog (local project by default, or `-g` for global):
+
+```bash
+hp install --skill tlc-spec-lean
+hp install -s tlc-spec-lean pr-principles -a cursor claude-code
+hp install -c tlc/development knowledgebase/systems-architecture -a cursor -g
+hp install --all-skills -a cursor,windsurf,gemini --global --symlink
+```
+
+Install full plugins (with transitive dependencies):
+
+```bash
+hp install --all
+hp install engineer
+hp install --host codex
+hp install engineer utils --host claude,opencode
+hp install engineer --host cursor
+```
+
+Pull latest and sync both installed plugins and hash-tracked skills:
+
+```bash
+hp sync
+hp update -s tlc-spec-lean
+```
+
+Browse catalog, inspect harnesses, check status, or view the audit log:
+
+```bash
+hp list                   # interactive browser in TTY, grouped catalog in pipes
+hp list --agents          # show all 19 supported harnesses + detected status
+hp list --json            # machine-readable catalog
+hp status                 # versions, skill hash drift, and duplicate warnings
+hp status --json
+hp audit -n 20            # recent install / update / remove audit log
+```
+
+Remove a plugin or skill:
+
+```bash
+hp remove tlc --host codex
+hp remove -s tlc-spec-lean -a cursor
+hp remove -s tlc-spec-lean -g
+```
+
+Supported harness IDs (aliases like `claude-code`, `antigravity`, `copilot` also work):
+- **Native plugin hosts**: `claude`, `codex`, `opencode`, `pi`, `agy`
+- **Multi-harness skill targets**: `cursor` (also ships native `.cursor-plugin/` manifests), `github-copilot`, `gemini`, `windsurf`, `cline`, `roo`, `hermes`, `agents`, `aider`, `kiro`, `kilocode`, `trae`, `amazon-q`, `augment`
+
+Rerunning `hp install` is safe and idempotent — it skips plugins at the current version and skills whose lockfile content hash already matches.
+
+### Native host CLIs & `npx skills` (optional alternatives)
+
+You can also install directly through a host's native marketplace CLI:
+
+- **Claude Code:** `claude plugin marketplace add henriquemod/henrique-marketplace` then `claude plugin install <plugin>@henrique-plugins`
+- **Codex:** `codex plugin marketplace add https://github.com/henriquemod/henrique-marketplace.git` then `codex plugin add <plugin>@henrique-plugins`
+- **Cursor:** add `https://github.com/henriquemod/henrique-marketplace` in Cursor, then `/add-plugin <name>`
+- **Antigravity (`agy`):** `agy plugin install ./plugins/<plugin>`
+- **`npx skills`:** if you prefer Vercel's generic CLI, pass `--full-depth` so it also discovers the nested `knowledgebase` and `tlc` categories (`npx skills add henriquemod/henrique-marketplace --full-depth --list`). Without `--full-depth`, `npx skills` only sees the 15 top-level skills and skips hooks/plugins.
 
 ## Using the skills
 
@@ -105,10 +134,10 @@ Hooks run on their own. On Claude Code and Codex the hosts run `hooks/hooks.json
 
 | | Claude Code | Codex | Cursor | OpenCode | Pi | Antigravity (`agy`) | Other harnesses |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Mechanism | `.claude-plugin/` marketplace | `.claude-plugin/` marketplace | `.cursor-plugin/` marketplace | symlinks in `~/.config/opencode/skills/henrique-plugins/` | `skills` entries in `~/.pi/agent/settings.json` | `agy plugin install` into `~/.gemini/config/plugins/` | `npx skills add ... --full-depth` |
+| Mechanism | `.claude-plugin/` marketplace via `hp` | `.claude-plugin/` marketplace via `hp` | `.cursor-plugin/` marketplace + `hp` skills | symlinks in `~/.config/opencode/skills/henrique-plugins/` | `skills` entries in `~/.pi/agent/settings.json` | `agy plugin install` into `~/.gemini/config/plugins/` | `hp install` copy/symlink + `.agents/.hp-lock.json` |
 | Hooks | `hooks/hooks.json`, native | same file, native, trusted once via `/hooks` | not yet mapped | same file, run by `opencode/henrique-plugins.js` | not yet supported | staged by `agy plugin install` | skills only |
 | Plain output style | `output-styles/`, native | injected by `engineer` session-start hook | not yet mapped | same hook, through adapter | not yet supported | not yet supported | skills only |
-| Sees a change | `plugin.json` bump + `claude plugin update` | `plugin.json` bump + `codex plugin add` | `plugin.json` bump + Cursor refresh | `git pull` + restart | `git pull` + restart | `plugin.json` bump + `agy plugin install` | `npx skills update` |
+| Sees a change | `plugin.json` bump + `hp sync` | `plugin.json` bump + `hp sync` | `plugin.json` bump / `hp sync` | `hp sync` + restart | `hp sync` + restart | `plugin.json` bump + `hp sync` | `hp sync` (SHA-256 hash check) |
 
 After editing a `.claude-plugin/plugin.json`, run `npm run sync-cursor` and `npm run validate` to keep `.cursor-plugin/` in sync. `vendor-tlc.py` keeps both manifests in sync automatically.
 
@@ -164,6 +193,8 @@ Where the hosts agree and where they differ. Every plugin here already follows t
 .claude-plugin/marketplace.json         # marketplace manifest, read by Claude Code and Codex
 .cursor-plugin/marketplace.json         # marketplace manifest, read by Cursor
 schemas/                                # JSON Schemas for .cursor-plugin/ validation
+bin/hp.js                               # bundled self-contained Ink TUI + CLI (zero runtime deps)
+cli/src/                                # TypeScript source for hp CLI and Ink TUI
 opencode/henrique-plugins.js            # OpenCode adapter: runs each plugin's hooks.json
 plugins/
   knowledgebase/
@@ -204,7 +235,7 @@ plugins/
     vendored.json                       # pins (version + contentHash + license)
     skills/                             # 14 skills, grouped by upstream category
 scripts/
-  setup-local-hosts.mjs                 # link/unlink plugins into OpenCode and Pi from this checkout
+  build-cli.mjs                         # esbuild bundler for bin/hp.js
   sync-cursor-manifests.mjs             # mirrors .claude-plugin/ manifests into .cursor-plugin/
   validate-plugins.mjs                  # validates both marketplaces, plugin schemas, and SKILL.md frontmatter
   vendor-tlc.py                         # add / update / status vs TLC registry
@@ -212,7 +243,7 @@ scripts/
 
 ## Testing & validation
 
-`npm test` runs manifest validation, OpenCode adapter checks, local-host setup checks, hook tests, `visual-mental-map` tests, and `drawing-charts` integration tests. Before the first `drawing-charts` run, install its renderer and browser:
+`npm test` runs TypeScript typechecking, CLI bundling, manifest validation, CLI unit tests, OpenCode adapter checks, hook tests, `visual-mental-map` tests, and `drawing-charts` integration tests. Before the first `drawing-charts` run, install its renderer and browser:
 
 ```sh
 npm ci --prefix plugins/utils/skills/drawing-charts/scripts
@@ -230,4 +261,4 @@ python3 scripts/vendor-tlc.py update
 python3 scripts/vendor-tlc.py status
 ```
 
-Commit, push, and update your hosts. Avoid installing the same TLC skills via both this plugin marketplace and TLC's standalone CLI (`npx @tech-leads-club/agent-skills`), or hosts like Codex and OpenCode will load two copies.
+Commit, push, and update your hosts (`hp sync`). Avoid installing the same TLC skills via both this plugin marketplace and TLC's standalone CLI (`npx @tech-leads-club/agent-skills`), or hosts like Codex and OpenCode will load two copies.
