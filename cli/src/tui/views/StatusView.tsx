@@ -1,10 +1,11 @@
 import { Box, Text, useInput } from "ink";
-import { useMemo, useState } from "react";
+import Spinner from "ink-spinner";
+import { useEffect, useState } from "react";
 
 import { detectInstalledAgents, detectNativePluginHosts } from "../../core/harnesses";
 import { findDuplicateSkills, getPluginStatusReports } from "../../core/plugin-installer";
-import { checkSkillUpdates } from "../../core/skill-installer";
-import type { AgentId, MarketplaceCatalog } from "../../core/types";
+import { checkSkillUpdates, type SkillUpdateCandidate } from "../../core/skill-installer";
+import type { AgentId, MarketplaceCatalog, PluginStatusReport } from "../../core/types";
 import { FooterBar } from "../components/FooterBar";
 import { Header } from "../components/Header";
 import { colors, symbols } from "../theme";
@@ -16,33 +17,58 @@ interface StatusViewProps {
   onHome?: () => void;
 }
 
+interface StatusData {
+  detected: AgentId[];
+  pluginReports: PluginStatusReport[];
+  globalSkills: SkillUpdateCandidate[];
+  localSkills: SkillUpdateCandidate[];
+  duplicates: string[];
+  installedMap: Record<string, AgentId[]>;
+}
+
 export function StatusView({ catalog, onExit, onHome }: StatusViewProps) {
   const [browseCatalog, setBrowseCatalog] = useState(false);
+  const [data, setData] = useState<StatusData | null>(null);
 
-  const data = useMemo(() => {
-    const detected = detectInstalledAgents();
-    const nativeHosts = detectNativePluginHosts();
-    const pluginReports = getPluginStatusReports(catalog, nativeHosts);
-    const globalSkills = checkSkillUpdates(catalog, { global: true });
-    const localSkills = checkSkillUpdates(catalog, { global: false });
-    const duplicates = findDuplicateSkills(catalog);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const detected = detectInstalledAgents();
+      const nativeHosts = detectNativePluginHosts();
+      const pluginReports = getPluginStatusReports(catalog, nativeHosts);
+      const globalSkills = checkSkillUpdates(catalog, { global: true });
+      const localSkills = checkSkillUpdates(catalog, { global: false });
+      const duplicates = findDuplicateSkills(catalog);
 
-    const installedMap: Record<string, AgentId[]> = {};
-    for (const s of [...globalSkills, ...localSkills]) {
-      const set = new Set<AgentId>(installedMap[s.name] || []);
-      for (const a of s.agents) set.add(a);
-      installedMap[s.name] = Array.from(set);
-    }
+      const installedMap: Record<string, AgentId[]> = {};
+      for (const s of [...globalSkills, ...localSkills]) {
+        const set = new Set<AgentId>(installedMap[s.name] || []);
+        for (const a of s.agents) set.add(a);
+        installedMap[s.name] = Array.from(set);
+      }
 
-    return { detected, pluginReports, globalSkills, localSkills, duplicates, installedMap };
+      setData({ detected, pluginReports, globalSkills, localSkills, duplicates, installedMap });
+    }, 10);
+
+    return () => clearTimeout(timer);
   }, [catalog]);
 
   useInput((input, key) => {
-    if (browseCatalog) return;
+    if (browseCatalog || !data) return;
     if (input === "b") setBrowseCatalog(true);
     else if (input === "h" && onHome) onHome();
     else if (key.escape || key.return || input === "q") onExit();
   });
+
+  if (!data) {
+    return (
+      <Box flexDirection="column">
+        <Header catalog={catalog} subtitle="Status" />
+        <Text color={colors.primary}>
+          <Spinner type="dots" /> Inspecting installed plugins, skills, and duplicates...
+        </Text>
+      </Box>
+    );
+  }
 
   if (browseCatalog) {
     return (
@@ -130,7 +156,7 @@ export function StatusView({ catalog, onExit, onHome }: StatusViewProps) {
 
       <FooterBar
         hints={[
-          { key: "b", label: "browse all 58 skills", color: colors.accent },
+          { key: "b", label: `browse all ${catalog.skillList.length} skills`, color: colors.accent },
           ...(onHome ? [{ key: "h", label: "main menu", color: colors.primary }] : []),
           { key: "enter / esc", label: "exit" },
         ]}

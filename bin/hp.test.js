@@ -40,7 +40,7 @@ const makeFixture = () => {
       { mode: 0o755 },
     );
   stub("claude", `*"list --json"*) echo '[]' ;;`);
-  stub("codex", `*"plugin list --json"*) echo '{"installed":[]}' ;; *"marketplace list --json"*) echo '{"marketplaces":[]}' ;;`);
+  stub("codex", `*"plugin list"*--json*) echo '{"installed":[]}' ;; *"marketplace list --json"*) echo '{"marketplaces":[]}' ;;`);
   stub("opencode", "*) ;;");
   stub("pi", "*) ;;");
   stub("agy", `*"plugin list --json"*) echo '[]' ;;`);
@@ -94,6 +94,7 @@ test("install links opencode, configures Pi, and drives the Claude, Codex and Ag
   assert.match(made, /^claude plugin install engineer@henrique-plugins$/m);
   assert.match(made, /^claude plugin install utils@henrique-plugins$/m);
   assert.match(made, /^codex plugin marketplace add https:\/\/github\.com\/henriquemod\/henrique-marketplace\.git$/m);
+  assert.match(made, /^codex plugin list -m henrique-plugins --json$/m);
   assert.match(made, /^codex plugin add engineer@henrique-plugins$/m);
   assert.match(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "utils")}$`, "m"));
   assert.match(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "engineer")}$`, "m"));

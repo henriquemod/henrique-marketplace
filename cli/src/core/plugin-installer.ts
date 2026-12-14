@@ -22,10 +22,15 @@ import type {
   PluginStatusReport,
 } from "./types";
 
-function runCmd(cmd: string, args: string[], { quiet = false, ok = false } = {}): string {
+function runCmd(
+  cmd: string,
+  args: string[],
+  { quiet = false, ok = false, timeout }: { quiet?: boolean; ok?: boolean; timeout?: number } = {},
+): string {
   const r = spawnSync(cmd, args, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", quiet ? "pipe" : "inherit"],
+    ...(timeout ? { timeout } : {}),
   });
   if (r.status !== 0 && !ok) {
     throw new Error(`${cmd} ${args.join(" ")} failed${r.stderr ? `: ${r.stderr.trim()}` : ""}`);
@@ -33,9 +38,9 @@ function runCmd(cmd: string, args: string[], { quiet = false, ok = false } = {})
   return r.stdout || "";
 }
 
-function runJson(cmd: string, args: string[]): unknown {
+function runJson(cmd: string, args: string[], timeout = 8_000): unknown {
   try {
-    return JSON.parse(runCmd(cmd, args, { quiet: true, ok: true }));
+    return JSON.parse(runCmd(cmd, args, { quiet: true, ok: true, timeout }));
   } catch {
     return null;
   }
@@ -152,9 +157,12 @@ export function createNativeHosts(catalog: MarketplaceCatalog): Record<NativePlu
 
     codex: {
       installed() {
-        const data = (runJson("codex", ["plugin", "list", "--json"]) as { installed?: Array<{ marketplaceName: string; name: string; version: string }> }) || {};
+        const data =
+          (runJson("codex", ["plugin", "list", "-m", NAME, "--json"]) as {
+            installed?: Array<{ marketplaceName: string; name: string; version: string }>;
+          }) || {};
         return (data.installed || [])
-          .filter((p) => p.marketplaceName === NAME)
+          .filter((p) => !p.marketplaceName || p.marketplaceName === NAME)
           .map((p) => ({ name: p.name, version: p.version }));
       },
       install(names, log) {
@@ -184,11 +192,19 @@ export function createNativeHosts(catalog: MarketplaceCatalog): Record<NativePlu
         return fs
           .readdirSync(opencodeSkillsDir)
           .filter((name) => Boolean(catalog.plugins[name]))
-          .map((name) => ({
-            name,
-            version: version(name),
-            target: fs.realpathSync(path.join(opencodeSkillsDir, name)),
-          }));
+          .flatMap((name) => {
+            try {
+              return [
+                {
+                  name,
+                  version: version(name),
+                  target: fs.realpathSync(path.join(opencodeSkillsDir, name)),
+                },
+              ];
+            } catch {
+              return [];
+            }
+          });
       },
       install(names, log) {
         for (const name of names) {

@@ -34,36 +34,40 @@ export function SyncUpdateView({ catalog: initialCatalog, onExit, onHome }: Sync
   const [pullNote, setPullNote] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const pulled = pullManagedClone(initialCatalog.name);
-      if (pulled) {
-        clearCatalogCache();
-        setCatalog(loadCatalog());
-        setPullNote("Pulled latest repository changes.");
+    const timer = setTimeout(() => {
+      try {
+        const pulled = pullManagedClone(initialCatalog.name);
+        if (pulled) {
+          clearCatalogCache();
+          setCatalog(loadCatalog());
+          setPullNote("Pulled latest repository changes.");
+        }
+      } catch (err) {
+        setPullNote(`Pull skipped: ${err instanceof Error ? err.message : String(err)}`);
       }
-    } catch (err) {
-      setPullNote(`Pull skipped: ${err instanceof Error ? err.message : String(err)}`);
-    }
 
-    const activeCatalog = loadCatalog();
-    const nativeHosts = detectNativePluginHosts();
-    const reports = getPluginStatusReports(activeCatalog, nativeHosts);
+      const activeCatalog = loadCatalog();
+      const nativeHosts = detectNativePluginHosts();
+      const reports = getPluginStatusReports(activeCatalog, nativeHosts);
 
-    const pOutdated: Array<{ host: NativePluginHostId; name: string; from: string; to: string }> = [];
-    for (const report of reports) {
-      for (const p of report.installed) {
-        if (p.outdated) {
-          pOutdated.push({ host: report.host, name: p.name, from: p.installedVersion, to: p.repoVersion });
+      const pOutdated: Array<{ host: NativePluginHostId; name: string; from: string; to: string }> = [];
+      for (const report of reports) {
+        for (const p of report.installed) {
+          if (p.outdated) {
+            pOutdated.push({ host: report.host, name: p.name, from: p.installedVersion, to: p.repoVersion });
+          }
         }
       }
-    }
 
-    const globalUpdates = checkSkillUpdates(activeCatalog, { global: true }).filter((c) => c.outdated);
-    const localUpdates = checkSkillUpdates(activeCatalog, { global: false }).filter((c) => c.outdated);
+      const globalUpdates = checkSkillUpdates(activeCatalog, { global: true }).filter((c) => c.outdated);
+      const localUpdates = checkSkillUpdates(activeCatalog, { global: false }).filter((c) => c.outdated);
 
-    setOutdatedPlugins(pOutdated);
-    setOutdatedSkills([...globalUpdates, ...localUpdates]);
-    setPhase("select");
+      setOutdatedPlugins(pOutdated);
+      setOutdatedSkills([...globalUpdates, ...localUpdates]);
+      setPhase("select");
+    }, 10);
+
+    return () => clearTimeout(timer);
   }, [initialCatalog]);
 
   useInput((input, key) => {
@@ -146,36 +150,38 @@ export function SyncUpdateView({ catalog: initialCatalog, onExit, onHome }: Sync
 
   const handleConfirm = (selectedIds: SyncItemId[]) => {
     setPhase("running");
-    const collectedLogs: string[] = [];
-    const byHost = new Map<NativePluginHostId, string[]>();
-    const chosenSkills: SkillUpdateCandidate[] = [];
+    setTimeout(() => {
+      const collectedLogs: string[] = [];
+      const byHost = new Map<NativePluginHostId, string[]>();
+      const chosenSkills: SkillUpdateCandidate[] = [];
 
-    for (const id of selectedIds) {
-      if (id.startsWith("plugin:")) {
-        const [, host, name] = id.split(":");
-        const list = byHost.get(host as NativePluginHostId) || [];
-        list.push(name);
-        byHost.set(host as NativePluginHostId, list);
-      } else if (id.startsWith("skill:")) {
-        const [, scope, name] = id.split(":");
-        const match = outdatedSkills.find((s) => s.name === name && (s.global ? "global" : "local") === scope);
-        if (match) chosenSkills.push(match);
+      for (const id of selectedIds) {
+        if (id.startsWith("plugin:")) {
+          const [, host, name] = id.split(":");
+          const list = byHost.get(host as NativePluginHostId) || [];
+          list.push(name);
+          byHost.set(host as NativePluginHostId, list);
+        } else if (id.startsWith("skill:")) {
+          const [, scope, name] = id.split(":");
+          const match = outdatedSkills.find((s) => s.name === name && (s.global ? "global" : "local") === scope);
+          if (match) chosenSkills.push(match);
+        }
       }
-    }
 
-    const nativeHosts = createNativeHosts(catalog);
-    for (const [host, names] of byHost.entries()) {
-      const current = filterKnownPlugins(catalog, host, nativeHosts[host].installed(), (l) => collectedLogs.push(l)).map(
-        (p) => p.name,
-      );
-      const toInstall = withDependencies(catalog, Array.from(new Set([...names, ...current])));
-      nativeHosts[host].install(toInstall, (l) => collectedLogs.push(l));
-    }
+      const nativeHosts = createNativeHosts(catalog);
+      for (const [host, names] of byHost.entries()) {
+        const current = filterKnownPlugins(catalog, host, nativeHosts[host].installed(), (l) => collectedLogs.push(l)).map(
+          (p) => p.name,
+        );
+        const toInstall = withDependencies(catalog, Array.from(new Set([...names, ...current])));
+        nativeHosts[host].install(toInstall, (l) => collectedLogs.push(l));
+      }
 
-    const res = updateInstalledSkills(catalog, chosenSkills, { force: true });
-    setLogs(collectedLogs);
-    setSkillResults(res);
-    setPhase("done");
+      const res = updateInstalledSkills(catalog, chosenSkills, { force: true });
+      setLogs(collectedLogs);
+      setSkillResults(res);
+      setPhase("done");
+    }, 10);
   };
 
   return (
