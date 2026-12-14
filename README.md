@@ -46,7 +46,7 @@ Host-specific notes:
 
 Running `hp` (or `hp install`) in a terminal opens an interactive Ink TUI where you can:
 
-1. **Install individual skills** — browse 58 skills grouped by plugin, live `/` search, inspect `SKILL.md` metadata in the side panel, pick target harnesses, choose Global vs Local scope, and choose Copy vs Symlink.
+1. **Install individual skills** — browse 59 skills grouped by plugin, live `/` search, inspect `SKILL.md` metadata in the side panel, pick target harnesses, choose Global vs Local scope, and choose Copy vs Symlink.
 2. **Install full plugins** — install plugin bundles (skills + hooks + agents + output styles) with automatic dependency resolution.
 3. **Sync & update** — pull the managed clone and update outdated plugins (by `plugin.json` version) and outdated skills (by SHA-256 content hash in `.agents/.hp-lock.json`).
 4. **Remove** — uninstall plugins or individual skills cleanly from chosen harnesses.
@@ -182,6 +182,7 @@ Claude Code, Codex, Cursor marketplace, and Antigravity track plugins by their `
   - `pr-principles`: the standard for opening a PR. Title convention, branch name, and a description a reviewer can act on.
   - `pr-review-principles`: the standard for triaging the review on your own PR. Discard the automation noise, judge every finding on the code, answer before the push.
   - `design-taste-frontend`: frontend standard for landing pages, portfolios and redesigns. Read the brief first, pick a real design system when one fits, audit before a redesign, run the pre-flight check before shipping. Not for dashboards or multi-step product UI.
+  - `thermo-nuclear-code-quality-review`: extremely strict maintainability review for abstraction quality, giant files (>1k lines), and spaghetti-condition growth; pushes for ambitious structural simplification ("code judo"). Manual only (`/thermo-nuclear-code-quality-review`). Adapted from Cursor's `cursor-team-kit` (MIT).
   - `Plain` output style: short answers in plain language, depth only when asked, no invented task IDs (`M1`, `T2`, `Phase 3`) in prose or code. Native on Claude Code; on Codex and OpenCode the session-start hook injects it.
   - A session-start hook that points at the test standard, and a prompt hook that names the PR, review-triage or Jira standard when a prompt calls for one.
 - **[px-torre-core](./plugins/px/px-torre-core)**: skills for the `px-torre-core` repo. Depends on `engineer`.
@@ -257,6 +258,7 @@ plugins/
       pr-principles/
       pr-review-principles/
       design-taste-frontend/
+      thermo-nuclear-code-quality-review/
   px/                                   # company-specific plugins
     px-torre-core/
       .claude-plugin/plugin.json        # depends on engineer
