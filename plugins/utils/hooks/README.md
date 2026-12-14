@@ -8,7 +8,7 @@ Requires Python 3, curl and a TypeSafe API key. macOS uses `/usr/bin/curl` with 
 
 Set the key through your shell's secret manager or environment configuration. Do not put its literal value in a commit command, hook JSON, or this repository. This hook does not install or persist credentials.
 
-Run `hp sync utils` after updating this checkout. Codex also requires trusting the changed hook through `/hooks`.
+Update the `utils` plugin in your host after updating this checkout (for OpenCode/Pi, `git pull` and restart). Codex also requires trusting the changed hook through `/hooks`.
 
 Each matching command makes one authenticated request to `https://api.typesafe.ai/v1/systemone` with `model: jev-latest` and a `noul` question. Jev receives the shell command and available message sources. Missing keys, unreadable files, malformed responses, network failures and the eight-second curl deadline block the commit attempt. Unrelated commands return immediately without a key or request. There is no automatic retry or allow-on-error fallback.
 

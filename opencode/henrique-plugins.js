@@ -6,7 +6,7 @@
 //   SessionStart / UserPromptSubmit / PreToolUse additionalContext → system prompt
 //   PreToolUse exit 2, or a deny/block decision → the tool call is refused
 //   Stop / SubagentStop {"decision":"block"} → the reason goes back as the next prompt
-// The plugin roots are the symlinks `hp install` leaves in
+// The plugin roots are the symlinks under
 // <opencode config>/skills/henrique-plugins/, which OpenCode also scans for skills.
 //
 // OpenCode 2 loads plugins as { id, setup(ctx) }; OpenCode 1 calls the exported
@@ -42,7 +42,12 @@ const TOOL_NAMES = {
 function loadPlugins() {
   if (!existsSync(ROOTS_DIR)) return [];
   return readdirSync(ROOTS_DIR).flatMap((name) => {
-    const root = realpathSync(path.join(ROOTS_DIR, name));
+    let root;
+    try {
+      root = realpathSync(path.join(ROOTS_DIR, name));
+    } catch {
+      return [];
+    }
     const file = path.join(root, "hooks", "hooks.json");
     if (!existsSync(file)) return [];
     return [{ name, root, hooks: JSON.parse(readFileSync(file, "utf8")).hooks || {} }];

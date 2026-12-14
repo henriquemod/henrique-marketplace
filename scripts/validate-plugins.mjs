@@ -94,6 +94,7 @@ if (!fs.existsSync(cursorMarketplacePath)) {
   }
 
   let totalSkills = 0;
+  const seenSkills = new Map();
   for (const entry of cursorMarketplace.plugins) {
     const pluginDir = path.resolve(ROOT, entry.source);
     if (!fs.existsSync(pluginDir)) {
@@ -161,6 +162,13 @@ if (!fs.existsSync(cursorMarketplacePath)) {
         fail(`Skill "${folder}" (${path.relative(ROOT, skillDir)}): missing frontmatter name`);
       } else if (!SKILL_NAME_RE.test(fm.name)) {
         fail(`Skill "${folder}": frontmatter name "${fm.name}" is not lowercase kebab-case`);
+      } else if (fm.name !== folder) {
+        fail(`Skill "${folder}" (${path.relative(ROOT, skillDir)}): frontmatter name "${fm.name}" does not match folder name`);
+      }
+      if (seenSkills.has(folder)) {
+        fail(`Duplicate skill "${folder}" in "${path.relative(ROOT, skillDir)}" and "${seenSkills.get(folder)}"`);
+      } else {
+        seenSkills.set(folder, path.relative(ROOT, skillDir));
       }
       if (!fm.hasDescription) {
         fail(`Skill "${folder}" (${path.relative(ROOT, skillDir)}): missing frontmatter description`);

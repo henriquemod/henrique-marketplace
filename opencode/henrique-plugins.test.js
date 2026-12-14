@@ -2,7 +2,7 @@
 // event, driven through both the V1 hook object and the V2 setup(ctx).
 // Run: node --test opencode/
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -12,6 +12,8 @@ const config = mkdtempSync(path.join(os.tmpdir(), "hp-opencode-"));
 process.env.OPENCODE_CONFIG_DIR = config;
 const root = path.join(config, "skills", "henrique-plugins", "probe");
 mkdirSync(path.join(root, "hooks"), { recursive: true });
+// Dangling symlink alongside a real plugin must be ignored rather than crashing startup.
+symlinkSync(path.join(config, "does-not-exist"), path.join(config, "skills", "henrique-plugins", "dangling"));
 
 const script = (body) => `#!/bin/sh\nIN=$(cat)\n${body}\nexit 0\n`;
 const context = (event, text) =>
