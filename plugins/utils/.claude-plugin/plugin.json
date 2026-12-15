@@ -1,7 +1,7 @@
 {
   "name": "utils",
-  "version": "0.20.0",
-  "description": "Utility skills for GitHub/Jira communication, plan grilling, prose cleanup (unslop), and a Jev-powered commit attribution guard",
+  "version": "0.21.0",
+  "description": "Utility skills for GitHub/Jira communication, plan grilling, prose cleanup (unslop), before/after claim verification (verify-this), and a Jev-powered commit attribution guard",
   "skills": [
     "./skills"
   ],

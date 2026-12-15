@@ -13,7 +13,7 @@
     {
       "name": "utils",
       "source": "./plugins/utils",
-      "description": "Utility skills for GitHub/Jira communication, plan grilling, prose cleanup, and commit attribution"
+      "description": "Utility skills for GitHub/Jira communication, plan grilling, prose cleanup, before/after claim verification, and commit attribution"
     },
     {
       "name": "engineer",
