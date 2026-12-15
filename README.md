@@ -20,7 +20,7 @@ Or run common commands directly without entering the wizard:
 # Install all 4 plugins into every detected native host
 npx github:henriquemod/henrique-marketplace install --all
 
-# Install all 33 skills (including knowledgebase & tlc) into specific harnesses
+# Install all 35 skills (including knowledgebase & tlc) into specific harnesses
 npx github:henriquemod/henrique-marketplace install --all-skills --agent cursor,claude-code --global
 
 # Install every skill from a plugin or category
@@ -45,7 +45,7 @@ Host-specific notes:
 
 Running `hp` (or `hp install`) in a terminal opens an interactive Ink TUI where you can:
 
-1. **Install individual skills** — browse all **33 skills** segregated by **plugin tabs** (`1-5` / `[` `]`: `All`, `knowledgebase`, `utils`, `engineer`, `tlc`) and **collapsible categories** (e.g. `knowledgebase / software-design`, `tlc / development`), live `/` search, `e` expand/collapse all, `space` to toggle a skill or an entire category, `ctrl+a` to select all skills in view, side detail panel with `SKILL.md` preview, harness picker, Global vs Local scope, and Copy vs Symlink.
+1. **Install individual skills** — browse all **35 skills** segregated by **plugin tabs** (`1-5` / `[` `]`: `All`, `knowledgebase`, `utils`, `engineer`, `tlc`) and **collapsible categories** (e.g. `knowledgebase / software-design`, `tlc / development`), live `/` search, `e` expand/collapse all, `space` to toggle a skill or an entire category, `ctrl+a` to select all skills in view, side detail panel with `SKILL.md` preview, harness picker, Global vs Local scope, and Copy vs Symlink.
 2. **Install full plugins** — install plugin bundles (`knowledgebase`, `utils`, `engineer`, `tlc` — skills + hooks) with automatic dependency resolution.
 3. **Sync & update** — pull the managed clone and update outdated plugins (by `plugin.json` version) and outdated skills (by SHA-256 content hash in `.agents/.hp-lock.json`).
 4. **Remove** — uninstall plugins or individual skills cleanly from chosen harnesses.
@@ -112,7 +112,7 @@ You can also install directly through a host's native marketplace CLI:
 - **Codex:** `codex plugin marketplace add https://github.com/henriquemod/henrique-marketplace.git` then `codex plugin add <plugin>@henrique-plugins`
 - **Cursor:** add `https://github.com/henriquemod/henrique-marketplace` in Cursor, then `/add-plugin <name>`
 - **Antigravity (`agy`):** `hp install --host agy` (writes absolute skill directories to `~/.gemini/config/skills.json` so both terminal `agy` and T3 Code load them)
-- **`npx skills`:** if you prefer Vercel's generic CLI, pass `--full-depth` so it also discovers the nested `knowledgebase` and `tlc` categories (`npx skills add henriquemod/henrique-marketplace --full-depth --list`). Without `--full-depth`, `npx skills` only sees the 11 top-level skills and skips hooks/plugins.
+- **`npx skills`:** if you prefer Vercel's generic CLI, pass `--full-depth` so it also discovers the nested `knowledgebase` and `tlc` categories (`npx skills add henriquemod/henrique-marketplace --full-depth --list`). Without `--full-depth`, `npx skills` only sees the 13 top-level skills and skips hooks/plugins.
 
 ## Using the skills
 
@@ -156,7 +156,9 @@ After editing a `.claude-plugin/plugin.json`, run `npm run sync-cursor` and `npm
   - `babysit-pr`: monitors a pull request through review and CI using `watch_pull_request` (in T3 Code) or the bundled `scripts/pr-wait` watcher, handling bot reviews, checks, and base-branch drift without polling loops.
   - `test-principles`: the standard for deciding coverage, writing, and reviewing tests — default to no new test unless guarding a consequential regression, with independent oracles and red-to-green evidence.
   - `pr-principles`: the standard for opening a PR. Title convention, branch name, and a description a reviewer can act on.
+  - `pr-review-canvas`: generates a standalone interactive HTML PR review walkthrough with reviewer annotations, collapsed boilerplate, and moved-code diff detection. Manual only (`/pr-review-canvas`).
   - `pr-review-principles`: the standard for triaging the review on your own PR. Discard the automation noise, judge every finding on the code, answer before the push.
+  - `technical-writing`: standards for writing, editing, and reviewing technical docs, READMEs, RFCs, guides, PR descriptions, and commit messages (Diátaxis modes, Google developer style, STE, and Global English).
   - `thermo-nuclear-code-quality-review`: extremely strict maintainability review for abstraction quality, giant files (>1k lines), and spaghetti-condition growth; pushes for ambitious structural simplification ("code judo"). Manual only (`/thermo-nuclear-code-quality-review`). Adapted from Cursor's `cursor-team-kit` (MIT).
 - **[tlc](./plugins/tlc)**: vendored skill from [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills), grouped by upstream category. Third-party, not MIT. See [LICENSE](./LICENSE).
   - `development`: `tlc-spec-lean` (Plan, Build, Review).
@@ -210,7 +212,9 @@ plugins/
     skills/
       babysit-pr/
       pr-principles/
+      pr-review-canvas/
       pr-review-principles/
+      technical-writing/
       test-principles/
       thermo-nuclear-code-quality-review/
   tlc/
