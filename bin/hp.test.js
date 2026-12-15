@@ -436,3 +436,105 @@ test("unknown plugin, skill, category, or host fails before touching anything", 
   assert.equal(hp("install", "--category", "no-such-category", "--agent", "cursor").status, 1);
   assert.equal(hp("install", "--host", "nonexistent-host").status, 1);
 });
+
+test("npx bootstrap and hp sync self-heal a dirty managed clone when upstream deletes modified files", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "hp-bootstrap-"));
+  const origin = path.join(tmp, "origin.git");
+  const work = path.join(tmp, "work");
+  const home = path.join(tmp, "home");
+  const managedClone = path.join(home, ".local", "share", "henrique-plugins");
+  const npxPkg = path.join(tmp, "node_modules", "henrique-plugins");
+
+  const git = (cwd, ...args) => {
+    const r = spawnSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: "Test",
+        GIT_AUTHOR_EMAIL: "test@example.com",
+        GIT_COMMITTER_NAME: "Test",
+        GIT_COMMITTER_EMAIL: "test@example.com",
+      },
+    });
+    assert.equal(r.status, 0, `git ${args.join(" ")} failed: ${r.stderr}`);
+  };
+
+  git(tmp, "init", "--bare", "-b", "main", origin);
+  git(tmp, "clone", origin, work);
+
+  // Initial commit in origin with an old hp.js and a skill that will later be removed.
+  mkdirSync(path.join(work, ".claude-plugin"), { recursive: true });
+  mkdirSync(path.join(work, "plugins", "debloat", "skills", "php-speed"), { recursive: true });
+  mkdirSync(path.join(work, "bin"), { recursive: true });
+  writeFileSync(
+    path.join(work, ".claude-plugin", "marketplace.json"),
+    JSON.stringify({ name: "henrique-plugins", owner: { name: "Test" }, plugins: [] }, null, 2),
+  );
+  writeFileSync(path.join(work, "plugins", "debloat", "skills", "php-speed", "SKILL.md"), "original\n");
+  writeFileSync(path.join(work, "bin", "hp.js"), 'console.log("STALE_HP_BIN");\n', { mode: 0o755 });
+  git(work, "add", "-A");
+  git(work, "commit", "-m", "initial");
+  git(work, "push", "-u", "origin", "main");
+
+  // Clone into the managed clone location and dirty the soon-to-be-deleted file + add an untracked file.
+  mkdirSync(path.dirname(managedClone), { recursive: true });
+  git(tmp, "clone", origin, managedClone);
+  writeFileSync(path.join(managedClone, "plugins", "debloat", "skills", "php-speed", "SKILL.md"), "local edit\n");
+  writeFileSync(path.join(managedClone, "plugins", "debloat", "skills", "php-speed", "stray.txt"), "untracked\n");
+
+  // Advance origin: remove debloat and replace bin/hp.js with the current build.
+  rmSync(path.join(work, "plugins", "debloat"), { recursive: true, force: true });
+  writeFileSync(path.join(work, "bin", "hp.js"), 'console.log("FRESH_HP_BIN");\n', { mode: 0o755 });
+  git(work, "add", "-A");
+  git(work, "commit", "-m", "remove debloat and update hp");
+  git(work, "push", "origin", "main");
+
+  // Simulate npx running the current bin/hp.js from inside node_modules/.
+  mkdirSync(path.join(npxPkg, ".claude-plugin"), { recursive: true });
+  mkdirSync(path.join(npxPkg, "bin"), { recursive: true });
+  copyFileSync(path.join(work, ".claude-plugin", "marketplace.json"), path.join(npxPkg, ".claude-plugin", "marketplace.json"));
+  copyFileSync(path.join(ROOT, "bin", "hp.js"), path.join(npxPkg, "bin", "hp.js"));
+
+  const env = { ...process.env, HOME: home, HP_NON_INTERACTIVE: "1" };
+  const npxRun = spawnSync(process.execPath, [path.join(npxPkg, "bin", "hp.js")], {
+    cwd: tmp,
+    env,
+    encoding: "utf8",
+  });
+  assert.equal(npxRun.status, 0, npxRun.stderr);
+  assert.match(npxRun.stdout, /FRESH_HP_BIN/);
+  assert.doesNotMatch(npxRun.stderr, /overwritten by merge|Aborting/);
+  assert.equal(existsSync(path.join(managedClone, "plugins", "debloat")), false);
+
+  // Now put our real bin/hp.js in origin, dirty the managed clone again, and verify `hp sync` also self-heals.
+  copyFileSync(path.join(ROOT, "bin", "hp.js"), path.join(work, "bin", "hp.js"));
+  writeFileSync(path.join(work, "marker.txt"), "v2\n");
+  git(work, "add", "-A");
+  git(work, "commit", "-m", "ship real hp bin and v2 marker");
+  git(work, "push", "origin", "main");
+
+  // Pull once via npx so managedClone runs the real hp.js, then dirty marker.txt and advance origin to v3.
+  const prep = spawnSync(process.execPath, [path.join(npxPkg, "bin", "hp.js"), "list", "--json"], {
+    cwd: tmp,
+    env,
+    encoding: "utf8",
+  });
+  assert.equal(prep.status, 0, prep.stderr);
+
+  writeFileSync(path.join(managedClone, "marker.txt"), "dirty local edit\n");
+  writeFileSync(path.join(managedClone, "stray-root.txt"), "untracked\n");
+  writeFileSync(path.join(work, "marker.txt"), "v3\n");
+  git(work, "add", "marker.txt");
+  git(work, "commit", "-m", "bump marker to v3");
+  git(work, "push", "origin", "main");
+
+  const syncRun = spawnSync(process.execPath, [path.join(managedClone, "bin", "hp.js"), "sync", "--host", "opencode"], {
+    cwd: tmp,
+    env: { ...env, XDG_CONFIG_HOME: path.join(tmp, "config"), XDG_STATE_HOME: path.join(tmp, "state") },
+    encoding: "utf8",
+  });
+  assert.equal(syncRun.status, 0, syncRun.stderr);
+  assert.equal(readFileSync(path.join(managedClone, "marker.txt"), "utf8"), "v3\n");
+  assert.equal(existsSync(path.join(managedClone, "stray-root.txt")), false);
+});
