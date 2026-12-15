@@ -20,7 +20,7 @@
     {
       "name": "engineer",
       "source": "plugins/engineer",
-      "description": "Engineering standards that hold regardless of stack — regression-focused testing, PRs a reviewer can act on, noise-free PR review triage, and strict structural code-quality review"
+      "description": "Engineering standards that hold regardless of stack — regression-focused testing, PRs a reviewer can act on, noise-free PR review triage, PR CI/review monitoring, and strict structural code-quality review"
     },
     {
       "name": "tlc",
