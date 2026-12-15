@@ -20,10 +20,8 @@
     "typecheck": "tsc -p cli/tsconfig.json --noEmit",
     "sync-cursor": "node scripts/sync-cursor-manifests.mjs",
     "validate": "node scripts/validate-plugins.mjs",
-    "test": "npm run typecheck && npm run build && npm run validate && node --test 'bin/**/*.test.js' 'opencode/**/*.test.js' && sh plugins/engineer/hooks/test-prompt-router.sh && python3 -m unittest discover -s plugins/utils/hooks -p 'test_*.py' && npm run test:visual-mental-map && npm run test:drawing-charts",
-    "test:cli": "npm run typecheck && npm run build && node --test 'bin/**/*.test.js'",
-    "test:visual-mental-map": "uv run --with 'typst>=0.15,<0.16' --with 'Pillow>=11,<13' --with pymupdf python -m unittest discover -s plugins/utils/skills/visual-mental-map/scripts/tests",
-    "test:drawing-charts": "npm test --prefix plugins/utils/skills/drawing-charts/scripts"
+    "test": "npm run typecheck && npm run build && npm run validate && node --test 'bin/**/*.test.js' 'opencode/**/*.test.js' && sh plugins/engineer/hooks/test-prompt-router.sh && python3 -m unittest discover -s plugins/utils/hooks -p 'test_*.py'",
+    "test:cli": "npm run typecheck && npm run build && node --test 'bin/**/*.test.js'"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

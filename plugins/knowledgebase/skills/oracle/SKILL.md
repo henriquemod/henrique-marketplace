@@ -120,7 +120,7 @@ ls "$KB"/skills/systems-architecture/release-it/chapters/ch05*
 
 **Flag gaps.** When the library genuinely does not cover the topic, say so plainly, name a book that would, and point at `/book-to-skill`. Forcing a 60%-relevant match is worse than an honest gap — it teaches the user to distrust the routing.
 
-**Non-book skills.** When an installed skill beats every book for this task, recommend it — at most one, and only when it wins outright. `/impeccable` for hands-on UI work, `/modular-design-principles` or `/nestjs-modular-monolith` for boundary implementation, `/tlc-spec-driven` for planning and execution, `/find-docs` when the real gap is current API docs. A book explains why; these do the work.
+**Non-book skills.** When an installed skill beats every book for this task, recommend it — at most one, and only when it wins outright. `/impeccable` for hands-on UI work, `/nestjs-modular-monolith` for boundary implementation, `/tlc-spec-lean` for planning and execution, `/find-docs` when the real gap is current API docs. A book explains why; these do the work.
 
 **No book at all** is a valid verdict. Say it in one line when the answer is a repo lookup, a docs question, or a decision already made.
 

@@ -40,13 +40,6 @@ END {
   if (p ~ /devx-[0-9]+|qual-[0-9]+|jira|atlassian|ticket|card|chamado/)
     add("Anything posted to Jira: apply skill utils:jira-communication before writing it.")
 
-  # The Plain output style lives in the system prompt; a spec skill loads
-  # mid-turn, far later in the window, and mints T1/M2 IDs the style forbids.
-  # Restate the rule next to the prompt that is about to break it.
-  depth = p ~ /explica|explain|detalha|detail|walk me|why |porque|por que|write.?up|report/
-  if ((p ~ /spec|especifica|plano|roadmap|milestone|breakdown|tarefas|task list|design doc/ || w ~ /[^a-z]plan(ejar|ning)?[^a-z]/) && !depth)
-    add("Plain output: invent no IDs or tags (M1, T2, Phase 3) in the reply, the spec file, or code comments — name each item by what it is. Answer short; detail only when asked.")
-
   if (out != "")
     printf "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"%s\"}}\n", out
 }'

@@ -3,7 +3,7 @@
   "owner": {
     "name": "Henrique Souza"
   },
-  "description": "Engineering standards and craft knowledge for day-to-day development — tests that can fail, PRs a reviewer can act on, and book-derived design knowledge on call.",
+  "description": "Engineering standards and craft knowledge for day-to-day development — regression-catching tests, PRs a reviewer can act on, and book-derived design knowledge on call.",
   "plugins": [
     {
       "name": "knowledgebase",
@@ -13,17 +13,17 @@
     {
       "name": "utils",
       "source": "./plugins/utils",
-      "description": "Utility skills for day-to-day development workflows"
+      "description": "Utility skills for GitHub/Jira communication, plan grilling, prose cleanup, and commit attribution"
     },
     {
       "name": "engineer",
       "source": "./plugins/engineer",
-      "description": "Engineering standards that hold regardless of stack — the test standard, where a test that cannot fail is worthless, the pull request standard, where the title stands alone and the description is one a reviewer can act on, the review-triage standard, where automation noise is discarded and every thread is answered before the push, and the Plain output style, which keeps every reply short and free of invented task IDs"
+      "description": "Engineering standards that hold regardless of stack — regression-focused testing, PRs a reviewer can act on, noise-free PR review triage, and strict structural code-quality review"
     },
     {
       "name": "tlc",
       "source": "./plugins/tlc",
-      "description": "Skills vendored from Tech Leads Club agent-skills — sync once here, every machine with this marketplace gets the same set"
+      "description": "Vendored spec-driven workflow skill (tlc-spec-lean) from Tech Leads Club agent-skills — sync once here, every machine with this marketplace gets the same version"
     }
   ]
 }

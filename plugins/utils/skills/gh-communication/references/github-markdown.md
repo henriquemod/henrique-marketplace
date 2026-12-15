@@ -1,29 +1,10 @@
 # GitHub Markdown Capability Cheatsheet
 
-Exact syntax for every construct worth using in a PR comment, review body, issue, or PR description. Read this when composing anything richer than a paragraph, or when unsure whether a construct renders on GitHub.
-
-## Contents
-
-- [Suggestion blocks](#suggestion-blocks) — committable fixes
-- [Diff blocks](#diff-blocks) — before/after that isn't committable
-- [Alerts](#alerts) — the five callout styles
-- [Collapsed sections](#collapsed-sections)
-- [Permalinks to code](#permalinks-to-code)
-- [Tables](#tables)
-- [Task lists](#task-lists)
-- [References and mentions](#references-and-mentions)
-- [Text styling](#text-styling)
-- [Footnotes](#footnotes)
-- [Mermaid diagrams](#mermaid-diagrams)
-- [Images](#images)
-- [Hidden markers](#hidden-markers)
-- [What does NOT render](#what-does-not-render)
-
----
+GitHub-flavored Markdown syntax for PRs, reviews, issues, and comments.
 
 ## Suggestion blocks
 
-The highest-value construct in a review. GitHub renders it as a diff with a **"Commit suggestion"** button — the author applies your fix in one click.
+Renders a diff with a one-click **"Commit suggestion"** button.
 
 ````markdown
 ```suggestion
@@ -31,17 +12,14 @@ const { stdout } = await execFile("git", ["log", "--oneline", ref]);
 ```
 ````
 
-Rules:
-
-- Only valid in **inline review comments**, not in the review body or a general PR comment.
-- The block replaces **exactly the lines the comment is anchored to**. A one-line anchor replaces one line; use `start_line` + `line` in the API to anchor a range and replace the whole range.
-- Include the **full replacement text with original indentation**. Whitespace inside the block is literal — a suggestion with wrong indentation commits wrong indentation.
-- An empty suggestion block deletes the anchored lines.
-- Cannot suggest changes to a file the PR does not touch, or to lines outside the diff hunks.
+- Valid **only in inline review comments** (not review bodies or general PR comments).
+- Replaces the exact anchored lines (`start_line` + `line` in the API for a range); an empty block deletes them.
+- Include full replacement text with exact original indentation (whitespace is literal).
+- Only works on files and lines inside the PR diff hunks.
 
 ## Diff blocks
 
-When the fix belongs somewhere the suggestion mechanism can't reach — a different file, a line outside the diff, or a change spanning several places — show it as a diff instead. Not committable, but unambiguous.
+Use when a suggestion block can't reach (another file, outside diff hunks, multi-spot change). Non-committable, unambiguous.
 
 ````markdown
 ```diff
@@ -53,31 +31,27 @@ When the fix belongs somewhere the suggestion mechanism can't reach — a differ
 
 ## Alerts
 
-Five types. Each renders with its own color and icon.
+Five colored callout styles:
 
 ```markdown
 > [!NOTE]
-> Useful information the reader should know even when skimming.
+> Useful context even when skimming.
 
 > [!TIP]
 > Optional advice for doing something better.
 
 > [!IMPORTANT]
-> Key information needed to achieve the stated goal.
+> Key information needed to achieve the goal.
 
 > [!WARNING]
-> Urgent information needing immediate attention to avoid problems.
+> Urgent info needing immediate attention.
 
 > [!CAUTION]
-> Advises about risks or negative outcomes of an action.
+> Risks or negative outcomes of an action.
 ```
 
-Rules:
-
-- The `> [!TYPE]` line must be the **first line** of the blockquote, on its own.
-- Every following line of the alert needs its own `>` prefix.
-- Alerts **do not nest** inside another blockquote or a list item — they render as a plain quote instead.
-- Leave a blank line before and after the alert block.
+- `> [!TYPE]` must be the first line on its own; every following line needs `>`.
+- Leave a blank line before and after. Cannot nest inside blockquotes or list items.
 
 ## Collapsed sections
 
@@ -85,77 +59,70 @@ Rules:
 <details>
 <summary>Label shown when collapsed</summary>
 
-Markdown content here. The blank line above is required, or the markdown
-inside renders as literal text.
+Markdown content here.
 
 </details>
 ```
 
-- Add `open` (`<details open>`) to render expanded by default.
-- The blank line after `</summary>` and before `</details>` is **mandatory** for the inner markdown to render.
-- `<summary>` accepts inline HTML but not markdown — use `<code>foo</code>`, not `` `foo` ``.
+- Use `<details open>` to expand by default.
+- Blank lines after `</summary>` and before `</details>` are **mandatory** or inner markdown renders literally.
+- `<summary>` accepts inline HTML (`<code>foo</code>`), not markdown (`` `foo` ``).
 
 ## Permalinks to code
 
-A commit-pinned blob URL renders as an **embedded code snippet card**, not a bare link. This survives force-pushes; a branch URL does not.
+A commit-pinned blob URL renders an **embedded code snippet card** and survives force-pushes (branch URLs don't):
 
 ```
 https://github.com/OWNER/REPO/blob/COMMIT_SHA/path/to/file.ts#L10-L24
 ```
 
-Get the SHA with `gh pr view <n> --json headRefOid --jq .headRefOid`.
-
-For a plain text link instead of a card, wrap it: `[\`orders.ts:44\`](https://github.com/...#L44)`.
+- Head SHA: `gh pr view <n> --json headRefOid --jq .headRefOid`
+- Plain link instead of card: ``[`orders.ts:44`](https://github.com/...#L44)``
 
 ## Tables
 
 ```markdown
-| Severity | Finding | Location |
-| --- | --- | --- |
+| Severity          | Finding           | Location              |
+| ----------------- | ----------------- | --------------------- |
 | `issue(blocking)` | Command injection | [`runner.ts:12`](url) |
-| `nitpick` | Naming drift | [`utils.ts:9`](url) |
+| `nitpick`         | Naming drift      | [`utils.ts:9`](url)   |
 ```
 
 - Alignment: `:---` left, `:---:` center, `---:` right.
-- Pipes inside cell content must be escaped as `\|`.
-- A table cannot contain a code block. Use inline code spans.
+- Escape pipes in cells as `\|`. No code blocks inside cells — use inline code.
 
 ## Task lists
 
-Renders as real checkboxes the author can tick off directly in the UI, and GitHub tracks the completion count.
+Interactive UI checkboxes with tracked completion count:
 
 ```markdown
-- [ ] Fix the command injection in `runner.ts`
-- [ ] Add a regression test for the token refresh race
+- [ ] Fix command injection in `runner.ts`
+- [ ] Add regression test for token refresh race
 - [x] Rebase onto `main`
 ```
 
 ## References and mentions
 
 ```markdown
-@username                     mention a user (sends a notification)
-@org/team-name                mention a team
-#123                          issue or PR in this repo
-owner/repo#123                issue or PR in another repo
-GH-123                        same as #123
-a1b2c3d                       commit SHA, renders as a short link
-Fixes #123                    closes the issue when the PR merges
+@username mention user (notifies)
+@org/team-name mention team
+#123 / GH-123 issue or PR in this repo
+owner/repo#123 issue or PR in another repo
+a1b2c3d commit SHA (short link)
+Fixes #123 closes issue on PR merge
 ```
 
-Closing keywords: `close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves`, `resolved`. Only effective in a **PR description** or a commit message, not in a comment.
+Closing keywords (`close`/`closes`/`closed`, `fix`/`fixes`/`fixed`, `resolve`/`resolves`/`resolved`) work only in a **PR description** or commit message, not comments.
 
 ## Text styling
 
 ```markdown
-**bold**  *italic*  ***bold italic***  ~~strikethrough~~
-`inline code`
-<sub>subscript</sub>  <sup>superscript</sup>  <ins>underline</ins>
-\*escaped literal asterisks\*
+**bold** _italic_ **_bold italic_** ~~strikethrough~~ `inline code`
+<sub>sub</sub> <sup>sup</sup> <ins>underline</ins> \*literal asterisks\*
 ```
 
-Line breaks inside a paragraph: end the line with two spaces, or a backslash, or `<br>`.
-
-Color chips: an inline code span containing `#0969DA`, `rgb(9, 105, 218)`, or `hsl(212, 92%, 45%)` renders with a color swatch.
+- Soft line breaks: two trailing spaces, `\`, or `<br>`.
+- Color swatches: inline code with `#0969DA`, `rgb(9, 105, 218)`, or `hsl(212, 92%, 45%)`.
 
 ## Footnotes
 
@@ -165,7 +132,7 @@ The refresh path is not reentrant[^1].
 [^1]: See the lock introduced in a1b2c3d.
 ```
 
-Footnotes work in issues, PRs, and comments — but not in inline review comments on a diff. Prefer a collapsed section there.
+Works in issues, PRs, and general comments — **not** in inline review comments (use `<details>` there).
 
 ## Mermaid diagrams
 
@@ -174,11 +141,11 @@ Footnotes work in issues, PRs, and comments — but not in inline review comment
 sequenceDiagram
     Client->>API: POST /refresh
     API->>Store: read token
-    Note over API,Store: both requests pass the expiry check
+    Note over API,Store: both requests pass expiry check
 ```
 ````
 
-Useful for explaining a race, a state machine, or a call flow that prose makes worse. Do not reach for it when two sentences suffice.
+Use for races, state machines, or call flows that prose obscures — skip when two sentences suffice.
 
 ## Images
 
@@ -186,7 +153,7 @@ Useful for explaining a race, a state machine, or a call flow that prose makes w
 ![alt text](https://url/to/image.png)
 ```
 
-Themed images (light/dark):
+Light/dark themed:
 
 ```markdown
 <picture>
@@ -197,7 +164,7 @@ Themed images (light/dark):
 
 ## Hidden markers
 
-An HTML comment is invisible in the rendered output. Use it to tag a comment your tooling will later find and edit rather than duplicate.
+Invisible HTML comment used by tooling to find and edit an existing comment instead of duplicating it:
 
 ```markdown
 <!-- gh-communication:review-summary -->
@@ -205,8 +172,8 @@ An HTML comment is invisible in the rendered output. Use it to tag a comment you
 
 ## What does NOT render
 
-- Arbitrary HTML — GitHub sanitizes everything except a small allowlist (`details`, `summary`, `sub`, `sup`, `ins`, `picture`, `img`, `kbd`, `br`, `div`, `p`, basic tables). No `style` attributes, no `script`, no CSS.
-- Nested alerts, or an alert inside a list item.
+- Arbitrary HTML: sanitized outside allowlist (`details`, `summary`, `sub`, `sup`, `ins`, `picture`, `img`, `kbd`, `br`, `div`, `p`, basic tables). No `style`, `script`, or CSS.
+- Alerts nested in blockquotes or list items.
 - Markdown inside `<summary>`.
-- Suggestion blocks anywhere other than an inline review comment.
+- Suggestion blocks outside inline review comments.
 - Footnotes inside inline review comments.

@@ -1,7 +1,7 @@
 {
   "name": "utils",
-  "description": "Utility skills and a Jev-powered commit attribution guard",
-  "version": "0.18.3",
+  "description": "Utility skills for GitHub/Jira communication, plan grilling, prose cleanup (unslop), and a Jev-powered commit attribution guard",
+  "version": "0.19.0",
   "author": {
     "name": "Henrique Souza"
   },

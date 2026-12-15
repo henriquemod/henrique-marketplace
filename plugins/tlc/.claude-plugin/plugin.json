@@ -1,16 +1,10 @@
 {
   "name": "tlc",
-  "version": "1.4.0",
-  "description": "Skills vendored from tech-leads-club/agent-skills. Upstream versions and checksums are pinned in vendored.json.",
+  "version": "2.0.0",
+  "description": "Vendored spec-driven workflow skill (tlc-spec-lean) from tech-leads-club/agent-skills. Upstream version and checksum are pinned in vendored.json.",
   "license": "SEE LICENSE IN vendored.json",
   "skills": [
-    "./skills/architecture",
-    "./skills/creation",
-    "./skills/development",
-    "./skills/performance",
-    "./skills/quality",
-    "./skills/tooling",
-    "./skills/web-automation"
+    "./skills/development"
   ],
   "author": {
     "name": "Henrique Souza"

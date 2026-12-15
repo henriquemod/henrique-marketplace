@@ -1,5 +1,0 @@
-{
-  "$schema": "https://likec4.dev/schemas/config.json",
-  "name": "order-explanation",
-  "title": "How an order becomes a shipment"
-}

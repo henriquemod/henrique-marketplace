@@ -409,7 +409,6 @@ test("install --category installs every skill in a category or plugin, and --all
 
   const catRun = hp("install", "--category", "tlc/development", "--agent", "cursor");
   assert.equal(catRun.status, 0, catRun.stderr);
-  assert.equal(existsSync(path.join(project, ".cursor", "skills", "tlc-spec-driven", "SKILL.md")), true);
   assert.equal(existsSync(path.join(project, ".cursor", "skills", "tlc-spec-lean", "SKILL.md")), true);
   assert.equal(existsSync(path.join(project, ".cursor", "skills", "unslop", "SKILL.md")), false);
 

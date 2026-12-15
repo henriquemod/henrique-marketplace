@@ -1,6 +1,6 @@
 {
   "name": "knowledgebase",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Book-derived knowledge skills for design and software craft",
   "skills": [
     "./skills/oracle",
