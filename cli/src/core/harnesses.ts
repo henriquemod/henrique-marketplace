@@ -91,7 +91,7 @@ export const AGENT_DEFINITIONS: Record<AgentId, AgentDefinition> = {
     id: "agy",
     aliases: ["antigravity"],
     displayName: "Antigravity (agy)",
-    description: "Google Antigravity CLI/IDE (native agy plugin install + skills)",
+    description: "Google Antigravity CLI/IDE (managed entries in ~/.gemini/config/skills.json)",
     tier: "core",
     cliBinary: "agy",
     supportsNativePlugins: true,

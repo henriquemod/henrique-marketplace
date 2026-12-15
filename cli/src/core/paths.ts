@@ -48,6 +48,13 @@ export function getPiAgentDir(): string {
   return process.env.PI_CODING_AGENT_DIR || path.join(getHomeDir(), ".pi", "agent");
 }
 
+// The user's global Antigravity config dir. GEMINI_HOME is deliberately not
+// honoured: wrappers such as T3 Code export an isolated profile GEMINI_HOME
+// and symlink ~/.gemini/config/skills.json into it.
+export function getGeminiConfigDir(): string {
+  return path.join(getHomeDir(), ".gemini", "config");
+}
+
 export function getAuditLogPath(marketplaceName: string): string {
   const base = process.env.XDG_STATE_HOME || path.join(getHomeDir(), ".local", "state");
   return path.join(base, marketplaceName, "audit.jsonl");

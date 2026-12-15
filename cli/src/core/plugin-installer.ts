@@ -8,6 +8,7 @@ import { AGENT_DEFINITIONS, isNativePluginHost } from "./harnesses";
 import {
   SOURCE,
   expandHome,
+  getGeminiConfigDir,
   getHomeDir,
   getManagedCloneDir,
   getOpenCodeDir,
@@ -25,12 +26,18 @@ import type {
 function runCmd(
   cmd: string,
   args: string[],
-  { quiet = false, ok = false, timeout }: { quiet?: boolean; ok?: boolean; timeout?: number } = {},
+  {
+    quiet = false,
+    ok = false,
+    timeout,
+    env,
+  }: { quiet?: boolean; ok?: boolean; timeout?: number; env?: NodeJS.ProcessEnv } = {},
 ): string {
   const r = spawnSync(cmd, args, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", quiet ? "pipe" : "inherit"],
     ...(timeout ? { timeout } : {}),
+    ...(env ? { env } : {}),
   });
   if (r.status !== 0 && !ok) {
     throw new Error(`${cmd} ${args.join(" ")} failed${r.stderr ? `: ${r.stderr.trim()}` : ""}`);
@@ -90,6 +97,18 @@ function settingsSkills(settings: Record<string, unknown>, at: string): unknown[
   return settings.skills;
 }
 
+function agySkillEntries(config: Record<string, unknown>, at: string): unknown[] {
+  if (config.entries === undefined) return [];
+  if (!Array.isArray(config.entries)) throw new Error(`${at} entries must be an array`);
+  return config.entries;
+}
+
+function agyEntryPath(entry: unknown): string | null {
+  if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
+  const value = (entry as Record<string, unknown>).path;
+  return typeof value === "string" ? value : null;
+}
+
 export interface NativeHostAdapter {
   installed(): InstalledPluginEntry[];
   install(names: string[], log: (line: string) => void): void;
@@ -101,6 +120,7 @@ export function createNativeHosts(catalog: MarketplaceCatalog): Record<NativePlu
   const MANAGED_CLONE = getManagedCloneDir(NAME);
   const OPENCODE_DIR = getOpenCodeDir();
   const PI_AGENT_DIR = getPiAgentDir();
+  const GEMINI_CONFIG_DIR = getGeminiConfigDir();
   const version = (name: string) => catalog.plugins[name].version;
   const hasHooks = (name: string) => catalog.plugins[name].hasHooks;
 
@@ -128,6 +148,71 @@ export function createNativeHosts(catalog: MarketplaceCatalog): Record<NativePlu
   const opencodeSkillsDir = path.join(OPENCODE_DIR, "skills", NAME);
   const opencodeAdapter = path.join(OPENCODE_DIR, "plugins", `${NAME}.js`);
   const piSettingsPath = path.join(PI_AGENT_DIR, "settings.json");
+  const agySkillsConfigPath = path.join(GEMINI_CONFIG_DIR, "skills.json");
+  const agyLegacyPluginsDir = path.join(GEMINI_CONFIG_DIR, "plugins");
+
+  const agyPluginRoot = (name: string): string => {
+    const rel = path.relative(catalog.root, catalog.plugins[name].root);
+    return fs.existsSync(MANAGED_CLONE)
+      ? path.resolve(MANAGED_CLONE, rel)
+      : path.resolve(catalog.plugins[name].root);
+  };
+
+  // Antigravity scans each skills.json entry one level deep, so nested plugin
+  // categories (e.g. tlc/skills/development, knowledgebase/skills/<category>)
+  // must each be registered as their own absolute parent directory.
+  const agySkillDirs = (name: string): string[] => {
+    const plugin = catalog.plugins[name];
+    const root = agyPluginRoot(name);
+    const dirs = new Set(
+      plugin.skills.map((skill) =>
+        path.resolve(root, path.relative(plugin.root, path.dirname(skill.path))),
+      ),
+    );
+    return Array.from(dirs).sort();
+  };
+
+  const ownsAgySkillEntry = (entry: unknown, name: string): boolean => {
+    const raw = agyEntryPath(entry);
+    if (!raw) return false;
+    const candidate = path.normalize(expandHome(raw));
+    const rel = path.relative(catalog.root, catalog.plugins[name].root);
+    const roots = [
+      path.resolve(MANAGED_CLONE, rel),
+      path.resolve(catalog.plugins[name].root),
+      path.resolve(MANAGED_CLONE, "plugins", name),
+    ];
+    return roots.some((root) => {
+      const normalizedRoot = path.normalize(root);
+      return candidate === normalizedRoot || candidate.startsWith(`${normalizedRoot}${path.sep}`);
+    });
+  };
+
+  const legacyAgyPluginDir = (name: string): string => path.join(agyLegacyPluginsDir, name);
+  const hasLegacyAgyPlugin = (name: string): boolean => fs.existsSync(legacyAgyPluginDir(name));
+
+  const legacyAgyPluginVersion = (name: string): string => {
+    const dir = legacyAgyPluginDir(name);
+    for (const rel of [path.join(".claude-plugin", "plugin.json"), "plugin.json"]) {
+      try {
+        const parsed = readJsonFile(path.join(dir, rel)) as { version?: unknown } | null;
+        if (parsed && typeof parsed.version === "string" && parsed.version) {
+          return parsed.version;
+        }
+      } catch {}
+    }
+    return "legacy";
+  };
+
+  const uninstallLegacyAgyPlugin = (name: string): void => {
+    if (!hasLegacyAgyPlugin(name)) return;
+    const env = { ...process.env };
+    delete env.GEMINI_HOME;
+    runCmd("agy", ["plugin", "uninstall", name], { quiet: true, ok: true, env });
+    if (hasLegacyAgyPlugin(name)) {
+      fs.rmSync(legacyAgyPluginDir(name), { recursive: true, force: true });
+    }
+  };
 
   return {
     claude: {
@@ -263,23 +348,76 @@ export function createNativeHosts(catalog: MarketplaceCatalog): Record<NativePlu
 
     agy: {
       installed() {
-        const list = (runJson("agy", ["plugin", "list", "--json"]) as Array<{ name: string; version: string }>) || [];
-        return list
-          .filter((p) => Boolean(catalog.plugins[p.name]))
-          .map((p) => ({ name: p.name, version: p.version }));
+        const config = readJsonFile(agySkillsConfigPath);
+        const entries =
+          config && typeof config === "object" && !Array.isArray(config)
+            ? agySkillEntries(config as Record<string, unknown>, agySkillsConfigPath)
+            : [];
+        const out: InstalledPluginEntry[] = [];
+        for (const name of Object.keys(catalog.plugins)) {
+          const expectedDirs = agySkillDirs(name);
+          const ownedPaths = entries
+            .filter((entry) => ownsAgySkillEntry(entry, name))
+            .map((entry) => agyEntryPath(entry))
+            .filter((p): p is string => Boolean(p));
+          const legacy = hasLegacyAgyPlugin(name);
+          if (ownedPaths.length === 0 && !legacy) continue;
+
+          const hasExactEntries =
+            !legacy &&
+            expectedDirs.length > 0 &&
+            ownedPaths.length === expectedDirs.length &&
+            expectedDirs.every((dir) => ownedPaths.includes(dir));
+
+          if (hasExactEntries) {
+            out.push({ name, version: version(name) });
+          } else {
+            const reported = legacy ? legacyAgyPluginVersion(name) : "outdated";
+            out.push({
+              name,
+              version: reported === version(name) ? `${reported}-legacy` : reported,
+            });
+          }
+        }
+        return out;
       },
       install(names, log) {
-        const current = new Map(this.installed().map((p) => [p.name, p.version]));
-        for (const name of names) {
-          if (current.get(name) !== version(name)) {
-            runCmd("agy", ["plugin", "install", catalog.plugins[name].root]);
+        updateJsonFile(agySkillsConfigPath, (config) => {
+          const entries = agySkillEntries(config, agySkillsConfigPath);
+          const preserved = entries.filter((entry) => !names.some((name) => ownsAgySkillEntry(entry, name)));
+          const next = [...preserved];
+          for (const name of names) {
+            for (const dir of agySkillDirs(name)) {
+              next.push({ path: dir });
+            }
           }
-          log(`agy: ${name} ${version(name)}`);
+          if (next.length === 0 && entries.length === 0 && !fs.existsSync(agySkillsConfigPath)) {
+            return undefined;
+          }
+          config.entries = next;
+          return config;
+        });
+        for (const name of names) {
+          uninstallLegacyAgyPlugin(name);
+          if (agySkillDirs(name).length === 0) {
+            log(`agy: ${name} has no skills (skills.json only loads skills)`);
+          } else {
+            log(`agy: ${name} ${version(name)}`);
+          }
         }
       },
       remove(names) {
+        if (fs.existsSync(agySkillsConfigPath)) {
+          updateJsonFile(agySkillsConfigPath, (config) => {
+            const entries = agySkillEntries(config, agySkillsConfigPath);
+            const remaining = entries.filter((entry) => !names.some((name) => ownsAgySkillEntry(entry, name)));
+            if (remaining.length === entries.length) return undefined;
+            config.entries = remaining;
+            return config;
+          });
+        }
         for (const name of names) {
-          runCmd("agy", ["plugin", "uninstall", name], { ok: true });
+          uninstallLegacyAgyPlugin(name);
         }
       },
     },

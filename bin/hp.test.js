@@ -55,6 +55,7 @@ const makeFixture = () => {
   delete env.OPENCODE_CONFIG_DIR;
   delete env.PI_CODING_AGENT_DIR;
   delete env.CODEX_HOME;
+  delete env.GEMINI_HOME;
 
   const hp = (...args) =>
     spawnSync(process.execPath, [path.join(ROOT, "bin", "hp.js"), ...args], {
@@ -72,11 +73,13 @@ const makeFixture = () => {
     calls,
     skills: path.join(tmp, "config", "opencode", "skills", "henrique-plugins"),
     piSettings: path.join(tmp, "home", ".pi", "agent", "settings.json"),
+    agySkillsConfig: path.join(tmp, "home", ".gemini", "config", "skills.json"),
+    agyLegacyPlugins: path.join(tmp, "home", ".gemini", "config", "plugins"),
   };
 };
 
-test("install links opencode, configures Pi, and drives the Claude, Codex and Agy CLIs over HTTPS", () => {
-  const { hp, tmp, calls, skills, piSettings } = makeFixture();
+test("install links opencode, configures Pi and Agy, and drives the Claude and Codex CLIs over HTTPS", () => {
+  const { hp, tmp, calls, skills, piSettings, agySkillsConfig } = makeFixture();
   const r = hp("install", "engineer", "utils");
   assert.equal(r.status, 0, r.stderr);
   assert.equal(realpathSync(path.join(skills, "engineer")), path.join(ROOT, "plugins", "engineer"));
@@ -88,6 +91,10 @@ test("install links opencode, configures Pi, and drives the Claude, Codex and Ag
     path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer"),
     path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "utils"),
   ]);
+  assert.deepEqual(JSON.parse(readFileSync(agySkillsConfig, "utf8")).entries, [
+    { path: path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer", "skills") },
+    { path: path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "utils", "skills") },
+  ]);
   assert.equal(existsSync(path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer")), true);
   const made = readFileSync(calls, "utf8");
   assert.match(made, /^claude plugin marketplace add https:\/\/github\.com\/henriquemod\/henrique-marketplace\.git$/m);
@@ -96,8 +103,7 @@ test("install links opencode, configures Pi, and drives the Claude, Codex and Ag
   assert.match(made, /^codex plugin marketplace add https:\/\/github\.com\/henriquemod\/henrique-marketplace\.git$/m);
   assert.match(made, /^codex plugin list -m henrique-plugins --json$/m);
   assert.match(made, /^codex plugin add engineer@henrique-plugins$/m);
-  assert.match(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "utils")}$`, "m"));
-  assert.match(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "engineer")}$`, "m"));
+  assert.doesNotMatch(made, /^agy plugin install /m);
   assert.match(r.stdout, /trust the henrique-plugins entries/);
   assert.ok(r.stdout.split("\n").includes(`pi: engineer ${ENGINEER}`), r.stdout);
   assert.ok(r.stdout.split("\n").includes(`agy: engineer ${ENGINEER}`), r.stdout);
@@ -332,42 +338,177 @@ test("status reports when Pi has no marketplace plugins", () => {
   assert.equal(r.stdout, "pi: nothing installed\n");
 });
 
-test("agy sync upgrades outdated plugins, installs missing dependencies, and ignores non-marketplace plugins", () => {
-  const { env, project, tmp, calls } = makeFixture();
+test("agy install writes absolute nested skill directories to skills.json, preserves existing config, and ignores GEMINI_HOME", () => {
+  const { env, project, tmp, agySkillsConfig } = makeFixture();
+  mkdirSync(path.dirname(agySkillsConfig), { recursive: true });
+  writeFileSync(
+    agySkillsConfig,
+    JSON.stringify({
+      inherits: [{ path: "/shared/skills.json" }],
+      entries: [{ path: "/custom/skills", exclude: ["wip"] }],
+    }),
+  );
+
+  const isolatedProfile = path.join(tmp, "t3-profile");
+  const run = (...args) =>
+    spawnSync(process.execPath, [path.join(ROOT, "bin", "hp.js"), ...args], {
+      cwd: project,
+      env: { ...env, GEMINI_HOME: isolatedProfile },
+      encoding: "utf8",
+    });
+
+  const first = run("install", "tlc", "knowledgebase", "--host", "agy");
+  assert.equal(first.status, 0, first.stderr);
+  const second = run("install", "tlc", "knowledgebase", "--host", "agy");
+  assert.equal(second.status, 0, second.stderr);
+
+  assert.equal(existsSync(path.join(isolatedProfile, "config", "skills.json")), false);
+  const clone = path.join(tmp, "home", ".local", "share", "henrique-plugins");
+  const written = JSON.parse(readFileSync(agySkillsConfig, "utf8"));
+  assert.deepEqual(written, {
+    inherits: [{ path: "/shared/skills.json" }],
+    entries: [
+      { path: "/custom/skills", exclude: ["wip"] },
+      { path: path.join(clone, "plugins", "tlc", "skills", "development") },
+      { path: path.join(clone, "plugins", "knowledgebase", "skills") },
+      { path: path.join(clone, "plugins", "knowledgebase", "skills", "mental-models") },
+      { path: path.join(clone, "plugins", "knowledgebase", "skills", "people-process") },
+      { path: path.join(clone, "plugins", "knowledgebase", "skills", "product-design") },
+      { path: path.join(clone, "plugins", "knowledgebase", "skills", "software-design") },
+      { path: path.join(clone, "plugins", "knowledgebase", "skills", "systems-architecture") },
+      { path: path.join(clone, "plugins", "knowledgebase", "skills", "technical-writing") },
+    ],
+  });
+  for (const entry of written.entries) {
+    assert.equal(path.isAbsolute(entry.path), true, `expected absolute path, got ${entry.path}`);
+    assert.equal(entry.path.startsWith("~"), false);
+  }
+
+  const status = run("status", "--host", "agy");
+  assert.equal(status.status, 0, status.stderr);
+  assert.match(status.stdout, /^agy: tlc \d+\.\d+\.\d+$/m);
+  assert.match(status.stdout, /^agy: knowledgebase \d+\.\d+\.\d+$/m);
+  assert.doesNotMatch(status.stdout, /^duplicate:/m);
+});
+
+test("agy sync migrates legacy plugin installs, installs missing dependencies, strips GEMINI_HOME, and ignores non-marketplace plugins", () => {
+  const { env, project, tmp, calls, agySkillsConfig, agyLegacyPlugins } = makeFixture();
   const fakeRepo = makeDependencyRepo(tmp);
+  const isolatedProfile = path.join(tmp, "t3-profile");
+
+  // Seed legacy agy plugin install dirs: one marketplace plugin (app) and one third-party plugin.
+  mkdirSync(path.join(agyLegacyPlugins, "app", ".claude-plugin"), { recursive: true });
+  writeFileSync(
+    path.join(agyLegacyPlugins, "app", ".claude-plugin", "plugin.json"),
+    JSON.stringify({ name: "app", version: "1.2.0" }),
+  );
+  mkdirSync(path.join(agyLegacyPlugins, "openviking-memory"), { recursive: true });
+  writeFileSync(
+    path.join(agyLegacyPlugins, "openviking-memory", "plugin.json"),
+    JSON.stringify({ name: "openviking-memory", version: "1.0.0" }),
+  );
+
+  // Record GEMINI_HOME when agy is invoked to confirm legacy uninstall unsets it.
   writeFileSync(
     path.join(tmp, "bin", "agy"),
-    `#!/bin/sh\necho "agy $*" >> "${calls}"\ncase "$*" in\n*"plugin list --json"*) echo '[{"name":"openviking-memory","version":"1.0.0"},{"name":"app","version":"0.1.0"},{"name":"current","version":"2.0.0"}]' ;;\nesac\nexit 0\n`,
+    `#!/bin/sh\necho "agy $* GEMINI_HOME=\${GEMINI_HOME:-}" >> "${calls}"\nexit 0\n`,
     { mode: 0o755 },
   );
 
   const runFakeHp = (...args) =>
     spawnSync(process.execPath, [path.join(fakeRepo, "bin", "hp.js"), ...args], {
       cwd: project,
-      env,
+      env: { ...env, GEMINI_HOME: isolatedProfile },
       encoding: "utf8",
     });
 
-  const status = runFakeHp("status", "--host", "agy");
-  assert.equal(status.status, 0, status.stderr);
-  assert.doesNotMatch(status.stdout, /openviking-memory/);
-  assert.match(status.stdout, /^agy: app 0\.1\.0 \(repo has 1\.2\.0 — hp sync\)$/m);
+  const statusBefore = runFakeHp("status", "--host", "agy");
+  assert.equal(statusBefore.status, 0, statusBefore.stderr);
+  assert.doesNotMatch(statusBefore.stdout, /openviking-memory/);
+  assert.match(statusBefore.stdout, /^agy: app 1\.2\.0-legacy \(repo has 1\.2\.0 — hp sync\)$/m);
 
   const sync = runFakeHp("sync", "--host", "agy");
   assert.equal(sync.status, 0, sync.stderr);
+  const clone = path.join(tmp, "home", ".local", "share", "henrique-plugins");
+  assert.deepEqual(JSON.parse(readFileSync(agySkillsConfig, "utf8")).entries, [
+    { path: path.join(clone, "plugins", "base", "skills") },
+    { path: path.join(clone, "plugins", "app", "skills") },
+  ]);
+  assert.equal(existsSync(path.join(agyLegacyPlugins, "app")), false);
+  assert.equal(existsSync(path.join(agyLegacyPlugins, "openviking-memory")), true);
   const made = readFileSync(calls, "utf8");
-  assert.match(made, new RegExp(`^agy plugin install ${path.join(fakeRepo, "plugins", "base")}$`, "m"));
-  assert.match(made, new RegExp(`^agy plugin install ${path.join(fakeRepo, "plugins", "app")}$`, "m"));
-  assert.doesNotMatch(made, new RegExp(`^agy plugin install ${path.join(fakeRepo, "plugins", "current")}$`, "m"));
+  assert.match(made, /^agy plugin uninstall app GEMINI_HOME=$/m);
   assert.doesNotMatch(made, /openviking-memory/);
+
+  const statusAfter = runFakeHp("status", "--host", "agy");
+  assert.equal(statusAfter.status, 0, statusAfter.stderr);
+  assert.match(statusAfter.stdout, /^agy: base 1\.0\.0$/m);
+  assert.match(statusAfter.stdout, /^agy: app 1\.2\.0$/m);
+  assert.doesNotMatch(statusAfter.stdout, /hp sync/);
 });
 
-test("agy remove uninstalls only the requested plugins", () => {
-  const { hp, calls } = makeFixture();
+test("agy sync rewrites tilde entries and reconciles changed skill directories", () => {
+  const { hp, tmp, agySkillsConfig } = makeFixture();
+  const clone = path.join(tmp, "home", ".local", "share", "henrique-plugins");
+  mkdirSync(path.dirname(agySkillsConfig), { recursive: true });
+  writeFileSync(
+    agySkillsConfig,
+    JSON.stringify({
+      entries: [
+        { path: "~/.local/share/henrique-plugins/plugins/engineer/skills" },
+        { path: path.join(clone, "plugins", "engineer", "skills", "removed-category") },
+        { path: "/keep/me" },
+      ],
+    }),
+  );
+
+  const statusBefore = hp("status", "--host", "agy");
+  assert.equal(statusBefore.status, 0, statusBefore.stderr);
+  assert.match(statusBefore.stdout, new RegExp(`^agy: engineer outdated \\(repo has ${ENGINEER} — hp sync\\)$`, "m"));
+
+  const sync = hp("sync", "--host", "agy");
+  assert.equal(sync.status, 0, sync.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(agySkillsConfig, "utf8")).entries, [
+    { path: "/keep/me" },
+    { path: path.join(clone, "plugins", "engineer", "skills") },
+  ]);
+});
+
+test("agy remove deletes only requested plugin entries and cleans up legacy installs", () => {
+  const { hp, tmp, calls, agySkillsConfig, agyLegacyPlugins } = makeFixture();
+  const clone = path.join(tmp, "home", ".local", "share", "henrique-plugins");
+  mkdirSync(path.dirname(agySkillsConfig), { recursive: true });
+  writeFileSync(
+    agySkillsConfig,
+    JSON.stringify({
+      inherits: [{ path: "/shared/skills.json" }],
+      entries: [
+        { path: path.join(clone, "plugins", "engineer", "skills") },
+        { path: path.join(clone, "plugins", "utils", "skills") },
+        { path: "/some/other/skills" },
+      ],
+    }),
+  );
+  mkdirSync(path.join(agyLegacyPlugins, "engineer"), { recursive: true });
+
   const r = hp("remove", "engineer", "--host", "agy");
   assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(agySkillsConfig, "utf8")), {
+    inherits: [{ path: "/shared/skills.json" }],
+    entries: [
+      { path: path.join(clone, "plugins", "utils", "skills") },
+      { path: "/some/other/skills" },
+    ],
+  });
+  assert.equal(existsSync(path.join(agyLegacyPlugins, "engineer")), false);
   const made = readFileSync(calls, "utf8");
   assert.match(made, /^agy plugin uninstall engineer$/m);
+
+  const empty = hp("remove", "utils", "--host", "agy");
+  assert.equal(empty.status, 0, empty.stderr);
+  const status = hp("status", "--host", "agy");
+  assert.equal(status.status, 0, status.stderr);
+  assert.equal(status.stdout, "agy: nothing installed\n");
 });
 
 test("install --skill installs individual skills into multiple harnesses with lockfile and skips when unchanged", () => {

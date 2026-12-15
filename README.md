@@ -2,7 +2,7 @@
 
 Skills, plugins, hooks, and engineering standards for Claude Code, Codex, Cursor, OpenCode, Pi, Antigravity (`agy`), and 13+ other AI coding harnesses — installed and synced from one repo through an interactive TUI or scriptable CLI.
 
-This repository is a dual native plugin marketplace (`.claude-plugin/marketplace.json` for Claude Code & Codex, `.cursor-plugin/marketplace.json` for Cursor). Antigravity (`agy`) imports plugin directories natively via `agy plugin install`. OpenCode gets symlinks plus a hook adapter. Pi gets managed-clone entries in `~/.pi/agent/settings.json`. Every other harness (Cursor `.cursor/skills`, GitHub Copilot, Gemini CLI, Windsurf, Cline, Roo Code, Hermes, Aider, Kiro, Kilo Code, TRAE, Amazon Q, Augment, and shared `.agents/skills`) gets lockfile-tracked skill installs (copy or symlink, local project or global user scope). `hp` handles all of them.
+This repository is a dual native plugin marketplace (`.claude-plugin/marketplace.json` for Claude Code & Codex, `.cursor-plugin/marketplace.json` for Cursor). Antigravity (`agy`) gets absolute skill-directory entries in `~/.gemini/config/skills.json` so both terminal `agy` and T3 Code load them. OpenCode gets symlinks plus a hook adapter. Pi gets managed-clone entries in `~/.pi/agent/settings.json`. Every other harness (Cursor `.cursor/skills`, GitHub Copilot, Gemini CLI, Windsurf, Cline, Roo Code, Hermes, Aider, Kiro, Kilo Code, TRAE, Amazon Q, Augment, and shared `.agents/skills`) gets lockfile-tracked skill installs (copy or symlink, local project or global user scope). `hp` handles all of them.
 
 ## Install
 
@@ -111,7 +111,7 @@ You can also install directly through a host's native marketplace CLI:
 - **Claude Code:** `claude plugin marketplace add henriquemod/henrique-marketplace` then `claude plugin install <plugin>@henrique-plugins`
 - **Codex:** `codex plugin marketplace add https://github.com/henriquemod/henrique-marketplace.git` then `codex plugin add <plugin>@henrique-plugins`
 - **Cursor:** add `https://github.com/henriquemod/henrique-marketplace` in Cursor, then `/add-plugin <name>`
-- **Antigravity (`agy`):** `agy plugin install ./plugins/<plugin>`
+- **Antigravity (`agy`):** `hp install --host agy` (writes absolute skill directories to `~/.gemini/config/skills.json` so both terminal `agy` and T3 Code load them)
 - **`npx skills`:** if you prefer Vercel's generic CLI, pass `--full-depth` so it also discovers the nested `knowledgebase` and `tlc` categories (`npx skills add henriquemod/henrique-marketplace --full-depth --list`). Without `--full-depth`, `npx skills` only sees the 11 top-level skills and skips hooks/plugins.
 
 ## Using the skills
@@ -134,9 +134,9 @@ Hooks run on their own. On Claude Code and Codex the hosts run `hooks/hooks.json
 
 | | Claude Code | Codex | Cursor | OpenCode | Pi | Antigravity (`agy`) | Other harnesses |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Mechanism | `.claude-plugin/` marketplace via `hp` | `.claude-plugin/` marketplace via `hp` | `.cursor-plugin/` marketplace + `hp` skills | symlinks in `~/.config/opencode/skills/henrique-plugins/` | `skills` entries in `~/.pi/agent/settings.json` | `agy plugin install` into `~/.gemini/config/plugins/` | `hp install` copy/symlink + `.agents/.hp-lock.json` |
-| Hooks | `hooks/hooks.json`, native | same file, native, trusted once via `/hooks` | not yet mapped | same file, run by `opencode/henrique-plugins.js` | not yet supported | staged by `agy plugin install` | skills only |
-| Sees a change | `plugin.json` bump + `hp sync` | `plugin.json` bump + `hp sync` | `plugin.json` bump / `hp sync` | `hp sync` + restart | `hp sync` + restart | `plugin.json` bump + `hp sync` | `hp sync` (SHA-256 hash check) |
+| Mechanism | `.claude-plugin/` marketplace via `hp` | `.claude-plugin/` marketplace via `hp` | `.cursor-plugin/` marketplace + `hp` skills | symlinks in `~/.config/opencode/skills/henrique-plugins/` | `skills` entries in `~/.pi/agent/settings.json` | `entries` in `~/.gemini/config/skills.json` | `hp install` copy/symlink + `.agents/.hp-lock.json` |
+| Hooks | `hooks/hooks.json`, native | same file, native, trusted once via `/hooks` | not yet mapped | same file, run by `opencode/henrique-plugins.js` | not yet supported | not yet supported | skills only |
+| Sees a change | `plugin.json` bump + `hp sync` | `plugin.json` bump + `hp sync` | `plugin.json` bump / `hp sync` | `hp sync` + restart | `hp sync` + restart | `hp sync` | `hp sync` (SHA-256 hash check) |
 
 After editing a `.claude-plugin/plugin.json`, run `npm run sync-cursor` and `npm run validate` to keep `.cursor-plugin/` in sync. `vendor-tlc.py` keeps both manifests in sync automatically.
 
