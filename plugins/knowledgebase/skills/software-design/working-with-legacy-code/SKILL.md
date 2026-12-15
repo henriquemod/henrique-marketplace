@@ -1,6 +1,6 @@
 ---
 name: working-with-legacy-code
-description: "Knowledge base from \"Working Effectively with Legacy Code\" by Michael C. Feathers. Use when applying Feathers's frameworks for legacy code, seams, dependency breaking, characterization tests, sprout/wrap techniques, monster methods, or getting untested code under test; studying the book; or referencing its concepts."
+description: "Knowledge base from \"Working Effectively with Legacy Code\" by Michael C. Feathers. Use when changing untested code safely with seams, dependency breaking, characterization tests, sprout/wrap techniques, or monster-method strategies; studying the book; or referencing its concepts. Not for refactoring code already protected by tests."
 ---
 
 <!-- argument-hint: [topic, technique name, or chapter number] -->
@@ -136,4 +136,4 @@ These make things better *now*; inline edits to untested code make things worse.
 
 ## Scope & Limits
 
-This skill covers the book content only. For refactoring mechanics see the sibling skill `fowler-refactoring`; for module-level design see `philosophy-of-software-design`. For hands-on work in a codebase, combine with project-specific tooling.
+This skill covers the book content only (getting untested code safely under test; not step-by-step refactoring of tested code or greenfield module design). For hands-on work in a codebase, combine with project-specific tooling.

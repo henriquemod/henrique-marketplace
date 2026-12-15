@@ -1,6 +1,6 @@
 ---
 name: building-design-systems
-description: "Knowledge base from \"Building Design Systems: Unify User Experiences through a Shared Design Language\" by Sarrah Vesselov & Taurie Davis. Use when applying the authors' frameworks for design system anatomy (six areas), stakeholder buy-in and ROI, design language (lexicon/grammar), implementation, measurement, maintenance, or UX debt; studying the book; or referencing its concepts."
+description: "Knowledge base from \"Building Design Systems: Unify User Experiences through a Shared Design Language\" by Sarrah Vesselov & Taurie Davis. Use when applying their frameworks for design-system buy-in and ROI, design language (lexicon/grammar), incremental rollout, measurement, maintenance, or UX debt; studying the book; or referencing its concepts. Not for atoms-to-pages taxonomy or screen-level visual polish."
 ---
 
 <!-- argument-hint: [topic, framework name, or chapter number] -->
@@ -104,4 +104,4 @@ When you ask about a topic not covered in Core Frameworks below, I will read the
 
 ## Scope & Limits
 
-This skill covers the book content only. For pattern-language and naming depth, combine with the design-systems (Kholmatova) skill; for component hierarchy methodology, atomic-design (Frost). For hands-on implementation in your codebase, combine with project-specific tools.
+This skill covers the book content only (not component-hierarchy taxonomy or interaction usability). For hands-on implementation in your codebase, combine with project-specific tools.

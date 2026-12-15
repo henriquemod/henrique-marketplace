@@ -138,4 +138,4 @@ When you ask about a topic not covered in Core Frameworks below, I will read the
 
 ## Scope & Limits
 
-This skill covers the book content only. For hands-on implementation in your codebase, combine with project-specific tools. For topics beyond this book — scheduling laws and team organization (mythical-man-month), systems thinking on org dynamics (thinking-in-systems) — check related skills or ask the agent directly.
+This skill covers the book content only. For hands-on implementation in your codebase, combine with project-specific tools. For topics beyond team sociology (project scheduling laws or systems-dynamics modeling), ask the agent directly.

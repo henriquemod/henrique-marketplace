@@ -1,6 +1,6 @@
 ---
 name: grill-with-viking
-description: A relentless interview to sharpen a plan or design, which also creates docs (ADR's and glossary) in OpenViking as we go.
+description: A relentless interview to sharpen a plan or design while recording ADRs and a domain glossary in OpenViking. Trigger only when the user wants a design interview persisted to OpenViking.
 disable-model-invocation: true
 ---
 
@@ -76,7 +76,7 @@ Create files lazily: only when you have something to write. If no `GLOSSARY.md` 
 
 ### OpenViking tools
 
-Use the OpenViking MCP tools (`mcp__plugin_openviking-memory_openviking__*`; load them with ToolSearch if they are deferred):
+Use the OpenViking MCP tools (`list`, `read`, `edit`, `write`):
 
 - **Read the KB:** `list` on the KB folder, `read` on its files.
 - **Update an existing glossary:** `edit`, one term at a time. Don't rewrite the whole file.

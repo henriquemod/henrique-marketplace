@@ -125,4 +125,4 @@ The **One-Version Rule**: for every dependency, exactly one allowed version — 
 
 ## Scope & Limits
 
-This skill covers the book content only (first edition, 2020). For hands-on implementation in your codebase, combine with project-specific tools. For DevOps metrics science see the `accelerate` skill; for team dynamics see `peopleware`; for schedule/organization classics see `mythical-man-month`.
+This skill covers the book content only (first edition, 2020). For hands-on implementation in your codebase, combine with project-specific tools. Not for DORA survey statistics, pure team-sociology studies, or small-project tactics without scaling pressure.

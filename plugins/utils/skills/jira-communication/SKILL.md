@@ -1,10 +1,6 @@
 ---
 name: jira-communication
-description: Standard formats for Jira text at PX (motoristapx.atlassian.net) — tickets, comments, transition notes, QA verdicts, PR and deploy announcements, release notes. Use when writing anything posted to Jira. Not for analyzing or fixing the ticket's subject; for GitHub text use gh-communication.
-license: CC-BY-4.0
-metadata:
-  author: Henrique Souza
-  version: 2.0.0
+description: Trigger this when writing, updating, commenting on, or transitioning Jira tickets at PX (motoristapx.atlassian.net) — tickets, comments, transition notes, QA verdicts, PR and deploy announcements, release notes. Not for analyzing or fixing the ticket's subject, and not for GitHub text.
 ---
 
 # Jira Communication
@@ -54,7 +50,7 @@ Read the one reference file whose row matches the request. Nothing else.
 
 ## Posting
 
-Use the mcp-atlassian tools (load via ToolSearch if deferred): `jira_create_issue`, `jira_add_comment`, `jira_update_issue`, `jira_get_issue`, `jira_get_transitions`, `jira_transition_issue`.
+Use the mcp-atlassian tools: `jira_create_issue`, `jira_add_comment`, `jira_update_issue`, `jira_get_issue`, `jira_get_transitions`, `jira_transition_issue`.
 
 - Write markdown; it converts to ADF. Safe: headings, bold, bullet/numbered lists, links, blockquotes, code blocks with a language, tables. Never rely on info panels or expand macros — they do not survive API creation; nothing load-bearing goes in them.
 - Before any transition, call `jira_get_transitions` — status names vary wildly per project (`TO TEST`, `Ready to Test`, `Testar`). Show the transition and its comment together as one draft.

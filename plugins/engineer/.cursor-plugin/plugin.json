@@ -1,7 +1,7 @@
 {
   "name": "engineer",
   "description": "Engineering standards that hold regardless of stack: the test standard (default to no new test unless guarding a consequential regression, with independent oracles and red-to-green evidence), the pull request standard (standalone titles, the repo's template as law, and a body a reviewer can act on), the review-triage standard (judge every finding on the code, discard automation noise, answer before you push), and a strict structural maintainability review.",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "author": {
     "name": "Henrique Souza"
   },

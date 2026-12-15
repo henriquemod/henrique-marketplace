@@ -85,8 +85,8 @@ test("install links opencode, configures Pi, and drives the Claude, Codex and Ag
     path.join(ROOT, "opencode", "henrique-plugins.js"),
   );
   assert.deepEqual(JSON.parse(readFileSync(piSettings, "utf8")).skills, [
-    path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "utils"),
     path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer"),
+    path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "utils"),
   ]);
   assert.equal(existsSync(path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer")), true);
   const made = readFileSync(calls, "utf8");
@@ -103,38 +103,98 @@ test("install links opencode, configures Pi, and drives the Claude, Codex and Ag
   assert.ok(r.stdout.split("\n").includes(`agy: engineer ${ENGINEER}`), r.stdout);
 });
 
-test("install includes transitive plugin dependencies", () => {
-  const { hp, skills, piSettings } = makeFixture();
+function makeDependencyRepo(tmp) {
+  const fakeRepo = path.join(tmp, "dep-repo");
+  const basePlugin = path.join(fakeRepo, "plugins", "base");
+  const appPlugin = path.join(fakeRepo, "plugins", "app");
+  const currentPlugin = path.join(fakeRepo, "plugins", "current");
+  mkdirSync(path.join(fakeRepo, ".claude-plugin"), { recursive: true });
+  mkdirSync(path.join(fakeRepo, "bin"), { recursive: true });
+  mkdirSync(path.join(basePlugin, ".claude-plugin"), { recursive: true });
+  mkdirSync(path.join(basePlugin, "skills", "base-skill"), { recursive: true });
+  mkdirSync(path.join(appPlugin, ".claude-plugin"), { recursive: true });
+  mkdirSync(path.join(appPlugin, "skills", "app-skill"), { recursive: true });
+  mkdirSync(path.join(currentPlugin, ".claude-plugin"), { recursive: true });
+  copyFileSync(path.join(ROOT, "bin", "hp.js"), path.join(fakeRepo, "bin", "hp.js"));
+  writeFileSync(
+    path.join(fakeRepo, ".claude-plugin", "marketplace.json"),
+    JSON.stringify({
+      name: "henrique-plugins",
+      plugins: [
+        { name: "base", source: "./plugins/base" },
+        { name: "app", source: "./plugins/app" },
+        { name: "current", source: "./plugins/current" },
+      ],
+    }),
+  );
+  writeFileSync(
+    path.join(basePlugin, ".claude-plugin", "plugin.json"),
+    JSON.stringify({ name: "base", version: "1.0.0", skills: ["./skills"] }),
+  );
+  writeFileSync(
+    path.join(basePlugin, "skills", "base-skill", "SKILL.md"),
+    "---\nname: base-skill\ndescription: Base skill\n---\n",
+  );
+  writeFileSync(
+    path.join(appPlugin, ".claude-plugin", "plugin.json"),
+    JSON.stringify({ name: "app", version: "1.2.0", skills: ["./skills"], dependencies: ["base"] }),
+  );
+  writeFileSync(
+    path.join(appPlugin, "skills", "app-skill", "SKILL.md"),
+    "---\nname: app-skill\ndescription: App skill\n---\n",
+  );
+  writeFileSync(
+    path.join(currentPlugin, ".claude-plugin", "plugin.json"),
+    JSON.stringify({ name: "current", version: "2.0.0" }),
+  );
+  const managedClone = path.join(tmp, "home", ".local", "share", "henrique-plugins");
+  rmSync(managedClone, { force: true });
+  symlinkSync(fakeRepo, managedClone);
+  return realpathSync(fakeRepo);
+}
 
-  const r = hp("install", "engineer", "--host", "opencode,pi");
+test("install includes transitive plugin dependencies", () => {
+  const { env, tmp, project, skills, piSettings } = makeFixture();
+  const fakeRepo = makeDependencyRepo(tmp);
+
+  const r = spawnSync(process.execPath, [path.join(fakeRepo, "bin", "hp.js"), "install", "app", "--host", "opencode,pi"], {
+    cwd: project,
+    env,
+    encoding: "utf8",
+  });
 
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(
-    ["utils", "engineer"].map((name) => realpathSync(path.join(skills, name))),
-    ["utils", "engineer"].map((name) => path.join(ROOT, "plugins", name)),
+    ["base", "app"].map((name) => realpathSync(path.join(skills, name))),
+    ["base", "app"].map((name) => realpathSync(path.join(fakeRepo, "plugins", name))),
   );
   assert.deepEqual(
     JSON.parse(readFileSync(piSettings, "utf8")).skills.map((skill) => path.basename(skill)),
-    ["utils", "engineer"],
+    ["base", "app"],
   );
 });
 
 test("sync installs dependencies missing from a configured host", () => {
-  const { hp, piSettings, tmp } = makeFixture();
+  const { env, project, piSettings, tmp } = makeFixture();
+  const fakeRepo = makeDependencyRepo(tmp);
   mkdirSync(path.dirname(piSettings), { recursive: true });
   writeFileSync(
     piSettings,
     JSON.stringify({
-      skills: [path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer")],
+      skills: [path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "app")],
     }),
   );
 
-  const r = hp("sync", "--host", "pi");
+  const r = spawnSync(process.execPath, [path.join(fakeRepo, "bin", "hp.js"), "sync", "--host", "pi"], {
+    cwd: project,
+    env,
+    encoding: "utf8",
+  });
 
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(
     JSON.parse(readFileSync(piSettings, "utf8")).skills.map((skill) => path.basename(skill)).sort(),
-    ["engineer", "utils"],
+    ["app", "base"],
   );
 });
 
@@ -191,7 +251,6 @@ test("install replaces legacy Pi globs with each real plugin directory once", ()
     theme: "dark",
     skills: [
       "/some/other/skills",
-      path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "utils"),
       path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer"),
     ],
   });
@@ -274,24 +333,32 @@ test("status reports when Pi has no marketplace plugins", () => {
 });
 
 test("agy sync upgrades outdated plugins, installs missing dependencies, and ignores non-marketplace plugins", () => {
-  const { hp, tmp, calls } = makeFixture();
+  const { env, project, tmp, calls } = makeFixture();
+  const fakeRepo = makeDependencyRepo(tmp);
   writeFileSync(
     path.join(tmp, "bin", "agy"),
-    `#!/bin/sh\necho "agy $*" >> "${calls}"\ncase "$*" in\n*"plugin list --json"*) echo '[{"name":"openviking-memory","version":"1.0.0"},{"name":"engineer","version":"0.1.0"},{"name":"tlc","version":"${JSON.parse(readFileSync(path.join(ROOT, "plugins", "tlc", ".claude-plugin", "plugin.json"), "utf8")).version}"}]' ;;\nesac\nexit 0\n`,
+    `#!/bin/sh\necho "agy $*" >> "${calls}"\ncase "$*" in\n*"plugin list --json"*) echo '[{"name":"openviking-memory","version":"1.0.0"},{"name":"app","version":"0.1.0"},{"name":"current","version":"2.0.0"}]' ;;\nesac\nexit 0\n`,
     { mode: 0o755 },
   );
 
-  const status = hp("status", "--host", "agy");
+  const runFakeHp = (...args) =>
+    spawnSync(process.execPath, [path.join(fakeRepo, "bin", "hp.js"), ...args], {
+      cwd: project,
+      env,
+      encoding: "utf8",
+    });
+
+  const status = runFakeHp("status", "--host", "agy");
   assert.equal(status.status, 0, status.stderr);
   assert.doesNotMatch(status.stdout, /openviking-memory/);
-  assert.match(status.stdout, new RegExp(`^agy: engineer 0\\.1\\.0 \\(repo has ${ENGINEER} — hp sync\\)$`, "m"));
+  assert.match(status.stdout, /^agy: app 0\.1\.0 \(repo has 1\.2\.0 — hp sync\)$/m);
 
-  const sync = hp("sync", "--host", "agy");
+  const sync = runFakeHp("sync", "--host", "agy");
   assert.equal(sync.status, 0, sync.stderr);
   const made = readFileSync(calls, "utf8");
-  assert.match(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "utils")}$`, "m"));
-  assert.match(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "engineer")}$`, "m"));
-  assert.doesNotMatch(made, new RegExp(`^agy plugin install ${path.join(ROOT, "plugins", "tlc")}$`, "m"));
+  assert.match(made, new RegExp(`^agy plugin install ${path.join(fakeRepo, "plugins", "base")}$`, "m"));
+  assert.match(made, new RegExp(`^agy plugin install ${path.join(fakeRepo, "plugins", "app")}$`, "m"));
+  assert.doesNotMatch(made, new RegExp(`^agy plugin install ${path.join(fakeRepo, "plugins", "current")}$`, "m"));
   assert.doesNotMatch(made, /openviking-memory/);
 });
 
@@ -382,11 +449,16 @@ test("sync detects skill content-hash drift in lockfile and updates installed ha
 });
 
 test("install plugin targeting cursor installs plugin + dependency skills globally into ~/.cursor/skills", () => {
-  const { hp, home } = makeFixture();
-  const r = hp("install", "engineer", "--host", "cursor");
+  const { env, project, tmp, home } = makeFixture();
+  const fakeRepo = makeDependencyRepo(tmp);
+  const r = spawnSync(process.execPath, [path.join(fakeRepo, "bin", "hp.js"), "install", "app", "--host", "cursor"], {
+    cwd: project,
+    env,
+    encoding: "utf8",
+  });
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(existsSync(path.join(home, ".cursor", "skills", "test-principles", "SKILL.md")), true);
-  assert.equal(existsSync(path.join(home, ".cursor", "skills", "unslop", "SKILL.md")), true);
+  assert.equal(existsSync(path.join(home, ".cursor", "skills", "app-skill", "SKILL.md")), true);
+  assert.equal(existsSync(path.join(home, ".cursor", "skills", "base-skill", "SKILL.md")), true);
   assert.match(r.stdout, /\.cursor-plugin\//);
 });
 

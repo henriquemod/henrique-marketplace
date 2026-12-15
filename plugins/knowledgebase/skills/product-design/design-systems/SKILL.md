@@ -1,6 +1,6 @@
 ---
 name: design-systems
-description: "Knowledge base from \"Design Systems: A practical guide to creating design languages for digital products\" by Alla Kholmatova. Use when applying Kholmatova's frameworks for design systems, pattern libraries, functional and perceptual patterns, design principles, naming, or component governance; studying the book; or referencing its concepts."
+description: "Knowledge base from \"Design Systems: A practical guide to creating design languages for digital products\" by Alla Kholmatova. Use when applying Kholmatova's frameworks for functional and perceptual patterns, design principles, shared vocabulary/naming, component merge-vs-split decisions, or strict/modular/centralized governance trade-offs; studying the book; or referencing its concepts. Not for atoms-to-pages taxonomy or interaction usability."
 ---
 
 <!-- argument-hint: [topic, framework name, or chapter number] -->
@@ -104,4 +104,4 @@ When you ask about a topic not covered in Core Frameworks below, I will read the
 
 ## Scope & Limits
 
-This skill covers the book content only (2017; tooling references like Sketch/Craft/Abstract reflect that era — the frameworks remain current). For hands-on implementation in your codebase, combine with project-specific tools. For adjacent methodology, see the `accelerate`, `thinking-in-systems`, and `design-of-everyday-things` skills in this knowledgebase; Brad Frost's *Atomic Design* covers the hierarchical methodology referenced in ch10.
+This skill covers the book content only (2017; tooling references like Sketch/Craft/Abstract reflect that era — the frameworks remain current). For hands-on implementation in your codebase, combine with project-specific tools. For topics outside design-language foundations (delivery metrics, systems dynamics, interaction usability, or atomic component taxonomy), consult dedicated references or ask the agent directly.

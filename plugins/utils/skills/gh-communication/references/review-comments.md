@@ -1,6 +1,6 @@
 # Posting a PR review
 
-Full path from findings to a posted review: labels, alerts, anatomy, review state, summary, API payload, and validation. Deciding _which_ findings are real lives in `engineer:pr-review-principles`; this file covers wording and API calls.
+Full path from findings to a posted review: labels, alerts, anatomy, review state, summary, API payload, and validation. Judging which findings are real is outside this skill; this file covers wording and API calls.
 
 ## Step 1 — label every finding
 
@@ -167,10 +167,12 @@ python3 <skill-dir>/scripts/check_review.py review.json <pr-number>
 gh api --method POST repos/{owner}/{repo}/pulls/<pr-number>/reviews --input review.json
 ```
 
-Re-reviewing an existing summary comment? Find its ID to edit rather than duplicate:
+Re-reviewing an existing review summary? Find its review ID and update its body rather than duplicating:
 
 ```bash
-gh api repos/{owner}/{repo}/issues/<pr>/comments --jq '.[] | select(.body | contains("gh-communication:review-summary")) | .id'
+RID=$(gh api repos/{owner}/{repo}/pulls/<pr>/reviews --paginate \
+  --jq '[.[] | select(.body | contains("gh-communication:review-summary"))] | last | .id')
+gh api --method PUT "repos/{owner}/{repo}/pulls/<pr>/reviews/$RID" -F body=@summary.md
 ```
 
 ---

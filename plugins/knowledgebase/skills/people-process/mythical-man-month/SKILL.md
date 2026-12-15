@@ -110,4 +110,4 @@ When you ask about a topic not covered in Core Frameworks below, I will read the
 
 ## Scope & Limits
 
-This skill covers the original 1975 edition (15 essays + epilogue) — it does not include the 1995 Anniversary Edition additions ("No Silver Bullet," Brooks's 20-years-later retrospective, or his reversal on Parnas's information hiding). Data points (PL/I, microfiche, machine rents) are of their era; the management laws are the durable content. For refactoring mechanics see fowler-refactoring; for module design see philosophy-of-software-design.
+This skill covers the original 1975 edition (15 essays + epilogue) — it does not include the 1995 Anniversary Edition additions ("No Silver Bullet," Brooks's 20-years-later retrospective, or his reversal on Parnas's information hiding). Data points (PL/I, microfiche, machine rents) are of their era; the management laws are the durable content. Not for code-level refactoring mechanics or module-depth design.

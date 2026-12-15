@@ -102,4 +102,4 @@ When you ask about a topic not covered in Core Frameworks below, I will read the
 
 ## Scope & Limits
 
-This skill covers the book content only. For hands-on implementation in your codebase, combine with project-specific tools. For topics beyond this book, check related skills (atomic-design, design-systems, design-of-everyday-things) or ask the agent directly.
+This skill covers the book content only (screen-level visual hierarchy and UI polish; not design-system governance or interaction-usability models). For hands-on implementation in your codebase, combine with project-specific tools.

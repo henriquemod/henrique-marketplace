@@ -1,10 +1,6 @@
 ---
 name: oracle
-description: Librarian for this knowledge base — takes a goal in plain words and returns the few books that apply, the exact chapters inside them, and the order to read them. Use when the user asks which book/chapter from the knowledgebase applies, wants /oracle routing, or needs a reading path through the library before diving into a book skill.
-license: CC-BY-4.0
-metadata:
-  author: Henrique Souza
-  version: 1.1.0
+description: Librarian for the book knowledge base — takes a goal in plain words and returns the few books that apply, the exact chapters inside them, and the order to read them. Trigger when the user asks which book or chapter applies to a problem, asks for oracle routing, or needs a reading path through the library before diving into a book skill.
 ---
 
 <!-- argument-hint: [what you are trying to do or decide, in your own words] -->
@@ -29,8 +25,7 @@ ls -d "$KB"/skills/*/*/ | sed "s|.*/skills/||"
 ```
 
 If no base directory was stated, stop and ask the host to expose the loaded skill's
-base directory. Do not search guessed home-directory paths or silently select one
-of multiple plugin copies.
+base directory. If `$KB/skills/*/*/` does not exist (for example, `oracle` was installed standalone without the rest of the `knowledgebase` library), stop and tell the user that `oracle` needs the book directories beside it. Do not search guessed home-directory paths or silently select one of multiple plugin copies.
 
 That `ls` is the authoritative book set. **Never route from a remembered list of titles** — books get added, and a stale mental catalog is exactly the failure this skill exists to prevent. The `*/*/` glob returns books only; the oracle's own directory sits one level shallower and is excluded for free.
 
@@ -118,9 +113,9 @@ ls "$KB"/skills/systems-architecture/release-it/chapters/ch05*
 
 **Name conflicts.** When two picks disagree, surface the tension and say which wins here. Real examples: Ousterhout's design-it-twice vs the YAGNI reflex; Evans's own "trivial CRUD isn't worth the machinery"; Fowler's small behavior-preserving steps vs Brooks's plan-to-throw-one-away; Frost's component hierarchy vs Kholmatova's merge-or-split-by-purpose. A tension named is worth more than a third book.
 
-**Flag gaps.** When the library genuinely does not cover the topic, say so plainly, name a book that would, and point at `/book-to-skill`. Forcing a 60%-relevant match is worse than an honest gap — it teaches the user to distrust the routing.
+**Flag gaps.** When the library genuinely does not cover the topic, say so plainly and name a book that would. Forcing a 60%-relevant match is worse than an honest gap — it teaches the user to distrust the routing.
 
-**Non-book skills.** When an installed skill beats every book for this task, recommend it — at most one, and only when it wins outright. `/impeccable` for hands-on UI work, `/nestjs-modular-monolith` for boundary implementation, `/tlc-spec-lean` for planning and execution, `/find-docs` when the real gap is current API docs. A book explains why; these do the work.
+**Non-book skills.** When another skill already available in the current session beats every book for this task, recommend it — at most one, and only when it wins outright. Never invent or assume skills that are not present in the session. A book explains why; hands-on skills do the work.
 
 **No book at all** is a valid verdict. Say it in one line when the answer is a repo lookup, a docs question, or a decision already made.
 
@@ -142,9 +137,9 @@ Read only if the retries turn out to be duplicating writes.
 > [!NOTE]
 > **Tension** — Nygard wants a breaker at every integration point; Ousterhout would call three of these one shallow module. Take the breaker for the payments call only.
 
-**Gap** — nothing here covers load-shedding under sustained overload. *Site Reliability Engineering* would; `/book-to-skill` adds it.
+**Gap** — nothing here covers load-shedding under sustained overload. *Site Reliability Engineering* would.
 
-Load these and work the problem? Or re-run `/oracle <narrower goal>`.
+Load these and work the problem, or narrow the goal?
 ```
 
 Rules:
@@ -158,7 +153,7 @@ Rules:
 
 ## Step 7 — after the go-ahead
 
-Invoke via the Skill tool as `knowledgebase:<book>`. If the skill is not registered (working from a repo checkout rather than an installed plugin), read `$KB/skills/<category>/<book>/SKILL.md` and the named chapter files directly — same content, no invocation.
+Load the matching book skill if it is registered in the session, or read `$KB/skills/<category>/<book>/SKILL.md` and the named chapter files directly — same content, either way.
 
 Load the primary first and answer from it. Pull a support book only if its stated condition actually held. Then work the user's original problem with those frameworks — naming which book each recommendation comes from, so the advice stays auditable.
 
@@ -186,7 +181,7 @@ User: `/oracle I need to add keyboard navigation and screen-reader support to ou
 
 Chooser shortlists `design-of-everyday-things`, `atomic-design`. Grep for `accessib|screen reader|keyboard|aria` across the library: near-zero hits.
 
-Result: honest gap. Norman's ch06 as support only, for the constraints-and-feedback framing; `/impeccable` as primary because it does accessibility work hands-on; *Inclusive Components* named as the book-shaped hole, with `/book-to-skill`. Two lines, no filler picks.
+Result: honest gap. Norman's ch06 as support only, for the constraints-and-feedback framing; if an accessibility or UI-craft skill is installed in the session, list it as primary; otherwise state the gap plainly and name *Inclusive Components* as the book that covers it. Two lines, no filler picks.
 
 ---
 
@@ -201,4 +196,4 @@ Result: honest gap. Norman's ch06 as support only, for the constraints-and-feedb
 - **Loading before the ask.** Rule 0. The card is the turn.
 - **Forcing a match.** A 60%-relevant book with a confident rationale is the most expensive output this skill can produce.
 - **Routing to a book when the answer is in the repo.** If two greps settle it, say that instead.
-- **Self-triggering.** The description is the gate — only invoke when the user wants library routing (which book/chapter, reading path, `/oracle`). Do not run oracle on every design or coding question; ordinary work does not need a routing card.
+- **Self-triggering.** The description is the gate — only invoke when the user wants library routing (which book/chapter, reading path, oracle routing). Do not run oracle on every design or coding question; ordinary work does not need a routing card.

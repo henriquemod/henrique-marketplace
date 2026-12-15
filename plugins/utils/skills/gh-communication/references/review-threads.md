@@ -1,6 +1,6 @@
 # Review Threads — fetching, replying, resolving
 
-GitHub API mechanics for reading, reacting to, replying to, and resolving PR review feedback. Judgment on which findings are real belongs in `engineer:pr-review-principles`.
+GitHub API mechanics for reading, reacting to, replying to, and resolving PR review feedback. Judging which findings are real is outside this skill.
 
 ## Three different objects
 

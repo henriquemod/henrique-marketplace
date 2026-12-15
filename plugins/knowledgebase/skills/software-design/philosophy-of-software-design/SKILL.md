@@ -113,4 +113,4 @@ When you ask about a topic not covered in Core Frameworks below, I will read the
 
 ## Scope & Limits
 
-This skill covers the book content only (2018 edition, 21 chapters). For hands-on implementation in your codebase, combine with project-specific tools. For refactoring mechanics, see the fowler-refactoring skill; for topics beyond this book, ask the agent directly.
+This skill covers the book content only (2018 edition, 21 chapters). For hands-on implementation in your codebase, combine with project-specific tools. Not for step-by-step refactoring mechanics; for topics beyond this book, ask the agent directly.

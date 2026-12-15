@@ -1,6 +1,6 @@
 ---
 name: pr-review-principles
-description: Trigger this when user/task requires triaging and answering a PR review.
+description: Trigger this when handling, triaging, fixing, or replying to review comments, bot feedback, or threads on your PR. Not for reviewing someone else's PR or opening a PR.
 ---
 
 <!-- argument-hint: [optional: the PR number or URL, when the session does not already have one] -->
@@ -9,7 +9,7 @@ description: Trigger this when user/task requires triaging and answering a PR re
 
 The work is to be right about each finding and leave a record the next reader can follow — not to make threads go away.
 
-**fetch → discard the noise → judge → answer → fix → verify → push → report**
+**fetch → discard the noise → judge → fix → verify & commit → answer → push → report**
 
 ## Rule 0 — you were asked, so triage
 
@@ -23,9 +23,7 @@ Two hard stops: an uncommitted working tree unrelated to the review, and unauthe
 
 ## Step 1 — fetch the whole review
 
-Invoke `Skill(utils:gh-communication)` and read `references/review-threads.md` for the three surfaces (inline threads, top-level comments, review bodies), the `isResolved` GraphQL query, bot detection, and react/reply/resolve calls. Do not improvise APIs — resolving is GraphQL-only and thread replies have their own endpoint.
-
-Fetch each thread's full conversation, not just its opening comment.
+Fetch all three PR feedback surfaces so nothing is missed: inline review threads (including resolution state), top-level issue comments, and review bodies. Read each thread's full conversation, not just its opening comment.
 
 ## Step 2 — discard the noise, and never mention it
 
@@ -52,7 +50,17 @@ Not a rubber stamp. Read the cited file before assigning one verdict:
 - **Humans hold context you do not** — product, past incidents, upcoming releases. Re-read code and history before **disagree**, and check what they actually asked: a question ("isso não deveria ser um enum?") may close with **answer** and no diff.
 - **"I did not understand this" is an apply, not an answer.** They found a code defect, not a reading error. Clarify the code or add a why-comment — a thread is read once, the code forever.
 
-## Step 4 — answer every thread, before touching the code
+## Step 4 — apply the fixes
+
+Only the **apply** set, and only what each finding names — triage, not a refactor pass, since growing the diff invites another round. For each behavior fix, check whether an existing test catches the regression; extend or add one only if none does.
+
+## Step 5 — verify and commit
+
+Discover and run the repo's own checks on touched areas (do not assume a stack): formatter/linter, typechecker, targeted tests for the touched area, and any pre-push or CI static-analysis gate as CI runs it.
+
+Commit stating what changed, matching the repo's commit style and language. Do not push yet.
+
+## Step 6 — answer every thread, then push
 
 Two lanes, and they never cross:
 
@@ -61,21 +69,13 @@ Two lanes, and they never cross:
 | **Bot**   | `+1` when valid, `-1` only on genuine disagreement   | one factual line — the decision record | yes, before the push                                                   |
 | **Human** | **never** — reacting instead of answering is a shrug | a real written answer                  | **never** — the reviewer's call, even when you applied their exact ask |
 
-Every reply: **no emoji in replies, commits, or status lines** (a reaction is not text), **no opening compliment** ("Great catch", "You're absolutely right"), and match the reviewer's language and register (pt-BR → pt-BR, one-liner → one-liner). Read [`references/examples-and-antipatterns.md`](./references/examples-and-antipatterns.md) → Reply wording before drafting, alongside `avoid-ai-writing` and `writing-clearly-and-concisely` when available.
+Every reply: **no emoji in replies, commits, or status lines** (a reaction is not text), **no opening compliment** ("Great catch", "You're absolutely right"), and match the reviewer's language and register (pt-BR → pt-BR, one-liner → one-liner). Read [`references/examples-and-antipatterns.md`](./references/examples-and-antipatterns.md) → Reply wording before drafting.
 
-Use reply prefixes (`**Done**`, `**Done, differently**`, `**Not doing**`, `**Deferred**`, `**Question**`) from `utils:gh-communication` → `references/templates.md` → Review replies; react and resolve mechanics are in its `references/review-threads.md`.
+Lead each reply with a clear status opener (`**Done**`, `**Done, differently**`, `**Not doing**`, `**Deferred**`, or `**Question**`) and cite the fix commit SHA when applied. Reply in-thread rather than as detached top-level comments.
 
 Verify every handled **bot** thread is resolved; leave human threads open (do not chase zero).
 
-## Step 5 — apply the fixes
-
-Only the **apply** set, and only what each finding names — triage, not a refactor pass, since growing the diff invites another round. For each behavior fix, use `Skill(engineer:test-principles)` to verify a test catches the regression — extend or add one only if none does.
-
-## Step 6 — verify, commit, push
-
-Discover and run the repo's own checks on touched areas (do not assume a stack): formatter/linter, typechecker, targeted tests for the touched area, and any pre-push or CI static-analysis gate as CI runs it.
-
-Commit stating what changed (`fix: ajustes da revisão`), then push. After pushing, re-request review from anyone who left `CHANGES_REQUESTED` — resolved threads do not clear it. If the push produces new threads, loop to Step 1.
+Now push. After pushing, re-request review from anyone who left `CHANGES_REQUESTED` — resolved threads do not clear it. If the push produces new threads, loop to Step 1.
 
 ## The report
 
@@ -85,4 +85,4 @@ Short, omitting all Step 2 discards: one line per finding acted on (verdict, loc
 
 [`references/examples-and-antipatterns.md`](./references/examples-and-antipatterns.md) also holds three worked rounds and sources.
 
-Out of scope: reviewing someone else's PR (review skill + `utils:gh-communication`), opening or rewriting a PR (`Skill(engineer:pr-principles)`), history rewrites, squashing, rebasing, and unrequested scope changes.
+Out of scope: reviewing someone else's PR, opening or rewriting a PR, history rewrites, squashing, rebasing, and unrequested scope changes.

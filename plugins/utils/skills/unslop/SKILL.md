@@ -1,11 +1,13 @@
 ---
 name: unslop
-description: Cut AI tells from any writing. Must always apply.
+description: Trigger when drafting, editing, or rewriting prose, docs, messages, or descriptions to remove AI writing tells.
 ---
 
 # Unslop
 
 Edit text to remove AI patterns and add human voice.
+
+When another active template or controlled-language format governs the output (PR or review templates, Jira formats, controlled technical specs), follow that format's structure, punctuation, and voice rules instead of "Adding soul" below.
 
 ## Process
 

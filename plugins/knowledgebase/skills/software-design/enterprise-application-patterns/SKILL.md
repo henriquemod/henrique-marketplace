@@ -122,4 +122,4 @@ Fowler's complexity-vs-effort curves: scripts start cheap and climb steeply; mod
 
 ## Scope & Limits
 
-This skill covers the book content only (2002 edition — pattern reasoning ages well; specific technology references like EJB/ASP.NET are dated). For modern ORM/framework specifics, combine with current docs. Companion skills: `domain-driven-design`, `fowler-refactoring`, `design-patterns`.
+This skill covers the book content only (2002 edition — pattern reasoning ages well; specific technology references like EJB/ASP.NET are dated). For modern ORM/framework specifics, combine with current docs. Not for domain discovery, step-by-step refactoring mechanics, or distributed storage internals.

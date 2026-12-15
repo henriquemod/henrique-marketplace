@@ -1,6 +1,6 @@
 ---
 name: fowler-refactoring
-description: "Knowledge base from \"Refactoring: Improving the Design of Existing Code, 2nd Edition\" by Martin Fowler. Use when applying Fowler's refactorings for code smells, extract/inline mechanics, encapsulation, conditional logic, API design, or inheritance restructuring; studying the book; or referencing its concepts."
+description: "Knowledge base from \"Refactoring: Improving the Design of Existing Code, 2nd Edition\" by Martin Fowler. Use when applying Fowler's refactorings for code smells, extract/inline mechanics, encapsulation, conditional logic, API design, or inheritance restructuring on code already covered by tests; studying the book; or referencing its concepts. Not for adding seams to untested legacy code."
 ---
 
 <!-- argument-hint: [topic, refactoring name, smell, or chapter number] -->

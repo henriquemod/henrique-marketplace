@@ -152,12 +152,11 @@ After editing a `.claude-plugin/plugin.json`, run `npm run sync-cursor` and `npm
   - `unslop`: cuts AI tells from any writing and puts a human voice back in.
   - `grilling`: interviews you relentlessly about a plan or design, one question at a time, until every decision is resolved.
   - `grill-with-viking`: grills you about a plan or design in rounds and records the resolved terms (glossary) and hard-to-reverse decisions (ADRs) in OpenViking under `viking://~/resources/domain-models/<repo-slug>/`. Manual only (`/grill-with-viking`). Requires the OpenViking MCP tools.
-- **[engineer](./plugins/engineer)**: engineering standards that hold regardless of stack. Depends on `utils`.
+- **[engineer](./plugins/engineer)**: engineering standards that hold regardless of stack.
   - `test-principles`: the standard for deciding coverage, writing, and reviewing tests — default to no new test unless guarding a consequential regression, with independent oracles and red-to-green evidence.
   - `pr-principles`: the standard for opening a PR. Title convention, branch name, and a description a reviewer can act on.
   - `pr-review-principles`: the standard for triaging the review on your own PR. Discard the automation noise, judge every finding on the code, answer before the push.
   - `thermo-nuclear-code-quality-review`: extremely strict maintainability review for abstraction quality, giant files (>1k lines), and spaghetti-condition growth; pushes for ambitious structural simplification ("code judo"). Manual only (`/thermo-nuclear-code-quality-review`). Adapted from Cursor's `cursor-team-kit` (MIT).
-  - A session-start hook that points at the test standard, and a prompt hook that names the PR, review-triage or Jira standard when a prompt calls for one.
 - **[tlc](./plugins/tlc)**: vendored skill from [tech-leads-club/agent-skills](https://github.com/tech-leads-club/agent-skills), grouped by upstream category. Third-party, not MIT. See [LICENSE](./LICENSE).
   - `development`: `tlc-spec-lean` (Plan, Build, Review).
   - The category is a folder, not a namespace. Skills are still invoked as `/tlc:<skill>`.
@@ -169,7 +168,7 @@ After editing a `.claude-plugin/plugin.json`, run `npm run sync-cursor` and `npm
 Where the hosts agree and where they differ. Every plugin here already follows this.
 
 - Hook commands are one string: `"command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/x.sh\""`. Codex ignores the `args` form.
-- The prompt text arrives as `user_prompt` on Claude Code and `prompt` on Codex. `prompt-router.sh` reads both.
+- The prompt text arrives as `user_prompt` on Claude Code and `prompt` on Codex.
 - Edits arrive as `Write` or `Edit` with `file_path` on Claude Code and OpenCode, and as `apply_patch` on Codex with the patch text under `tool_input.command`.
 - Only Claude Code sets `CLAUDE_PROJECT_DIR` for hooks. A hook that needs to behave differently elsewhere keys off that.
 - Commands are skills with `disable-model-invocation: true`. Codex dropped custom prompts, and OpenCode turns every skill into a slash command anyway.
@@ -206,8 +205,7 @@ plugins/
       jira-communication/
       unslop/
   engineer/
-    .claude-plugin/plugin.json          # depends on utils
-    hooks/                              # session-start pointer, prompt router
+    .claude-plugin/plugin.json
     skills/
       pr-principles/
       pr-review-principles/

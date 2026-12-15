@@ -103,4 +103,4 @@ When you ask about a topic not covered in Core Frameworks below, I will read the
 
 ## Scope & Limits
 
-This skill covers the book content only (1st edition, 1994; examples in C++/Smalltalk). For hands-on implementation in your codebase, combine with project-specific tools. For refactoring mechanics toward patterns, see fowler-refactoring; for module/complexity theory, see philosophy-of-software-design.
+This skill covers the book content only (1st edition, 1994; examples in C++/Smalltalk). For hands-on implementation in your codebase, combine with project-specific tools. Not for step-by-step refactoring mechanics or module-complexity theory.

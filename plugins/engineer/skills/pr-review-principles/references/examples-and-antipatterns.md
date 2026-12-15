@@ -12,7 +12,7 @@
 
 ## Examples
 
-**CodeRabbit round on a PR with CODEOWNERS.** Fetch finds 9 threads. Six are approval, coverage, and Renovate notices — discarded, never mentioned. Three survive: missing `Rule::unique` matching a sibling FormRequest (**apply**), "extract this into a service" (**disagree** — 40-line class, pattern does not exist here), and an N+1 on a 12-row page (**defer**, ticketed). Each gets `+1`/`-1`, one factual line, and a resolve. Then fix, `pest --filter=DriverStore`, commit, push. Four-line report.
+**CodeRabbit round on a PR with CODEOWNERS.** Fetch finds 9 threads. Six are approval, coverage, and Renovate notices — discarded, never mentioned. Three survive: missing `Rule::unique` matching a sibling FormRequest (**apply**), "extract this into a service" (**disagree** — 40-line class, pattern does not exist here), and an N+1 on a 12-row page (**defer**, ticketed). Apply the fix, run `pest --filter=DriverStore`, and commit; then react `+1`/`-1`, post one factual line per thread (citing the commit SHA for the fix), resolve the bot threads, and push. Four-line report.
 
 **A colleague asks a question.** `question` on line 88, no change asked. Verdict **answer**. Draft reply, get approval, post — no reaction, no resolve, no code changes. Report states exactly that.
 

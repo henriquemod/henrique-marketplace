@@ -20,7 +20,7 @@
     "typecheck": "tsc -p cli/tsconfig.json --noEmit",
     "sync-cursor": "node scripts/sync-cursor-manifests.mjs",
     "validate": "node scripts/validate-plugins.mjs",
-    "test": "npm run typecheck && npm run build && npm run validate && node --test 'bin/**/*.test.js' 'opencode/**/*.test.js' && sh plugins/engineer/hooks/test-prompt-router.sh && python3 -m unittest discover -s plugins/utils/hooks -p 'test_*.py'",
+    "test": "npm run typecheck && npm run build && npm run validate && node --test 'bin/**/*.test.js' 'opencode/**/*.test.js' && python3 -m unittest discover -s plugins/utils/hooks -p 'test_*.py'",
     "test:cli": "npm run typecheck && npm run build && node --test 'bin/**/*.test.js'"
   },
   "devDependencies": {

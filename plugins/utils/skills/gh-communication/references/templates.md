@@ -1,6 +1,6 @@
 # Templates — PR Descriptions, Issues, Review Replies
 
-Read only the matching section. Rule 0 (draft → show → confirm) applies to all.
+Read only the matching section. Follow Rule 0 in `SKILL.md` (PR creation runs directly when asked; issues, reviews, and replies to humans confirm first).
 
 ## PR descriptions
 
@@ -29,9 +29,9 @@ Only non-obvious decisions, rejected alternatives, intentional quirks, and trade
 
 ## Testing
 
-- [ ] `pnpm test` — all green
-- [ ] Added `auth.spec.ts:refresh concurrency` covering the race
-- [ ] Manually verified against staging with 20 concurrent refreshes
+- [x] `pnpm test` — all green
+- [x] Added `auth.spec.ts:refresh concurrency` covering the race
+- [ ] Manually verify against staging with 20 concurrent refreshes
 
 ## Risk
 
@@ -185,7 +185,7 @@ window? Eager refresh doubles auth traffic.
 
 - **One reply per thread** (never one omnibus comment) so threads can resolve.
 - **Link the commit** on `Done` and `Done, differently`.
-- **Never resolve someone else's thread** unless asked, or the fix is mechanical and commit-linked.
+- **Never resolve a human reviewer's thread** — leave resolution to the reviewer, even after applying their exact ask. Resolve automated bot threads before pushing.
 - **State disagreement once, plainly, offer to be overruled**, then drop it.
 - **No apologising** ("good catch, my bad"); `**Done** — a1b2c3d` is complete.
 - **Optional round summary** only above ~5 threads:

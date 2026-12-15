@@ -124,4 +124,4 @@ When you ask about a topic not covered in Core Frameworks below, I will read the
 
 ## Scope & Limits
 
-This skill covers the book content only (20th Anniversary Edition, 2019; 9 chapters, 53 topics, 100 tips). For refactoring mechanics, see the fowler-refactoring skill; for module-depth strategy, see philosophy-of-software-design; for UX questions, see design-of-everyday-things. For topics beyond this book, ask the agent directly.
+This skill covers the book content only (20th Anniversary Edition, 2019; 9 chapters, 53 topics, 100 tips). Not for step-by-step refactoring catalogs, deep module-complexity theory, or interaction UX diagnosis; for topics beyond this book, ask the agent directly.

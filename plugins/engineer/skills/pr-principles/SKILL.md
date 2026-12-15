@@ -1,6 +1,6 @@
 ---
 name: pr-principles
-description: Trigger this when user request or a task requires a pull request.
+description: Trigger this when opening, creating, or rewriting a pull request (branch name, title, or description). Not for reviewing someone else's PR or triaging review comments.
 ---
 
 <!-- argument-hint: [optional: a ticket key, or a note about what to emphasise in the description] -->
@@ -22,19 +22,22 @@ Stop only for the preflight stop conditions below.
 One call gathers most of what the rest needs:
 
 ```bash
+git status --short
+gh auth status
+gh pr view --json number,url,title 2>/dev/null || true
 gh pr list --state merged --limit 20 --json title,baseRefName
 git log --oneline -20
 git branch -r --sort=-committerdate | head -30
 ```
 
-| Condition | What happens |
-| --- | --- |
-| Uncommitted changes in the tree | **Stop.** List the files and ask what belongs in this PR. Never commit work the user has not accounted for. |
-| On the default branch with commits ahead of the base | Create the branch (naming below), move the commits onto it, continue |
-| Zero commits vs the base | **Stop.** Say there is nothing to open |
-| Branch already has an open PR | Update *that* PR's title and body. Never open a second |
-| Remote is not GitHub | Do the branch, title and body work, print all three, and say `gh` cannot open it here |
-| `gh` not authenticated | **Stop.** Say so and name the command that fixes it |
+| Condition                                            | What happens                                                                                                |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Uncommitted changes in the tree                      | **Stop.** List the files and ask what belongs in this PR. Never commit work the user has not accounted for. |
+| On the default branch with commits ahead of the base | Create the branch (naming below), move the commits onto it, continue                                        |
+| Zero commits vs the base                             | **Stop.** Say there is nothing to open                                                                      |
+| Branch already has an open PR                        | Update _that_ PR's title and body. Never open a second                                                      |
+| Remote is not GitHub                                 | Do the branch, title and body work, print all three, and say `gh` cannot open it here                       |
+| `gh` not authenticated                               | **Stop.** Say so and name the command that fixes it                                                         |
 
 **Base branch:** the most common `baseRefName` among those 20 merged PRs, falling back to the repo default (handles gitflow repos merging into `develop`). Anything the user said in the session overrides it.
 
@@ -50,11 +53,11 @@ git branch -r --sort=-committerdate | head -30
 4. **No key, no detectable shape** → Conventional Commits.
 5. **Describe this diff**, imperative and specific — not the parent ticket's summary.
 
-| Situation | Title |
-| --- | --- |
-| Key, no enforced shape | `[DEVX-123] - Restore the bulk-approve action on the drivers list` |
-| Key, enforced Conventional Commits | `feat(drivers): [DEVX-123] restore the bulk-approve action` |
-| No key | `feat(drivers): restore the bulk-approve action` |
+| Situation                          | Title                                                              |
+| ---------------------------------- | ------------------------------------------------------------------ |
+| Key, no enforced shape             | `[DEVX-123] - Restore the bulk-approve action on the drivers list` |
+| Key, enforced Conventional Commits | `feat(drivers): [DEVX-123] restore the bulk-approve action`        |
+| No key                             | `feat(drivers): restore the bulk-approve action`                   |
 
 **Banned outright:** `Fix bug`, `Fix build`, `Updates`, `Improvements`, `Refactor`, `Changes`, `Phase 1`, `WIP`, `as discussed`, bare ticket keys, or vague categories like `Fix drivers page` that need the diff to make sense.
 
@@ -91,22 +94,20 @@ docs/PULL_REQUEST_TEMPLATE.md
 
 Fill every section it defines. **Add none of your own, drop none of theirs.** If you cannot fill a section honestly, say so in one line — never delete or pad it.
 
-No template in the repo → invoke `Skill(utils:gh-communication)` and use its PR-description template.
+No template in the repo: use short headings covering what changed, why, non-obvious decisions or shortcomings, and verification.
 
 ### What goes in it
 
-- **The diff decides *what*. The session and the ticket decide *why*.** Write nothing neither source supports. Never describe the intended change over the shipped change.
+- **The diff decides _what_. The session and the ticket decide _why_.** Write nothing neither source supports. Never describe the intended change over the shipped change.
 - **Self-contained.** State the problem in 1–2 sentences even when linking a ticket; never leave a ticket link as the whole body.
 - **Say the shortcomings.** What the approach gives up, what was left for later, what looks odd on purpose (the one thing a reviewer cannot reconstruct from the diff).
-- **Verification: only what actually ran**, with the command. Nothing ran → one line: *"Not verified: no tests run against this change."* **Never fabricate a check, and never tick a box you did not earn.**
+- **Verification: only what actually ran**, with the command. Nothing ran → one line: _"Not verified: no tests run against this change."_ **Never fabricate a check, and never tick a box you did not earn.**
 
 ### Length
 
 Under 200 words is normal. Between 200 and 400, every extra paragraph must carry something the diff cannot show. Past 400 words, name the reason — a migration, a contract change, an architectural decision — or cut. This ceiling applies inside repo templates too.
 
 ### Prose
-
-Invoke `avoid-ai-writing` and `writing-clearly-and-concisely` when available. Rules that hold regardless:
 
 - **No emoji.** Anywhere.
 - **Never restate the diff.**
