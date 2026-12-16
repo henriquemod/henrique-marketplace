@@ -2,13 +2,22 @@ MIT License
 
 Copyright (c) 2026 Henrique Souza
 
-This license covers the contents of this repository EXCEPT for
-`plugins/tlc/skills/`, which holds third-party work vendored unmodified from
-https://github.com/tech-leads-club/agent-skills. Those skills do not share a
-single license: some are CC-BY-4.0, some are MIT, and some declare nothing at
-all upstream. `plugins/tlc/vendored.json` records the license and author of
-each one as its own field, and a `null` license there means the upstream skill
-states none — not that this repository grants one.
+This license covers the contents of this repository EXCEPT for the following
+vendored third-party directories, which remain under their respective upstream
+licenses:
+
+- `plugins/tlc/skills/`: third-party work vendored unmodified from
+  https://github.com/tech-leads-club/agent-skills. Those skills do not share a
+  single license: some are CC-BY-4.0, some are MIT, and some declare nothing at
+  all upstream. `plugins/tlc/vendored.json` records the license and author of
+  each one as its own field, and a `null` license there means the upstream skill
+  states none — not that this repository grants one.
+- `plugins/utils/skills/archify/`: third-party work vendored unmodified from
+  https://github.com/tt-a1i/archify under the Apache License 2.0 and its bundled
+  component notices (`LICENSE`, `LICENSE-MIT`, `NOTICE`,
+  `THIRD_PARTY_NOTICES.md`, and per-component notices inside the skill tree).
+  Upstream tag, commit SHA, and checksum are pinned in
+  `plugins/utils/vendored.json`.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
