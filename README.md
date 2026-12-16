@@ -20,7 +20,7 @@ Or run common commands directly without entering the wizard:
 # Install all 4 plugins into every detected native host
 npx github:henriquemod/henrique-marketplace install --all
 
-# Install all 37 skills (including knowledgebase & tlc) into specific harnesses
+# Install all 38 skills (including knowledgebase & tlc) into specific harnesses
 npx github:henriquemod/henrique-marketplace install --all-skills --agent cursor,claude-code --global
 
 # Install every skill from a plugin or category
@@ -45,7 +45,7 @@ Host-specific notes:
 
 Running `hp` (or `hp install`) in a terminal opens an interactive Ink TUI where you can:
 
-1. **Install individual skills** — browse all **37 skills** segregated by **plugin tabs** (`1-5` / `[` `]`: `All`, `knowledgebase`, `utils`, `engineer`, `tlc`) and **collapsible categories** (e.g. `knowledgebase / software-design`, `tlc / development`), live `/` search, `e` expand/collapse all, `space` to toggle a skill or an entire category, `ctrl+a` to select all skills in view, side detail panel with `SKILL.md` preview, harness picker, Global vs Local scope, and Copy vs Symlink.
+1. **Install individual skills** — browse all **38 skills** segregated by **plugin tabs** (`1-5` / `[` `]`: `All`, `knowledgebase`, `utils`, `engineer`, `tlc`) and **collapsible categories** (e.g. `knowledgebase / software-design`, `tlc / development`), live `/` search, `e` expand/collapse all, `space` to toggle a skill or an entire category, `ctrl+a` to select all skills in view, side detail panel with `SKILL.md` preview, harness picker, Global vs Local scope, and Copy vs Symlink.
 2. **Install full plugins** — install plugin bundles (`knowledgebase`, `utils`, `engineer`, `tlc` — skills + hooks) with automatic dependency resolution.
 3. **Sync & update** — pull the managed clone and update outdated plugins (by `plugin.json` version) and outdated skills (by SHA-256 content hash in `.agents/.hp-lock.json`).
 4. **Remove** — uninstall plugins or individual skills cleanly from chosen harnesses.
@@ -112,7 +112,7 @@ You can also install directly through a host's native marketplace CLI:
 - **Codex:** `codex plugin marketplace add https://github.com/henriquemod/henrique-marketplace.git` then `codex plugin add <plugin>@henrique-plugins`
 - **Cursor:** add `https://github.com/henriquemod/henrique-marketplace` in Cursor, then `/add-plugin <name>`
 - **Antigravity (`agy`):** `hp install --host agy` (writes absolute skill directories to `~/.gemini/config/skills.json` so both terminal `agy` and T3 Code load them)
-- **`npx skills`:** if you prefer Vercel's generic CLI, pass `--full-depth` so it also discovers the nested `knowledgebase` and `tlc` categories (`npx skills add henriquemod/henrique-marketplace --full-depth --list`). Without `--full-depth`, `npx skills` only sees the 15 top-level skills and skips hooks/plugins.
+- **`npx skills`:** if you prefer Vercel's generic CLI, pass `--full-depth` so it also discovers the nested `knowledgebase` and `tlc` categories (`npx skills add henriquemod/henrique-marketplace --full-depth --list`). Without `--full-depth`, `npx skills` only sees the 16 top-level skills and skips hooks/plugins.
 
 ## Using the skills
 
@@ -154,6 +154,7 @@ After editing a `.claude-plugin/plugin.json`, run `npm run sync-cursor` and `npm
   - `grill-with-viking`: grills you about a plan or design in rounds and records the resolved terms (glossary) and hard-to-reverse decisions (ADRs) in OpenViking under `viking://~/resources/domain-models/<repo-slug>/`. Manual only (`/grill-with-viking`). Requires the OpenViking MCP tools.
   - `verify-this`: proves or disproves a bug fix, behavior, or performance/memory claim with repeatable before/after evidence and a `VERIFIED` / `NOT VERIFIED` / `INCONCLUSIVE` verdict.
   - `council`: runs three parallel read-only flagship model delegates from different providers to audit or score a review across rounds and summarizes the results table in the thread and PR description.
+  - `browsing`: picks the right browser surface when a page must be seen or interacted with — the harness built-in browser first, then browser MCPs/extensions, then the native OS browser — and never substitutes `curl` or headless scripts.
 - **[engineer](./plugins/engineer)**: engineering standards that hold regardless of stack.
   - `babysit-pr`: monitors a pull request through review and CI using `watch_pull_request` (in T3 Code) or the bundled `scripts/pr-wait` watcher, handling bot reviews, checks, and base-branch drift without polling loops.
   - `test-principles`: the standard for deciding coverage, writing, and reviewing tests — default to no new test unless guarding a consequential regression, with independent oracles and red-to-green evidence.
@@ -204,6 +205,7 @@ plugins/
     .claude-plugin/plugin.json
     hooks/                              # Jev commit attribution guard
     skills/
+      browsing/
       council/
       gh-communication/
       grill-with-viking/
