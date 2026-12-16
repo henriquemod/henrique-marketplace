@@ -86,6 +86,16 @@ export interface MarketplaceCatalog {
 }
 
 export type InstallMethod = "copy" | "symlink";
+export type InstallScope = "global" | "local";
+
+export interface UserPreferences {
+  version: number;
+  skillAgents?: AgentId[];
+  pluginAgents?: AgentId[];
+  installScope?: InstallScope;
+  installMethod?: InstallMethod;
+  updatedAt?: string;
+}
 
 export interface SkillLockEntry {
   name: string;

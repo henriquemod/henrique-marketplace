@@ -1,4 +1,5 @@
 import { Box, Text, useStdout } from "ink";
+import { useMemo } from "react";
 
 import { AGENT_DEFINITIONS, detectInstalledAgents, detectNativePluginHosts } from "../../core/harnesses";
 import { AGENT_IDS, type AgentId, type MarketplaceCatalog } from "../../core/types";
@@ -9,32 +10,39 @@ import { colors, symbols } from "../theme";
 interface AgentSelectorProps {
   catalog: MarketplaceCatalog;
   mode: "skill" | "plugin";
+  savedAgents?: AgentId[];
   initialSelected?: AgentId[];
   onSubmit: (agents: AgentId[]) => void;
   onBack: () => void;
 }
 
-export function AgentSelector({ catalog, mode, initialSelected, onSubmit, onBack }: AgentSelectorProps) {
+export function AgentSelector({
+  catalog,
+  mode,
+  savedAgents,
+  initialSelected,
+  onSubmit,
+  onBack,
+}: AgentSelectorProps) {
   const { stdout } = useStdout();
   const rows = stdout?.rows ?? 36;
   const limit = Math.max(6, rows - 16);
 
-  const detected = detectInstalledAgents();
-  const detectedSet = new Set(detected);
-  const nativeClis = new Set<AgentId>(detectNativePluginHosts());
+  const detected = useMemo(() => detectInstalledAgents(), []);
+  const detectedSet = useMemo(() => new Set(detected), [detected]);
+  const nativeClis = useMemo<AgentId[]>(() => [...detectNativePluginHosts()], []);
 
+  const remembered = savedAgents && savedAgents.length > 0 ? savedAgents : undefined;
+  const detectedDefaults = mode === "plugin" ? nativeClis : detected;
   const defaultSelected =
-    initialSelected && initialSelected.length > 0
-      ? initialSelected
-      : mode === "plugin"
-        ? (Array.from(nativeClis) as AgentId[])
-        : detected;
+    initialSelected && initialSelected.length > 0 ? initialSelected : (remembered ?? detectedDefaults);
+  const savedSet = new Set(remembered ?? []);
 
-  // Sort detected harnesses first so the user's own tools are right at the top
+  // Sort preferred harnesses first, then detected harnesses, so the user's active tools stay at the top
   const orderedIds = [...AGENT_IDS].sort((a, b) => {
-    const aDet = detectedSet.has(a) ? 0 : 1;
-    const bDet = detectedSet.has(b) ? 0 : 1;
-    if (aDet !== bDet) return aDet - bDet;
+    const aRank = savedSet.has(a) ? 0 : detectedSet.has(a) ? 1 : 2;
+    const bRank = savedSet.has(b) ? 0 : detectedSet.has(b) ? 1 : 2;
+    if (aRank !== bRank) return aRank - bRank;
     return AGENT_IDS.indexOf(a) - AGENT_IDS.indexOf(b);
   });
 
@@ -57,6 +65,12 @@ export function AgentSelector({ catalog, mode, initialSelected, onSubmit, onBack
     };
   });
 
+  const subtitle = remembered
+    ? `Remembered ${remembered.length} preferred harness(es) ${symbols.dot} ${detected.length} detected on this machine`
+    : mode === "plugin"
+      ? `${nativeClis.length} native plugin host(s) detected (pre-selected ${symbols.dot} remembered next time)`
+      : `${detected.length} detected on this machine (pre-selected ${symbols.dot} remembered next time)`;
+
   return (
     <Box flexDirection="column">
       <Header catalog={catalog} detectedCount={detected.length} subtitle="Select target harnesses" />
@@ -64,13 +78,13 @@ export function AgentSelector({ catalog, mode, initialSelected, onSubmit, onBack
         <Text bold color={colors.primary}>
           {symbols.diamond} Which harnesses should receive the {mode === "plugin" ? "plugins" : "skills"}?
         </Text>
-        <Text color={colors.dim}>
-          {detected.length} detected on this machine (pre-selected)
-        </Text>
+        <Text color={colors.dim}>{subtitle}</Text>
       </Box>
       <MultiSelectList
         items={items}
         initialSelected={defaultSelected}
+        resetValues={detectedDefaults}
+        resetLabel="detected"
         onSubmit={onSubmit}
         onCancel={onBack}
         limit={limit}

@@ -2,7 +2,7 @@ import { Command } from "commander";
 import { render } from "ink";
 import React from "react";
 
-import { runCliAudit, runCliInstall, runCliList, runCliRemove, runCliStatus, runCliSync } from "./commands/cli";
+import { runCliAudit, runCliInstall, runCliList, runCliPrefs, runCliRemove, runCliStatus, runCliSync } from "./commands/cli";
 import { bootstrapIfNpx } from "./core/bootstrap";
 import { loadCatalog } from "./core/catalog";
 import { App, type AppInitialScreen } from "./tui/App";
@@ -157,6 +157,19 @@ function main(): void {
     .option("--json", "Output JSON", false)
     .action((options) => {
       runCliAudit(catalog, options);
+    });
+
+  program
+    .command("prefs")
+    .alias("preferences")
+    .description("View, set, or reset remembered harness and install preferences")
+    .option("--skill-agents <agents...>", "Save default target harnesses for skill installs")
+    .option("--plugin-agents <agents...>", "Save default target harnesses for plugin installs")
+    .option("--reset", "Clear all saved preferences (reverts to auto-detected harnesses)", false)
+    .option("--path", "Show preferences file path", false)
+    .option("--json", "Output JSON", false)
+    .action((options) => {
+      runCliPrefs(catalog, options);
     });
 
   program.parse(process.argv);

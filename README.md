@@ -88,6 +88,8 @@ hp list --json            # machine-readable catalog
 hp status                 # versions, skill hash drift, and duplicate warnings
 hp status --json
 hp audit -n 20            # recent install / update / remove audit log
+hp prefs                  # view or manage remembered harnesses (~/.config/henrique-plugins/preferences.json)
+hp prefs --reset          # revert to auto-detected harnesses
 ```
 
 Remove a plugin or skill:

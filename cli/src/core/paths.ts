@@ -60,6 +60,11 @@ export function getAuditLogPath(marketplaceName: string): string {
   return path.join(base, marketplaceName, "audit.jsonl");
 }
 
+export function getPreferencesPath(marketplaceName: string): string {
+  const base = process.env.XDG_CONFIG_HOME || path.join(getHomeDir(), ".config");
+  return path.join(base, marketplaceName, "preferences.json");
+}
+
 export function findProjectRoot(startDir = process.cwd()): string {
   let dir = path.resolve(startDir);
   const home = path.resolve(getHomeDir());

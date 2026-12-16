@@ -6,6 +6,7 @@ import { linkSelf } from "../core/bootstrap";
 import { detectInstalledAgents } from "../core/harnesses";
 import { scanInstalledSkills } from "../core/lockfile";
 import { installPluginsForHosts } from "../core/plugin-installer";
+import { readPreferences, tryUpdatePreferences, type PreferencesPatch } from "../core/preferences";
 import { installSkills } from "../core/skill-installer";
 import type { AgentId, MarketplaceCatalog, SkillInfo, SkillOperationResult } from "../core/types";
 import { Header } from "./components/Header";
@@ -54,11 +55,18 @@ export function App({ catalog, initialScreen = "home" }: AppProps) {
   const [screen, setScreen] = useState<Screen>(() => mapInitial(initialScreen));
   const [selectedSkills, setSelectedSkills] = useState<SkillInfo[]>([]);
   const [selectedPlugins, setSelectedPlugins] = useState<string[]>([]);
-  const [selectedAgents, setSelectedAgents] = useState<AgentId[]>([]);
+  const [selectedSkillAgents, setSelectedSkillAgents] = useState<AgentId[]>([]);
+  const [selectedPluginAgents, setSelectedPluginAgents] = useState<AgentId[]>([]);
   const [skillResults, setSkillResults] = useState<SkillOperationResult[]>([]);
   const [pluginLogs, setPluginLogs] = useState<string[]>([]);
 
   const detectedAgents = useMemo(() => detectInstalledAgents(), []);
+  const [prefs, setPrefs] = useState(() => readPreferences(catalog.name));
+
+  const persistPrefs = (patch: PreferencesPatch) => {
+    const updated = tryUpdatePreferences(catalog.name, patch);
+    if (updated) setPrefs(updated);
+  };
 
   const installedMap = useMemo(() => {
     const known = new Set(Object.keys(catalog.skills));
@@ -76,18 +84,27 @@ export function App({ catalog, initialScreen = "home" }: AppProps) {
   const goHome = () => setScreen("home");
 
   const handleAction = (action: MainAction) => {
-    if (action === "install-skills") setScreen("skill-browse");
-    else if (action === "install-plugins") setScreen("plugin-browse");
-    else if (action === "sync") setScreen("sync");
+    if (action === "install-skills") {
+      setSelectedSkillAgents([]);
+      setScreen("skill-browse");
+    } else if (action === "install-plugins") {
+      setSelectedPluginAgents([]);
+      setScreen("plugin-browse");
+    } else if (action === "sync") setScreen("sync");
     else if (action === "remove") setScreen("remove");
     else if (action === "status") setScreen("status");
   };
 
   const runSkillInstall = (config: InstallConfigResult) => {
+    persistPrefs({
+      skillAgents: selectedSkillAgents,
+      installScope: config.global ? "global" : "local",
+      installMethod: config.method,
+    });
     setScreen("skill-running");
     setTimeout(() => {
       const results = installSkills(catalog, selectedSkills, {
-        agents: selectedAgents,
+        agents: selectedSkillAgents,
         method: config.method,
         global: config.global,
       });
@@ -98,7 +115,8 @@ export function App({ catalog, initialScreen = "home" }: AppProps) {
   };
 
   const runPluginInstall = (agents: AgentId[]) => {
-    setSelectedAgents(agents);
+    persistPrefs({ pluginAgents: agents });
+    setSelectedPluginAgents(agents);
     setScreen("plugin-running");
     setTimeout(() => {
       const logs: string[] = [];
@@ -140,9 +158,10 @@ export function App({ catalog, initialScreen = "home" }: AppProps) {
         <AgentSelector
           catalog={catalog}
           mode="skill"
-          initialSelected={selectedAgents}
+          savedAgents={prefs.skillAgents}
+          initialSelected={selectedSkillAgents}
           onSubmit={(agents) => {
-            setSelectedAgents(agents);
+            setSelectedSkillAgents(agents);
             setScreen("skill-config");
           }}
           onBack={() => setScreen("skill-browse")}
@@ -153,7 +172,9 @@ export function App({ catalog, initialScreen = "home" }: AppProps) {
         <InstallConfig
           catalog={catalog}
           skillCount={selectedSkills.length}
-          agentCount={selectedAgents.length}
+          agentCount={selectedSkillAgents.length}
+          initialScope={prefs.installScope}
+          initialMethod={prefs.installMethod}
           onConfirm={runSkillInstall}
           onBack={() => setScreen("skill-agents")}
         />
@@ -163,7 +184,7 @@ export function App({ catalog, initialScreen = "home" }: AppProps) {
         <Box flexDirection="column">
           <Header catalog={catalog} subtitle="Installing skills" />
           <Text color={colors.primary}>
-            <Spinner type="dots" /> Installing {selectedSkills.length} skill(s) to {selectedAgents.length} harness(es)...
+            <Spinner type="dots" /> Installing {selectedSkills.length} skill(s) to {selectedSkillAgents.length} harness(es)...
           </Text>
         </Box>
       ) : null}
@@ -193,7 +214,8 @@ export function App({ catalog, initialScreen = "home" }: AppProps) {
         <AgentSelector
           catalog={catalog}
           mode="plugin"
-          initialSelected={selectedAgents}
+          savedAgents={prefs.pluginAgents}
+          initialSelected={selectedPluginAgents}
           onSubmit={runPluginInstall}
           onBack={() => setScreen("plugin-browse")}
         />
@@ -203,7 +225,7 @@ export function App({ catalog, initialScreen = "home" }: AppProps) {
         <Box flexDirection="column">
           <Header catalog={catalog} subtitle="Installing plugins" />
           <Text color={colors.primary}>
-            <Spinner type="dots" /> Installing {selectedPlugins.length} plugin(s) to {selectedAgents.length} harness(es)...
+            <Spinner type="dots" /> Installing {selectedPlugins.length} plugin(s) to {selectedPluginAgents.length} harness(es)...
           </Text>
         </Box>
       ) : null}
@@ -214,7 +236,7 @@ export function App({ catalog, initialScreen = "home" }: AppProps) {
           title="Plugin Installation Complete"
           logs={pluginLogs}
           notes={
-            selectedAgents.includes("codex")
+            selectedPluginAgents.includes("codex")
               ? ["Codex: open codex, run /hooks and trust the henrique-plugins entries."]
               : undefined
           }

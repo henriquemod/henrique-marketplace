@@ -751,3 +751,93 @@ test("npx bootstrap and hp sync self-heal a dirty managed clone when upstream de
   assert.equal(readFileSync(path.join(managedClone, "marker.txt"), "utf8"), "v3\n");
   assert.equal(existsSync(path.join(managedClone, "stray-root.txt")), false);
 });
+
+test("saved harness preferences persist across runs, scope CLI installs, survive one-off --agent overrides, and reset cleanly", () => {
+  const { hp, project, tmp, calls, skills, piSettings } = makeFixture();
+
+  // Preferences file lives under XDG_CONFIG_HOME/henrique-plugins/preferences.json
+  const pathRes = hp("prefs", "--path");
+  assert.equal(pathRes.status, 0, pathRes.stderr);
+  const prefsPath = pathRes.stdout.trim();
+  assert.equal(prefsPath, path.join(tmp, "config", "henrique-plugins", "preferences.json"));
+
+  // Save skill harness preferences (cursor + claude-code alias) and plugin harness preferences (pi + opencode)
+  const setSkill = hp("prefs", "--skill-agents", "cursor,claude-code");
+  assert.equal(setSkill.status, 0, setSkill.stderr);
+  const setPlugin = hp("prefs", "--plugin-agents", "pi,opencode");
+  assert.equal(setPlugin.status, 0, setPlugin.stderr);
+
+  // Verify persisted on disk and readable in a fresh process
+  const saved = JSON.parse(hp("prefs", "--json").stdout);
+  assert.deepEqual(saved.skillAgents, ["cursor", "claude"]);
+  assert.deepEqual(saved.pluginAgents, ["pi", "opencode"]);
+
+  // Skill install without --agent uses ONLY saved skillAgents, NOT all detected harnesses (codex/opencode/pi/agy are stubbed on PATH)
+  const skillInstall = hp("install", "--skill", "tlc-spec-lean");
+  assert.equal(skillInstall.status, 0, skillInstall.stderr);
+  assert.equal(existsSync(path.join(project, ".cursor", "skills", "tlc-spec-lean", "SKILL.md")), true);
+  assert.equal(existsSync(path.join(project, ".claude", "skills", "tlc-spec-lean", "SKILL.md")), true);
+  assert.equal(existsSync(path.join(project, ".codex", "skills", "tlc-spec-lean", "SKILL.md")), false);
+  assert.equal(existsSync(path.join(project, ".opencode", "skills", "tlc-spec-lean", "SKILL.md")), false);
+
+  // Explicit --agent override targets only windsurf and does NOT overwrite saved skillAgents
+  const overrideInstall = hp("install", "--skill", "unslop", "--agent", "windsurf");
+  assert.equal(overrideInstall.status, 0, overrideInstall.stderr);
+  assert.equal(existsSync(path.join(project, ".windsurf", "skills", "unslop", "SKILL.md")), true);
+  assert.equal(existsSync(path.join(project, ".cursor", "skills", "unslop", "SKILL.md")), false);
+  assert.deepEqual(JSON.parse(hp("prefs", "--json").stdout).skillAgents, ["cursor", "claude"]);
+
+  // Plugin install without --host uses ONLY saved pluginAgents (pi + opencode), NOT claude/codex/agy
+  const pluginInstall = hp("install", "engineer");
+  assert.equal(pluginInstall.status, 0, pluginInstall.stderr);
+  assert.equal(realpathSync(path.join(skills, "engineer")), path.join(ROOT, "plugins", "engineer"));
+  assert.deepEqual(JSON.parse(readFileSync(piSettings, "utf8")).skills, [
+    path.join(tmp, "home", ".local", "share", "henrique-plugins", "plugins", "engineer"),
+  ]);
+  const externalCalls = existsSync(calls) ? readFileSync(calls, "utf8") : "";
+  assert.doesNotMatch(externalCalls, /^claude plugin install /m);
+  assert.doesNotMatch(externalCalls, /^codex plugin add /m);
+
+  // Corrupt or unknown agent entries degrade gracefully without crashing
+  writeFileSync(
+    prefsPath,
+    JSON.stringify({ version: 1, skillAgents: ["unknown-harness", "cursor", "cursor"] }),
+    "utf8",
+  );
+  assert.deepEqual(JSON.parse(hp("prefs", "--json").stdout).skillAgents, ["cursor"]);
+
+  writeFileSync(prefsPath, "{not valid json", "utf8");
+  const corruptRes = hp("prefs", "--json");
+  assert.equal(corruptRes.status, 0, corruptRes.stderr);
+  assert.equal(JSON.parse(corruptRes.stdout).skillAgents, undefined);
+
+  // Invalid --reset + --skill-agents fails before wiping existing preferences
+  hp("prefs", "--skill-agents", "cursor", "--plugin-agents", "pi");
+  const badReset = hp("prefs", "--reset", "--skill-agents", "cursor,bogus-harness");
+  assert.notEqual(badReset.status, 0);
+  assert.match(badReset.stderr, /unknown host\/agent bogus-harness/);
+  const intactAfterBadReset = JSON.parse(hp("prefs", "--json").stdout);
+  assert.deepEqual(intactAfterBadReset.skillAgents, ["cursor"]);
+  assert.deepEqual(intactAfterBadReset.pluginAgents, ["pi"]);
+
+  // Empty flag values fail instead of silently succeeding as a no-op
+  const emptySkill = hp("prefs", "--skill-agents", "");
+  assert.notEqual(emptySkill.status, 0);
+  assert.match(emptySkill.stderr, /--skill-agents requires at least one harness name/);
+  const emptyPlugin = hp("prefs", "--plugin-agents", ",");
+  assert.notEqual(emptyPlugin.status, 0);
+  assert.match(emptyPlugin.stderr, /--plugin-agents requires at least one harness name/);
+
+  // Valid --reset + --skill-agents atomically replaces prior keys
+  const atomicReplace = hp("prefs", "--reset", "--skill-agents", "windsurf", "--json");
+  assert.equal(atomicReplace.status, 0, atomicReplace.stderr);
+  const replaced = JSON.parse(atomicReplace.stdout);
+  assert.deepEqual(replaced.skillAgents, ["windsurf"]);
+  assert.equal(replaced.pluginAgents, undefined);
+
+  // Reset clears saved preferences
+  const resetRes = hp("prefs", "--reset");
+  assert.equal(resetRes.status, 0, resetRes.stderr);
+  assert.equal(existsSync(prefsPath), false);
+  assert.equal(JSON.parse(hp("prefs", "--json").stdout).skillAgents, undefined);
+});

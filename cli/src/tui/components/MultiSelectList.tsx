@@ -15,6 +15,8 @@ export interface MultiSelectItem<T extends string> {
 interface MultiSelectListProps<T extends string> {
   items: MultiSelectItem<T>[];
   initialSelected?: T[];
+  resetValues?: T[];
+  resetLabel?: string;
   onSubmit: (values: T[]) => void;
   onCancel?: () => void;
   onChange?: (values: T[]) => void;
@@ -25,6 +27,8 @@ interface MultiSelectListProps<T extends string> {
 export function MultiSelectList<T extends string>({
   items,
   initialSelected = [],
+  resetValues,
+  resetLabel = "reset",
   onSubmit,
   onCancel,
   onChange,
@@ -66,6 +70,9 @@ export function MultiSelectList<T extends string>({
       const next = selected.size === items.length ? new Set<T>() : new Set(items.map((i) => i.value));
       setWarn(false);
       emitChange(next);
+    } else if (input === "r" && resetValues && resetValues.length > 0) {
+      setWarn(false);
+      emitChange(new Set(resetValues));
     } else if (key.return) {
       if (selected.size === 0) {
         setWarn(true);
@@ -111,6 +118,7 @@ export function MultiSelectList<T extends string>({
           { key: "↑/↓", label: "move" },
           { key: "space", label: "toggle" },
           { key: "ctrl+a", label: "all" },
+          ...(resetValues && resetValues.length > 0 ? [{ key: "r", label: resetLabel }] : []),
           { key: "enter", label: "confirm", color: colors.success },
           ...(onCancel ? [{ key: "esc", label: "back", color: colors.warning }] : []),
         ]}

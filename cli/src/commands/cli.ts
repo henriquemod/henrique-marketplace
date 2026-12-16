@@ -8,7 +8,14 @@ import {
   isNativePluginHost,
   parseAgentList,
 } from "../core/harnesses";
-import { getAuditLogPath } from "../core/paths";
+import { getAuditLogPath, getPreferencesPath } from "../core/paths";
+import {
+  readPreferences,
+  replacePreferences,
+  resetPreferences,
+  updatePreferences,
+  type PreferencesPatch,
+} from "../core/preferences";
 import {
   createNativeHosts,
   filterKnownPlugins,
@@ -22,7 +29,14 @@ import {
   removeSkills,
   updateInstalledSkills,
 } from "../core/skill-installer";
-import type { AgentId, InstallMethod, MarketplaceCatalog, NativePluginHostId, SkillInfo } from "../core/types";
+import type {
+  AgentId,
+  InstallMethod,
+  MarketplaceCatalog,
+  NativePluginHostId,
+  SkillInfo,
+  UserPreferences,
+} from "../core/types";
 
 const log = (line: string) => console.log(line);
 
@@ -87,6 +101,14 @@ function resolveCategories(catalog: MarketplaceCatalog, categories: string[]): S
   return out;
 }
 
+function resolveTargetAgents(marketplaceName: string, mode: "skill" | "plugin", rawAgents: string[]): AgentId[] {
+  if (rawAgents.length > 0) return parseAgentList(rawAgents);
+  const prefs = readPreferences(marketplaceName);
+  const saved = mode === "plugin" ? prefs.pluginAgents : prefs.skillAgents;
+  if (saved && saved.length > 0) return saved;
+  return mode === "plugin" ? detectNativePluginHosts() : detectInstalledAgents();
+}
+
 export interface CliInstallOptions {
   skill?: string[];
   category?: string[];
@@ -112,7 +134,7 @@ export function runCliInstall(catalog: MarketplaceCatalog, plugins: string[], op
     for (const s of resolveSkills(catalog, skillNames)) collected.set(s.name, s);
     for (const s of resolveCategories(catalog, categoryNames)) collected.set(s.name, s);
     const skills = Array.from(collected.values());
-    const agents: AgentId[] = rawAgents.length > 0 ? parseAgentList(rawAgents) : detectInstalledAgents();
+    const agents = resolveTargetAgents(catalog.name, "skill", rawAgents);
     if (agents.length === 0) {
       throw new Error("no harnesses detected; specify target harnesses with --agent <name> (e.g. --agent cursor,claude)");
     }
@@ -142,7 +164,7 @@ export function runCliInstall(catalog: MarketplaceCatalog, plugins: string[], op
 
   // Plugin install mode
   const pluginNames = plugins.length > 0 ? resolvePlugins(catalog, plugins) : Object.keys(catalog.plugins);
-  const targetHosts: AgentId[] = rawAgents.length > 0 ? parseAgentList(rawAgents) : detectNativePluginHosts();
+  const targetHosts = resolveTargetAgents(catalog.name, "plugin", rawAgents);
   if (targetHosts.length === 0) {
     throw new Error("no plugin hosts found on PATH; pass --host <claude,codex,opencode,pi,agy,cursor,...>");
   }
@@ -485,4 +507,70 @@ export function runCliAudit(catalog: MarketplaceCatalog, opts: { limit?: string;
     const ok = e.success ? "ok" : "FAIL";
     log(`${e.timestamp}  ${ok.padEnd(4)}  ${e.action.padEnd(6)}  ${e.kind.padEnd(6)}  ${e.target}  [${e.agents.join(", ")}] (${e.scope})`);
   }
+}
+
+export interface CliPrefsOptions {
+  skillAgents?: string[];
+  pluginAgents?: string[];
+  reset?: boolean;
+  path?: boolean;
+  json?: boolean;
+}
+
+export function runCliPrefs(catalog: MarketplaceCatalog, opts: CliPrefsOptions): void {
+  const prefsPath = getPreferencesPath(catalog.name);
+  if (opts.path) {
+    log(prefsPath);
+    return;
+  }
+
+  const patch: PreferencesPatch = {};
+  if (opts.skillAgents !== undefined) {
+    const raw = splitList(opts.skillAgents);
+    if (raw.length === 0) {
+      throw new Error("--skill-agents requires at least one harness name");
+    }
+    patch.skillAgents = parseAgentList(raw);
+  }
+  if (opts.pluginAgents !== undefined) {
+    const raw = splitList(opts.pluginAgents);
+    if (raw.length === 0) {
+      throw new Error("--plugin-agents requires at least one harness name");
+    }
+    patch.pluginAgents = parseAgentList(raw);
+  }
+  const hasUpdates = patch.skillAgents !== undefined || patch.pluginAgents !== undefined;
+
+  let prefs: UserPreferences;
+  if (opts.reset && hasUpdates) {
+    prefs = replacePreferences(catalog.name, patch);
+  } else if (opts.reset) {
+    resetPreferences(catalog.name);
+    if (!opts.json) {
+      log("Cleared saved preferences (back to auto-detected harnesses).");
+      return;
+    }
+    prefs = readPreferences(catalog.name);
+  } else if (hasUpdates) {
+    prefs = updatePreferences(catalog.name, patch);
+  } else {
+    prefs = readPreferences(catalog.name);
+  }
+  if (opts.json) {
+    log(JSON.stringify(prefs, null, 2));
+    return;
+  }
+
+  const hasAny = Boolean(prefs.skillAgents || prefs.pluginAgents || prefs.installScope || prefs.installMethod);
+  if (!hasAny) {
+    log("No saved preferences yet (using auto-detected harnesses).");
+    log(`Path: ${prefsPath}`);
+    return;
+  }
+
+  if (prefs.skillAgents) log(`skill harnesses:  ${prefs.skillAgents.join(", ")}`);
+  if (prefs.pluginAgents) log(`plugin harnesses: ${prefs.pluginAgents.join(", ")}`);
+  if (prefs.installScope) log(`install scope:    ${prefs.installScope}`);
+  if (prefs.installMethod) log(`install method:   ${prefs.installMethod}`);
+  log(`path:             ${prefsPath}`);
 }
