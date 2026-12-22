@@ -1,7 +1,7 @@
 {
   "name": "utils",
-  "version": "0.25.0",
-  "description": "Utility skills for GitHub/Jira communication, plan grilling, prose cleanup (unslop), before/after claim verification (verify-this), multi-model council reviews (council), browser surface selection (browsing), interactive diagrams and explainers (archify), and a Jev-powered commit attribution guard",
+  "version": "0.26.0",
+  "description": "Utility skills for GitHub/Jira communication, plan grilling, prose cleanup (unslop), before/after claim verification (verify-this), forensic evidence collection (csi), multi-model council reviews (council), browser surface selection (browsing), interactive diagrams and explainers (archify), and a Jev-powered commit attribution guard",
   "skills": [
     "./skills"
   ],

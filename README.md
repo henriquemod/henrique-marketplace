@@ -155,6 +155,7 @@ After editing a `.claude-plugin/plugin.json`, run `npm run sync-cursor` and `npm
   - `grilling`: interviews you relentlessly about a plan or design, one question at a time, until every decision is resolved.
   - `grill-with-viking`: grills you about a plan or design in rounds and records the resolved terms (glossary) and hard-to-reverse decisions (ADRs) in OpenViking under `viking://~/resources/domain-models/<repo-slug>/`. Manual only (`/grill-with-viking`). Requires the OpenViking MCP tools.
   - `verify-this`: proves or disproves a bug fix, behavior, or performance/memory claim with repeatable before/after evidence and a `VERIFIED` / `NOT VERIFIED` / `INCONCLUSIVE` verdict.
+  - `csi`: investigates engineering claims, PR review comments, discrepancies, and technical questions with domain-matched proof (screenshots for UI, logs/tables/numbers for backend, before/after comparisons for regressions or performance) before answering, contesting, or deferring.
   - `council`: runs three parallel read-only flagship model delegates from different providers to audit or score a review across rounds and summarizes the results table in the thread and PR description.
   - `browsing`: routes browser tasks by mode: `agent-browser` (with install check and CLI-served `core`/`dogfood` skills) for autonomous QA and validation, or the closest visible browser (harness built-in browser, then MCPs/extensions, then native OS browser) for user-facing pages, never substituting `curl` or throwaway scripts.
   - `archify`: generates validated standalone interactive HTML diagrams (architecture, workflow, sequence, dataflow, lifecycle, ERD, class, tree, timeline, waterfall), one-page explainers, guided stories, and repository code analysis. Requires **Node.js 18+**. Vendored unmodified from [tt-a1i/archify](https://github.com/tt-a1i/archify) (Apache-2.0, third-party, not MIT — see [LICENSE](./LICENSE) and [plugins/utils/vendored.json](./plugins/utils/vendored.json)); update with `python3 scripts/vendor-archify.py`.
@@ -212,6 +213,7 @@ plugins/
       archify/                          # vendored from tt-a1i/archify (Apache-2.0)
       browsing/
       council/
+      csi/
       gh-communication/
       grill-with-viking/
       grilling/
