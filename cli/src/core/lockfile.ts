@@ -21,21 +21,25 @@ export function createEmptyLockFile(): SkillLockFile {
   return { version: LOCK_VERSION, skills: {} };
 }
 
-export function readSkillLock(global: boolean, projectRoot = findProjectRoot()): SkillLockFile {
-  const lockPath = getLockFilePath(global, projectRoot);
+function parseSkillLock(filePath: string): SkillLockFile | null {
   try {
-    const raw = fs.readFileSync(lockPath, "utf8");
-    const parsed = JSON.parse(raw) as Partial<SkillLockFile>;
+    const parsed = JSON.parse(fs.readFileSync(filePath, "utf8")) as Partial<SkillLockFile>;
     if (!parsed || typeof parsed !== "object" || typeof parsed.skills !== "object" || !parsed.skills) {
-      return createEmptyLockFile();
+      return null;
     }
     return {
       version: typeof parsed.version === "number" ? parsed.version : LOCK_VERSION,
       skills: parsed.skills as Record<string, SkillLockEntry>,
     };
   } catch {
-    return createEmptyLockFile();
+    return null;
   }
+}
+
+export function readSkillLock(global: boolean, projectRoot = findProjectRoot()): SkillLockFile {
+  const lockPath = getLockFilePath(global, projectRoot);
+  if (!fs.existsSync(lockPath)) return createEmptyLockFile();
+  return parseSkillLock(lockPath) ?? parseSkillLock(getBackupPath(global, projectRoot)) ?? createEmptyLockFile();
 }
 
 export function writeSkillLock(lock: SkillLockFile, global: boolean, projectRoot = findProjectRoot()): void {
@@ -44,7 +48,8 @@ export function writeSkillLock(lock: SkillLockFile, global: boolean, projectRoot
   const tempPath = `${lockPath}.${process.pid}.tmp`;
 
   try {
-    if (fs.existsSync(lockPath)) {
+    // Only back up a readable lockfile, so a corrupt one never replaces the last good backup.
+    if (parseSkillLock(lockPath)) {
       fs.copyFileSync(lockPath, backupPath);
     }
     fs.mkdirSync(path.dirname(lockPath), { recursive: true });

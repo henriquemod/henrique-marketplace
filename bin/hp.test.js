@@ -562,6 +562,25 @@ test("install --skill --symlink creates canonical .agents/skills copy and relati
   assert.equal(existsSync(canonical), false);
 });
 
+test("a corrupt lockfile is recovered from its backup instead of dropping recorded skills", () => {
+  const { hp, project } = makeFixture();
+  const lockPath = path.join(project, ".agents", ".hp-lock.json");
+  const recorded = (file) => Object.keys(JSON.parse(readFileSync(file, "utf8")).skills).sort();
+
+  for (const skill of ["unslop", "council"]) {
+    const r = hp("install", "-s", skill, "-a", "cursor");
+    assert.equal(r.status, 0, r.stderr);
+  }
+  assert.deepEqual(recorded(`${lockPath}.bak`), ["unslop"]);
+
+  writeFileSync(lockPath, '{"version": 1, "skills": {"uns');
+  const r = hp("install", "-s", "verify-this", "-a", "cursor");
+  assert.equal(r.status, 0, r.stderr);
+
+  assert.deepEqual(recorded(lockPath), ["unslop", "verify-this"]);
+  assert.deepEqual(recorded(`${lockPath}.bak`), ["unslop"]);
+});
+
 test("sync detects skill content-hash drift in lockfile and updates installed harnesses", () => {
   const { hp, project } = makeFixture();
 
